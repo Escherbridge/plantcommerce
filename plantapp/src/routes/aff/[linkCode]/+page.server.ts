@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { AffiliateAttributionService } from '$lib/server/affiliateAttribution';
+import { canonicalProductPathForId } from '$lib/server/catalog/productPath';
 
 export const load: PageServerLoad = async ({ params, cookies, locals }) => {
 	const { linkCode } = params;
@@ -14,5 +15,6 @@ export const load: PageServerLoad = async ({ params, cookies, locals }) => {
 		throw redirect(302, '/');
 	}
 
-	throw redirect(302, affiliateLink.originalUrl);
+	// The stored original_url is only a snapshot (older rows lack the category segment); resolve the live product.
+	throw redirect(302, (await canonicalProductPathForId(affiliateLink.productId)) ?? '/products');
 };

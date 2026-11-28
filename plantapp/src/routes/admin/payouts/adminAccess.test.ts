@@ -35,7 +35,7 @@ describe.each(visitors)('payout console for %s', (_label, user) => {
 	it('refuses the console page, every money action, the CSV and reconciliation', async () => {
 		const page = await import('./+page.server');
 		await denied(() => page.load(event()));
-		for (const name of ['default', 'transfers', 'batch', 'approve', 'sweep', 'allocate'] as const) {
+		for (const name of ['hold', 'transfers', 'batch', 'approve', 'sweep', 'allocate'] as const) {
 			await denied(() => (page.actions as Record<string, (e: never) => unknown>)[name](event()));
 		}
 		const exportRoute = await import('./export/+server');

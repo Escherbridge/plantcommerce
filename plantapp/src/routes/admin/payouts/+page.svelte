@@ -97,7 +97,7 @@
 		{:else}
 			<ul>
 				{#each data.failedTransfers as transfer (transfer.id)}
-					<li>{transfer.kind}: {transfer.amount} {transfer.failureReason ?? ''}</li>
+					<li>{transfer.kind}: {transfer.amount} {transfer.failureText ?? ''}</li>
 				{/each}
 			</ul>
 		{/if}
@@ -112,12 +112,30 @@
 			</ul>
 		</div>
 	{/if}
+	{#if data.moneyEventsNeedingAttention.length > 0}
+		<div class="platform-card">
+			<h2>Refund or dispute events that were not applied</h2>
+			<ul>
+				{#each data.moneyEventsNeedingAttention as event (event.id)}
+					<li>
+						{event.eventType} ({event.id}), {event.status} since {event.createdAt}.
+						{#if event.failureReason}{event.failureReason}.{/if}
+						Check the charge in Stripe.
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	{#if data.autoResolved.length > 0}
 		<div class="platform-card">
 			<h2>Assigned automatically</h2>
 			<ul>
 				{#each data.autoResolved as row (row.allocationId)}
-					<li>Order {row.orderNumber}: {row.amount} refunded, assigned to {row.part}.</li>
+					<li>
+						Order {row.orderNumber}: {row.amount} refunded, assigned to
+						{#each row.parts as part, index (part.name)}{index > 0 ? ', ' : ' '}{part.name}
+							{part.amount}{/each}.
+					</li>
 				{/each}
 			</ul>
 		</div>
@@ -151,7 +169,7 @@
 		{/if}
 	</div>
 	<div class="platform-card">
-		<form method="POST">
+		<form method="POST" action="?/hold">
 			<button class="platform-action-btn" type="submit">Run hold check</button>
 		</form>
 		<form method="POST" action="?/transfers">

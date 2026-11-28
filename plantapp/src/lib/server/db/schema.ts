@@ -9,6 +9,7 @@ import {
 	boolean,
 	uuid,
 	varchar,
+	bigserial,
 	jsonb,
 	index,
 	uniqueIndex,
@@ -1124,6 +1125,42 @@ export const orderBalanceHold = pgTable(
 	(table) => ({
 		stripeObjectIdx: uniqueIndex('order_balance_hold_stripe_object_idx').on(table.stripeObjectId),
 		orderStatusIdx: index('order_balance_hold_order_status_idx').on(table.orderId, table.status)
+	})
+);
+
+/** A refund or dispute that arrived before its order existed; applied when the order is created (refundApply.ts). */
+export const pendingMoneyEvent = pgTable(
+	'pending_money_event',
+	{
+		id: text('id').primaryKey(),
+		seq: bigserial('seq', { mode: 'number' }).notNull(),
+		eventType: text('event_type').notNull(),
+		chargeId: text('charge_id'),
+		paymentIntentId: text('payment_intent_id'),
+		transferGroup: text('transfer_group'),
+		/** Only the fields moneyEventFacts reads; no customer data. */
+		object: jsonb('object').notNull(),
+		status: text('status', { enum: ['pending', 'applied', 'expired', 'failed'] })
+			.notNull()
+			.default('pending'),
+		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+		expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+		appliedAt: timestamp('applied_at', { withTimezone: true, mode: 'date' }),
+		appliedOrderId: integer('applied_order_id'),
+		/** Structured, non-secret reason when applying the event failed (status `failed`). */
+		failureReason: text('failure_reason')
+	},
+	(table) => ({
+		// Partial, exactly as drizzle/0021 creates them.
+		chargeIdx: index('pending_money_event_charge_idx')
+			.on(table.chargeId)
+			.where(sql`${table.status} = 'pending'`),
+		intentIdx: index('pending_money_event_intent_idx')
+			.on(table.paymentIntentId)
+			.where(sql`${table.status} = 'pending'`),
+		groupIdx: index('pending_money_event_group_idx')
+			.on(table.transferGroup)
+			.where(sql`${table.status} = 'pending'`)
 	})
 );
 

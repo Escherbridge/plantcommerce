@@ -1,5 +1,5 @@
 import { dev } from '$app/environment';
-import { encodeBase64url } from '@oslojs/encoding';
+import { encodeBase64url, encodeBase64urlNoPadding } from '@oslojs/encoding';
 import type { Cookies } from '@sveltejs/kit';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,10 @@ import * as table from '$lib/server/db/schema';
 export const guestOrderAccessCookieName = 'aevani_order_access';
 
 const GRANT_LIFETIME_MS = 24 * 60 * 60 * 1000;
-const capabilityPattern = /^[A-Za-z0-9_-]{43}$/;
+// Generation and validation live together so they cannot drift: 32 random bytes, unpadded base64url (43 chars).
+// Grants issued before the fix carry the padded 44-character form (trailing `=`); they stay valid until they
+// expire (at most GRANT_LIFETIME_MS), so the reader still accepts that one legacy shape.
+const capabilityPattern = /^(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{43}=)$/;
 const cookieOptions = {
 	path: '/',
 	httpOnly: true,
@@ -20,6 +23,15 @@ const cookieOptions = {
 export interface GuestOrderAccessGrant {
 	token: string;
 	expiresAt: Date;
+}
+
+/** Mint a confirmation capability in the exact shape `isGuestOrderCapability` accepts. */
+export function newGuestOrderCapability(): string {
+	return encodeBase64urlNoPadding(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export function isGuestOrderCapability(value: string): boolean {
+	return capabilityPattern.test(value);
 }
 
 function newOpaqueId(prefix: string): string {
@@ -35,7 +47,7 @@ function hashGrantToken(token: string): string {
 
 function readCapability(cookies: Cookies): string | null {
 	const token = cookies.get(guestOrderAccessCookieName);
-	return token && capabilityPattern.test(token) ? token : null;
+	return token && isGuestOrderCapability(token) ? token : null;
 }
 
 export class GuestOrderAccessService {
@@ -68,7 +80,7 @@ export class GuestOrderAccessService {
 					)
 				);
 
-			const token = encodeBase64url(crypto.getRandomValues(new Uint8Array(32)));
+			const token = newGuestOrderCapability();
 			await tx.insert(table.guestOrderAccessGrant).values({
 				id: newOpaqueId('guest_grant'),
 				draftId: draft.id,

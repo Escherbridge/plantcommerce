@@ -59,6 +59,24 @@ describe.skipIf(!databaseUrl)('refund flows on Postgres', { timeout: 30_000 }, (
 		expect(await clawedMinor()).toBe(4600);
 	});
 
+	const orderStatus = async () => (await sql`SELECT status FROM "order" WHERE stripe_charge_id = 'ch_1'`)[0].status;
+
+	it('a fully refunded order is marked refunded; a partial refund leaves it alone', async () => {
+		await sql`UPDATE "order" SET status = 'confirmed'`;
+		await apply('charge.refunded', refunded(2500), null);
+		expect(await orderStatus()).toBe('confirmed');
+		await apply('charge.refunded', refunded(10000), null);
+		expect(await orderStatus()).toBe('refunded');
+	});
+
+	it('a dispute closed before it was created leaves its hold closed, not open forever', async () => {
+		const won = { id: 'dp_1', charge: 'ch_1', amount: 10000, status: 'won' };
+		await apply('charge.dispute.closed', won, null);
+		await apply('charge.dispute.created', { ...won, status: 'needs_response' }, null);
+		const holds = await sql`SELECT status FROM order_balance_hold WHERE stripe_object_id = 'dp_1'`;
+		expect(holds).toEqual([{ status: 'closed' }]);
+	});
+
 	it('a replayed refund event, even concurrently, claws back once', async () => {
 		await Promise.all([
 			apply('charge.refunded', refunded(2500), null),

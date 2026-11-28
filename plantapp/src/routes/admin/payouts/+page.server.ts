@@ -57,11 +57,26 @@ export const load: PageServerLoad = async ({ locals }) => {
 			reason: describeBatchReason(row.reason),
 			amount: formatMinor(row.totalMinor)
 		})),
+		moneyEventsNeedingAttention: consoleData.moneyEventsNeedingAttention.map((row) => ({
+			id: row.id,
+			eventType: row.eventType,
+			status: row.status,
+			createdAt: row.createdAt.toISOString(),
+			failureReason: row.failureReason
+		})),
 		autoResolved: consoleData.autoResolved.map((row) => ({
 			allocationId: row.allocationId,
 			orderNumber: row.orderNumber,
 			amount: formatMinor(row.amountMinor),
-			part: row.part
+			parts: [
+				{ name: 'items', amount: formatMinor(row.parts.itemsMinor), minor: row.parts.itemsMinor },
+				{
+					name: 'shipping',
+					amount: formatMinor(row.parts.shippingMinor),
+					minor: row.parts.shippingMinor
+				},
+				{ name: 'tax', amount: formatMinor(row.parts.taxMinor), minor: row.parts.taxMinor }
+			].filter((part) => part.minor > 0)
 		})),
 		affiliateCredits: consoleData.affiliateCredits.map((row) => ({
 			affiliateId: row.affiliateId,
@@ -80,7 +95,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals }) => {
+	hold: async ({ locals }) => {
 		requireAdminUser(locals.user);
 		const result = await runHoldRelease(env);
 		if (result.skipped) {
@@ -169,7 +184,9 @@ export const actions: Actions = {
 			};
 		}
 		if (result.reason === 'float_blocked') {
-			return { summary: 'Approved, but nothing was sent: the platform balance is below the float.' };
+			return {
+				summary: 'Approved, but nothing was sent: the platform balance is below the float.'
+			};
 		}
 		if (!result.paid) return { summary: 'Batch recorded. No transfer was sent.' };
 		return { summary: 'Batch approved and a transfer was sent.' };

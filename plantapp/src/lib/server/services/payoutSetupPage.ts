@@ -33,5 +33,5 @@ export async function runPayoutSetup(input: {
 				});
 	if (result.kind === 'redirect') throw redirect(303, result.url);
 	if (result.kind === 'disabled') return { notice: 'Payout setup is not turned on.' };
-	return { notice: 'Payout setup is not available.' };
+	return { notice: 'Payout setup is not available yet.' };
 }

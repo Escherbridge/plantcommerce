@@ -231,6 +231,7 @@
 		{/if}
 		<form
 			method="post"
+			action="?/create"
 			class="invite-form"
 			use:enhance={() => {
 				submitting = true;

@@ -2,6 +2,7 @@
 // category pages. Lives in a plain module (NOT +page.ts) because SvelteKit
 // route modules may only export `load`/`_`-prefixed symbols. See design-spec §6/§7.
 
+import { canonicalProductPath } from '$lib/catalog/productPath';
 import {
 	isPlaceholderListing,
 	isSuppressedCatalogueBadge,
@@ -155,7 +156,7 @@ export function normalizeCatalogProduct(
 			copy?.shortDescription ||
 			source.shortDescription ||
 			source.name,
-		href: `/products/${system}/${source.slug}`
+		href: canonicalProductPath(system, source.slug)
 	};
 }
 

@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions = {
-	default: async ({ request, locals }) => {
+	create: async ({ request, locals }) => {
 		const actor = forbidUnlessAdmin(locals.user);
 		const form = readForm(await request.formData());
 		try {

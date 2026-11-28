@@ -15,6 +15,8 @@ import { eq } from 'drizzle-orm';
 import { hash } from '@node-rs/argon2';
 import crypto from 'node:crypto';
 import * as schema from './schema';
+import { affiliateSharePath } from '../../affiliate/linkCode';
+import { canonicalProductPath } from '../../catalog/productPath';
 import * as lms from './lms-schema';
 import { lmsCategoryDefs, lmsTagDefs, lmsCourseDefs } from './lmsDemo';
 import {
@@ -33,7 +35,9 @@ if (!DATABASE_URL) {
 	process.exit(1);
 }
 const databaseUrl = DATABASE_URL;
-const client = postgres(databaseUrl);
+// Local QA seed (see drizzle/AGENTS.md "Local checkout QA"): off unless explicitly requested.
+const localQaSeed = process.env.AEVANI_LOCAL_QA_SEED === 'true';
+const client = postgres(databaseUrl, localQaSeed ? { max: 1 } : {});
 const db = drizzle(client, { schema });
 
 function requireDisposableUatSeedConfiguration(): string {
@@ -42,8 +46,15 @@ function requireDisposableUatSeedConfiguration(): string {
 		throw new Error('Set AEVANI_UAT_SEED_CONFIRM for an explicitly disposable UAT database.');
 	}
 
-	const databaseName = new URL(databaseUrl).pathname.replace(/^\//, '');
-	if (!/(^|_)(dev|test|uat)(_|$)/i.test(databaseName)) {
+	const target = new URL(databaseUrl);
+	const databaseName = target.pathname.replace(/^\//, '');
+	const disposableName = /(^|_)(dev|test|uat)(_|$)/i.test(databaseName);
+	// The local QA flag also accepts e2e/qa/local names, but only on a loopback host: it never reaches a remote database.
+	const localQaName =
+		localQaSeed &&
+		['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) &&
+		/(^|_)(e2e|qa|local)(_|$)/i.test(databaseName);
+	if (!disposableName && !localQaName) {
 		throw new Error(`Refusing destructive UAT seed for non-disposable database "${databaseName}".`);
 	}
 
@@ -56,6 +67,16 @@ function requireDisposableUatSeedConfiguration(): string {
 }
 
 // ---------- helpers ----------
+/** `/products/[system]/[slug]` for a demo product: the system is the top-level category of its leaf category. */
+function canonicalSeedProductPath(productSlug: string): string {
+	const product = demoProducts.find((candidate) => candidate.slug === productSlug);
+	const system =
+		demoCategories.find((category) =>
+			(category.children ?? []).some((child) => child.slug === product?.categorySlug)
+		)?.slug ?? product?.categorySlug ?? 'all';
+	return canonicalProductPath(system, productSlug);
+}
+
 function generateId(): string {
 	return crypto.randomUUID();
 }
@@ -417,6 +438,11 @@ async function seed() {
 
 	// --- 1. Clear existing data (order matters for FK constraints) ---
 	console.log('[2/13] Clearing existing data...');
+	if (localQaSeed) {
+		// Checkout drafts, reservations and webhook events are immutable by trigger (drizzle/0003). Skipping user
+		// triggers for the erase only needs a superuser, and the setting is reset before anything is inserted.
+		await client`SET session_replication_role = replica`;
+	}
 	// LMS (children -> parents) before file/user/productCategory
 	await db.delete(lms.lmsNote);
 	await db.delete(lms.lmsBookmark);
@@ -485,6 +511,7 @@ async function seed() {
 	await db.delete(schema.loginAttempts);
 	await db.delete(schema.session);
 	await db.delete(schema.user);
+	if (localQaSeed) await client`RESET session_replication_role`;
 
 	// --- 2. Users ---
 	console.log('[3/13] Inserting users...');
@@ -561,6 +588,8 @@ async function seed() {
 				costPrice: derived.costPrice,
 				stockQuantity: derived.stockQuantity,
 				trackInventory: true,
+				// NULL means "coming soon", so nothing is purchasable; only the local QA seed opens the catalogue.
+				...(localQaSeed ? { comingSoon: false } : {}),
 				weight: null,
 				dimensions: null,
 				categoryId,
@@ -793,8 +822,8 @@ async function seed() {
 					affiliateId,
 					productId,
 					linkCode: code,
-					originalUrl: `/products/${slug}`,
-					affiliateUrl: `/products/${slug}?ref=${code}`,
+					originalUrl: canonicalSeedProductPath(slug),
+					affiliateUrl: affiliateSharePath(code),
 					clicks: randomInt(20, 500),
 					conversions: randomInt(2, 30),
 					earnings: String((Math.random() * 200 + 10).toFixed(2)),

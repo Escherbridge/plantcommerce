@@ -264,3 +264,25 @@ replaced checks are found by definition (not by name, so hand-applied tables are
 row can fail them; they are added plainly inside the applier's single transaction. It also adds
 `affiliate_payout_batch.credit_applied_minor` (credit carried to the affiliate), `blocked_reason` and `blocked_at`.
 It updates no rows. Applied by the same startup helper, after `0019`, inside its 5s `lock_timeout`. Not journaled.
+
+## `0021_pending_money_event.sql`
+
+Additive. Creates `pending_money_event`: a refund or dispute webhook for a charge this system will own, but whose order is not written yet, is parked here (only the fields `moneyEventFacts` reads, no customer data) and applied once, inside the transaction that creates the order. Parked rows expire after 48h (logged, never silently dropped). No FKs, no row updates; applied by the same startup helper, after `0020`. Not journaled.
+
+## Local checkout QA: build and seed a database
+
+For end-to-end checkout runs against Stripe test mode on a throwaway local Postgres (commands for the local server on 127.0.0.1:5433; adjust user, password and port):
+
+```bash
+createdb -h 127.0.0.1 -p 5433 -U postgres aevani_e2e_YYYYMMDD
+cd plantapp
+DATABASE_URL=postgres://x:x@127.0.0.1:5433/x npx drizzle-kit export --sql > schema.sql
+psql -h 127.0.0.1 -p 5433 -U postgres -d aevani_e2e_YYYYMMDD -f schema.sql   # one FK error on checkout_payment_attempt is pre-existing
+DATABASE_URL=postgres://postgres:<pw>@127.0.0.1:5433/aevani_e2e_YYYYMMDD \
+AEVANI_LOCAL_QA_SEED=true \
+AEVANI_UAT_SEED_CONFIRM=ERASE_AND_SEED_DISPOSABLE_DATABASE \
+AEVANI_UAT_SEED_PASSWORD=<unique, 16+ chars> \
+npm run db:seed:uat
+```
+
+`AEVANI_LOCAL_QA_SEED=true` is the only relaxation, and it is local-only: it additionally accepts database names containing an `e2e`, `qa` or `local` word (still only on a loopback host), runs the erase step with `session_replication_role = replica` (needs a superuser; this is how the immutable checkout-draft triggers of `0003` are bypassed, and it is reset before any insert), and seeds products with `coming_soon = false` (a NULL means "coming soon" and blocks purchase). Without the flag the seed keeps its `*_dev`/`*_test`/`*_uat` name guard and leaves products not purchasable. Then start the app with `DATABASE_URL`, `PUBLIC_BASE_URL=http://localhost:5173`, `SECURE_CHECKOUT_ENABLED=true` and your Stripe test keys; additive migrations apply on the first request.

@@ -1,10 +1,12 @@
-import { desc, eq } from 'drizzle-orm';
+import { describeStoredFailure } from '$lib/server/logRedaction';
+import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { affiliateBalanceMinor } from './payoutJobs';
 import { listReservedDebt } from './refundCore';
+import { expireStaleMoneyEvents } from './refundApply';
 import { earningBalance } from './sellerLedgerBalance';
 import {
 	addBuckets,
@@ -18,7 +20,8 @@ import {
 /** Readable text for a stored batch reason; admins never see the raw token. */
 export function describeBatchReason(reason: string | null): string | null {
 	if (reason === null) return null;
-	if (reason === 'float') return 'the platform balance is below the float; it will be sent once the balance covers it';
+	if (reason === 'float')
+		return 'the platform balance is below the float; it will be sent once the balance covers it';
 	if (reason === 'credit_changed') {
 		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
 	}
@@ -37,16 +40,27 @@ export type PayoutConsole = {
 		kind: string;
 		amountMinor: number;
 		failureReason: string | null;
+		/** A sentence derived from the stored code; never Stripe's own text. */
+		failureText: string | null;
 	}[];
 	pendingBatches: { id: string; totalMinor: number; currency: string; reason: string | null }[];
 	/** Credit owed to each affiliate (a netted reversal a won dispute undid), including below the payout minimum. */
 	affiliateCredits: { affiliateId: number; currency: string; creditMinor: number }[];
+	/** Refund/dispute events parked before their order existed that are stuck: waiting too long, expired, or failed to apply. */
+	moneyEventsNeedingAttention: {
+		id: string;
+		eventType: string;
+		status: string;
+		createdAt: Date;
+		failureReason: string | null;
+	}[];
 	/** Refunds and disputes the system assigned itself (no admin), newest first, so a wrong guess can be seen. */
 	autoResolved: {
 		allocationId: string;
 		orderNumber: string;
 		amountMinor: number;
-		part: string;
+		/** The stored split of the refund: what went to tax, to shipping, and to item lines (the rest). */
+		parts: { itemsMinor: number; shippingMinor: number; taxMinor: number };
 		resolvedAt: Date | null;
 	}[];
 	/** Ready batches that were not sent (for example `float`), apart from batches that simply have not run yet. */
@@ -71,6 +85,9 @@ function groupEvents<T extends { id: string; eventType: string; amountDeltaMinor
 	}
 	return grouped;
 }
+
+/** A parked event that is still waiting after this long is shown to the admin (its order normally follows in seconds). */
+const PARKED_EVENT_ALERT_AFTER_MS = 60 * 60 * 1000;
 
 export async function loadPayoutConsole(): Promise<PayoutConsole> {
 	const sellerRows = await db
@@ -185,11 +202,38 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		.where(eq(table.refundAllocation.resolvedBy, 'auto'))
 		.orderBy(desc(table.refundAllocation.resolvedAt))
 		.limit(50);
+	// Expiry is an alerting state, so mark it here too: the section below must not depend on another webhook arriving.
+	await expireStaleMoneyEvents(db, new Date());
+	const stuckBefore = new Date(Date.now() - PARKED_EVENT_ALERT_AFTER_MS);
+	const moneyEventsNeedingAttention = await db
+		.select({
+			id: table.pendingMoneyEvent.id,
+			eventType: table.pendingMoneyEvent.eventType,
+			status: table.pendingMoneyEvent.status,
+			createdAt: table.pendingMoneyEvent.createdAt,
+			failureReason: table.pendingMoneyEvent.failureReason
+		})
+		.from(table.pendingMoneyEvent)
+		.where(
+			or(
+				inArray(table.pendingMoneyEvent.status, ['expired', 'failed']),
+				and(
+					eq(table.pendingMoneyEvent.status, 'pending'),
+					lt(table.pendingMoneyEvent.createdAt, stuckBefore)
+				)
+			)
+		)
+		.orderBy(desc(table.pendingMoneyEvent.createdAt))
+		.limit(50);
 	const autoResolved = autoRows.map((row) => ({
 		allocationId: row.allocationId,
 		orderNumber: row.orderNumber,
 		amountMinor: row.amountMinor,
-		part: row.taxMinor > 0 ? 'tax' : row.shippingMinor > 0 ? 'shipping' : 'items',
+		parts: {
+			taxMinor: row.taxMinor,
+			shippingMinor: row.shippingMinor,
+			itemsMinor: Math.max(row.amountMinor - row.taxMinor - row.shippingMinor, 0)
+		},
 		resolvedAt: row.resolvedAt
 	}));
 
@@ -247,7 +291,8 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 				id: row.id,
 				kind: row.kind,
 				amountMinor: row.amountMinor,
-				failureReason: row.failureReason
+				failureReason: row.failureReason,
+				failureText: describeStoredFailure(row.failureReason)
 			})),
 		pendingBatches: batches
 			.filter((row) => row.status === 'pending_approval')
@@ -268,6 +313,7 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			})),
 		affiliateCredits,
 		autoResolved,
+		moneyEventsNeedingAttention,
 		reconciliation
 	};
 }
@@ -353,7 +399,13 @@ export function consoleCsv(consoleData: PayoutConsole): string {
 		lines.push(`batch,${batch.id},pending_approval,${batch.totalMinor}`);
 	}
 	for (const row of consoleData.autoResolved) {
-		lines.push(`auto_allocation,${row.allocationId},${row.part},${row.amountMinor}`);
+		for (const [part, amountMinor] of [
+			['items', row.parts.itemsMinor],
+			['shipping', row.parts.shippingMinor],
+			['tax', row.parts.taxMinor]
+		] as const) {
+			if (amountMinor > 0) lines.push(`auto_allocation,${row.allocationId},${part},${amountMinor}`);
+		}
 	}
 	for (const credit of consoleData.affiliateCredits) {
 		lines.push(`credit,affiliate:${credit.affiliateId},owed_to_affiliate,${credit.creditMinor}`);

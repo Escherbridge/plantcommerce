@@ -54,6 +54,9 @@ async function freshModules() {
 	};
 }
 
+// Building a pre-stack database in beforeAll is slow under a full run; the default 10s hook limit flaked.
+vi.setConfig({ hookTimeout: 60_000 });
+
 describe.skipIf(!adminUrl)('startup applier on a pre-stack database', { timeout: 60_000 }, () => {
 	describe.each([
 		['without the affiliate ledger tables', false],
