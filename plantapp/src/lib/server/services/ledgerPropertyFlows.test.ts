@@ -412,6 +412,16 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 				`seed ${seed}: seller nets + store share = charged - tax`
 			).toBe(itemsMinor + taxMinor + shippingMinor - taxMinor);
 			expect(sellerShipping, `seed ${seed}: sellers never receive more shipping than was charged`).toBeLessThanOrEqual(shippingMinor);
+			// Independent oracle: each seller's part is the floor or ceil of S * w_i / W (W = every item on the order),
+			// and the house group's share is the rest, also floor or ceil of its own quota.
+			for (const row of earnings) {
+				const quota = (shippingMinor * row.line) / itemsMinor;
+				expect(row.ship, `seed ${seed}: ${row.id} shipping is floor or ceil of its pro rata quota`).toBeGreaterThanOrEqual(Math.floor(quota));
+				expect(row.ship).toBeLessThanOrEqual(Math.ceil(quota));
+			}
+			const houseQuota = (shippingMinor * houseLines) / itemsMinor;
+			expect(shippingMinor - sellerShipping, `seed ${seed}: house share is its floor or ceil quota`).toBeGreaterThanOrEqual(Math.floor(houseQuota));
+			expect(shippingMinor - sellerShipping).toBeLessThanOrEqual(Math.ceil(houseQuota));
 
 			// A random shipping-only refund, assigned by the admin, never takes more than each seller received.
 			if (shippingMinor === 0) continue;

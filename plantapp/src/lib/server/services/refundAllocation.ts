@@ -17,15 +17,22 @@ import {
 } from './refundCore';
 
 /**
- * A partial refund cannot be attributed to a seller from the order total alone when the order has several
- * sellers (house lines count as one). Full refunds and single-seller orders keep the proportional rule.
+ * A partial refund cannot be attributed from the order total alone when the order has several sellers (house lines
+ * count as one) or when it carries shipping or tax: the amount may be items, shipping (recovered from the seller who
+ * received it) or tax (store-carried), and only an allocation can tell them apart. Full refunds keep the
+ * proportional rule; so does a partial refund on a single-seller order with neither shipping nor tax.
  */
 export function isAmbiguousRefund(input: {
 	sellerKeys: number[];
 	refundedMinor: number;
 	orderTotalMinor: number;
+	shippingMinor?: number;
+	taxMinor?: number;
 }): boolean {
-	return new Set(input.sellerKeys).size > 1 && input.refundedMinor < input.orderTotalMinor;
+	if (input.refundedMinor >= input.orderTotalMinor) return false;
+	return (
+		new Set(input.sellerKeys).size > 1 || (input.shippingMinor ?? 0) > 0 || (input.taxMinor ?? 0) > 0
+	);
 }
 
 /** One allocation per money source: the charge's running refund total, or a single dispute. Never merged. */
@@ -566,7 +573,8 @@ export async function allocateRefund(input: {
 		// Commission follows items only: the shipping and tax parts of a refund do not reverse it.
 		await reverseCommissions(tx, order.id, {
 			refundedMinor: allocation.refundedMinor - shippingTotalMinor - taxTotalMinor,
-			orderTotalMinor,
+			// Commission is quoted on the item subtotal: measure the items refunded against it, not the total.
+			orderTotalMinor: decimalToMinorUnits(order.subtotalAmount) || orderTotalMinor,
 			sourceKey: cumulative
 				? `alloc:${allocation.id}:${allocation.refundedMinor}`
 				: `alloc:${allocation.id}`,

@@ -1218,6 +1218,11 @@ export const affiliatePayoutBatch = pgTable(
 		sendStripeAccountId: text('send_stripe_account_id'),
 		commissionIds: text('commission_ids'),
 		debtAppliedMinor: bigint('debt_applied_minor', { mode: 'number' }).notNull().default(0),
+		/** Credit owed to the affiliate (a reversal that a won dispute undid after the money was netted) paid with this batch. */
+		creditAppliedMinor: bigint('credit_applied_minor', { mode: 'number' }).notNull().default(0),
+		/** Why a ready batch was not sent (`float`); cleared when it is sent. */
+		blockedReason: text('blocked_reason'),
+		blockedAt: timestamp('blocked_at', { withTimezone: true, mode: 'date' }),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' })
 	},

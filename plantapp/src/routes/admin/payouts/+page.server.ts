@@ -56,6 +56,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...row,
 			amount: formatMinor(row.totalMinor)
 		})),
+		blockedBatches: consoleData.blockedBatches.map((row) => ({
+			id: row.id,
+			amount: formatMinor(row.totalMinor),
+			reason: row.reason,
+			blockedAt: row.blockedAt?.toISOString() ?? null
+		})),
 		reconciliationOk: consoleData.reconciliation.ok,
 		mismatches: consoleData.reconciliation.mismatches
 	};
@@ -112,10 +118,24 @@ export const actions: Actions = {
 			}
 			lines.push({ orderItemId: Number(name.slice('line_'.length)), amountMinor });
 		}
+		// Shipping is recovered from the sellers who received it; tax is carried by the store.
+		const shippingValue = data.get('shipping');
+		const taxValue = data.get('tax');
+		const shippingMinor =
+			typeof shippingValue === 'string' && shippingValue.trim() !== ''
+				? dollarsToMinor(shippingValue)
+				: 0;
+		const taxMinor =
+			typeof taxValue === 'string' && taxValue.trim() !== '' ? dollarsToMinor(taxValue) : 0;
+		if (shippingMinor === null || taxMinor === null) {
+			return fail(400, { summary: 'Enter each amount in dollars, like 12.50.' });
+		}
 		const ready = sellerTransferGate(env) === 'ready';
 		const result = await allocateRefund({
 			allocationId,
 			lines,
+			shippingMinor,
+			taxMinor,
 			actorId: actor.id,
 			client: stripeIfReady(ready)
 		});

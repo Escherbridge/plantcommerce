@@ -225,6 +225,16 @@ export async function reverseCommissions(
 			})
 			.from(table.affiliateCommissionLedgerEvent)
 			.where(eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id));
+		// One dispute reverses a commission once. A reference that already has a reversal row, credited or not, is
+		// done: re-deriving it after a refund changed the remaining amount would collide with the stored row.
+		if (
+			!ctx.cumulative &&
+			events.some(
+				(row) => row.eventType === 'reversed' && row.eventReference.endsWith(`:${ctx.objectId}`)
+			)
+		) {
+			continue;
+		}
 		// A reversal undone by a won dispute (`<reference>:credit`) no longer counts against the commission.
 		const credited = new Map(
 			events

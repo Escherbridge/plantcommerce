@@ -28,6 +28,14 @@ export type PayoutConsole = {
 		failureReason: string | null;
 	}[];
 	pendingBatches: { id: string; totalMinor: number; currency: string }[];
+	/** Ready batches that were not sent (for example `float`), apart from batches that simply have not run yet. */
+	blockedBatches: {
+		id: string;
+		totalMinor: number;
+		currency: string;
+		reason: string;
+		blockedAt: Date | null;
+	}[];
 	reconciliation: { ok: boolean; mismatches: string[] };
 };
 
@@ -119,7 +127,9 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			id: table.affiliatePayoutBatch.id,
 			totalMinor: table.affiliatePayoutBatch.totalMinor,
 			currency: table.affiliatePayoutBatch.currency,
-			status: table.affiliatePayoutBatch.status
+			status: table.affiliatePayoutBatch.status,
+			blockedReason: table.affiliatePayoutBatch.blockedReason,
+			blockedAt: table.affiliatePayoutBatch.blockedAt
 		})
 		.from(table.affiliatePayoutBatch);
 
@@ -182,6 +192,15 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		pendingBatches: batches
 			.filter((row) => row.status === 'pending_approval')
 			.map((row) => ({ id: row.id, totalMinor: row.totalMinor, currency: row.currency })),
+		blockedBatches: batches
+			.filter((row) => row.blockedReason !== null && row.status !== 'paid')
+			.map((row) => ({
+				id: row.id,
+				totalMinor: row.totalMinor,
+				currency: row.currency,
+				reason: row.blockedReason as string,
+				blockedAt: row.blockedAt
+			})),
 		reconciliation
 	};
 }
@@ -265,6 +284,9 @@ export function consoleCsv(consoleData: PayoutConsole): string {
 	}
 	for (const batch of consoleData.pendingBatches) {
 		lines.push(`batch,${batch.id},pending_approval,${batch.totalMinor}`);
+	}
+	for (const batch of consoleData.blockedBatches) {
+		lines.push(`batch,${batch.id},blocked_${batch.reason},${batch.totalMinor}`);
 	}
 	for (const mismatch of consoleData.reconciliation.mismatches) {
 		lines.push(`reconciliation,,${mismatch.replaceAll(',', ';')},`);

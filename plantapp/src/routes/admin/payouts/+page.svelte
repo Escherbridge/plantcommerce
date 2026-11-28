@@ -60,6 +60,18 @@
 								</label>
 							</li>
 						{/each}
+						<li>
+							<label>
+								Shipping
+								<input name="shipping" inputmode="decimal" autocomplete="off" />
+							</label>
+						</li>
+						<li>
+							<label>
+								Tax
+								<input name="tax" inputmode="decimal" autocomplete="off" />
+							</label>
+						</li>
 					</ul>
 					<button class="platform-action-btn" type="submit">Assign refund</button>
 				</form>
@@ -90,6 +102,16 @@
 			</ul>
 		{/if}
 	</div>
+	{#if data.blockedBatches.length > 0}
+		<div class="platform-card">
+			<h2>Batches not sent</h2>
+			<ul>
+				{#each data.blockedBatches as batch (batch.id)}
+					<li>{batch.amount}: not sent, the platform balance is below the float.</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	<div class="platform-card">
 		<h2>Batches waiting</h2>
 		{#if data.pendingBatches.length === 0}

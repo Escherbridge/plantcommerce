@@ -476,6 +476,33 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			expect(flag.failure_reason).toBe('destination_changed_manual_review');
 		});
 
+		it('a reversal netted from a batch and then undone by a won dispute is paid back with the next batch, once', async () => {
+			await seedCommission(1);
+			const stripe = fakeStripe();
+			await jobs.runAffiliateBatch(batchEnv, stripe.client);
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500]);
+
+			// The dispute is lost: the paid 500 is reversed, so the affiliate owes it; the next batch nets it away.
+			await sql`INSERT INTO affiliate_commission_ledger_event (id, commission_id, event_type, amount_delta_minor, currency, event_reference, reason_code)
+				VALUES ('rv1', 'c0', 'reversed', -500, 'usd', 'commission:c0:reversal:chargeback:dp_1', 'chargeback')`;
+			await addApprovedCommission(1);
+			await jobs.runAffiliateBatch(batchEnv, stripe.client);
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500]);
+
+			// The dispute is won: the reversal is credited, so the netted 500 is owed to the affiliate.
+			await sql`INSERT INTO affiliate_commission_ledger_event (id, commission_id, event_type, amount_delta_minor, currency, event_reference, reason_code)
+				VALUES ('cr1', 'c0', 'reversal_credited', 500, 'usd', 'commission:c0:reversal:chargeback:dp_1:credit', 'dispute_won')`;
+			await addApprovedCommission(2);
+			await jobs.runAffiliateBatch(batchEnv, stripe.client);
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500, 1000]);
+
+			// Replayed runs add nothing further: the credit was recorded on the batch it rode with.
+			await jobs.runAffiliateBatch(batchEnv, stripe.client);
+			await addApprovedCommission(3);
+			await jobs.runAffiliateBatch(batchEnv, stripe.client);
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500, 1000, 500]);
+		});
+
 		describe('F: float against the Stripe available balance', () => {
 			const floatEnv = { ...batchEnv, AFFILIATE_PAYOUT_FLOAT_MINOR: '1000' };
 			const batchStatus = async () => (await sql`SELECT status FROM affiliate_payout_batch`).map((row) => row.status);
@@ -488,6 +515,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 
 				expect(stripe.transfers).toHaveLength(0);
 				expect(await batchStatus()).toEqual(['approved']);
+				const [blocked] = await sql`SELECT blocked_reason, blocked_at IS NOT NULL AS stamped FROM affiliate_payout_batch`;
+				expect(blocked).toEqual({ blocked_reason: 'float', stamped: true });
 				const claims = await sql`SELECT 1 FROM affiliate_payout_batch_line`;
 				expect(claims).toHaveLength(0);
 				expect(await sql`SELECT 1 FROM payout_transfer WHERE kind = 'affiliate'`).toHaveLength(0);
@@ -497,6 +526,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await jobs.runAffiliateBatch(floatEnv, topped.client);
 				expect(topped.transfers.map((transfer) => transfer.amount)).toEqual([1000]);
 				expect(await batchStatus()).toEqual(['paid']);
+				const [cleared] = await sql`SELECT blocked_reason FROM affiliate_payout_batch`;
+				expect(cleared.blocked_reason).toBeNull();
 			});
 
 			it('fails closed when the balance cannot be read', async () => {
