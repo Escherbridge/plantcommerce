@@ -106,6 +106,11 @@ export type CatalogProduct = {
 	href: string;
 };
 
+/** The one product detail URL shape (`/products/[system]/[slug]`); catalogue, search and affiliate links share it. */
+export function canonicalProductPath(system: string, productSlug: string): string {
+	return `/products/${system}/${productSlug}`;
+}
+
 /** Map every category id to its top-level (parent) slug for system grouping + URLs. */
 export function buildParentSlugMap(categories: any[]): Map<number, string> {
 	const byId = new Map(categories.map((c: any) => [c.id, c]));
@@ -155,7 +160,7 @@ export function normalizeCatalogProduct(
 			copy?.shortDescription ||
 			source.shortDescription ||
 			source.name,
-		href: `/products/${system}/${source.slug}`
+		href: canonicalProductPath(system, source.slug)
 	};
 }
 

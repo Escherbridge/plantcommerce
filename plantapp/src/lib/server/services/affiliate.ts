@@ -5,8 +5,9 @@ import {
 	assertPublicCatalogAvailable,
 	getPublicCatalogAvailability
 } from '../catalogTruth/publicCatalog';
-import { encodeBase64url } from '@oslojs/encoding';
+import { encodeBase64url, encodeBase64urlNoPadding } from '@oslojs/encoding';
 import { invalidateUserSessions } from '../auth';
+import { canonicalProductPath } from '../../../routes/products/catalog';
 import { affiliateSharePath, normalizeAffiliateLinkCode } from '$lib/affiliate/linkCode';
 import { UNCONFIGURED_AFFILIATE_COMMISSION_RATE } from './affiliateCommissionPolicy';
 
@@ -289,7 +290,7 @@ export class AffiliateService {
 		await this.ensureUniqueLinkCode(linkCode);
 
 		// Build URLs — product detail pages use /products/[category]/[slug]
-		const originalUrl = `/products/${categorySlug}/${product.slug}`;
+		const originalUrl = canonicalProductPath(categorySlug, product.slug);
 		const affiliateUrl = affiliateSharePath(linkCode);
 
 		const newLink: typeof table.affiliateLink.$inferInsert = {
@@ -662,8 +663,9 @@ export class AffiliateService {
 	 * Generate a unique link code
 	 */
 	private static generateLinkCode(): string {
+		// Unpadded: 8 bytes padded is 12 chars + `=`, which AFFILIATE_LINK_CODE_PATTERN rejects.
 		const bytes = crypto.getRandomValues(new Uint8Array(8));
-		return encodeBase64url(bytes);
+		return encodeBase64urlNoPadding(bytes);
 	}
 
 	/**
