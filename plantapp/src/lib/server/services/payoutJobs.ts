@@ -11,6 +11,20 @@ import {
 	sellerTransferGate
 } from './payoutExecution';
 
+/** A short, key-free reason for a failed Stripe transfer: `transfer_failed: <code or type>: <message>`, at most 200 chars. */
+export function describeTransferFailure(error: unknown): string {
+	const body =
+		typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
+	const code =
+		typeof body.code === 'string' ? body.code : typeof body.type === 'string' ? body.type : 'error';
+	const message = (
+		error instanceof Error ? error.message : typeof body.message === 'string' ? body.message : ''
+	)
+		.replace(/\b(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
+		.replace(/\s+/g, ' ');
+	return `transfer_failed: ${code}: ${message}`.slice(0, 200).trim();
+}
+
 export type TransferClient = {
 	transfers: {
 		create: (
@@ -487,11 +501,11 @@ export async function runSellerTransfers(
 					{ idempotencyKey }
 				);
 				stripeTransferId = transfer.id;
-			} catch {
+			} catch (error) {
 				// The row stays pending: the next run reconciles it against Stripe before creating anything.
 				await db
 					.update(table.payoutTransfer)
-					.set({ failureReason: 'transfer_failed', updatedAt: sql`now()` })
+					.set({ failureReason: describeTransferFailure(error), updatedAt: sql`now()` })
 					.where(eq(table.payoutTransfer.idempotencyKey, idempotencyKey));
 				continue;
 			}
@@ -630,7 +644,11 @@ export async function runAffiliateBatch(
 					.for('update');
 				// Credit owed to the affiliate (a netted reversal a won dispute undid), less what an open batch already plans.
 				const balanceMinor = await affiliateBalanceMinor(tx, total.affiliateId, total.currency);
-				const plannedElsewhere = await openPlannedCreditMinor(tx, total.affiliateId, total.currency);
+				const plannedElsewhere = await openPlannedCreditMinor(
+					tx,
+					total.affiliateId,
+					total.currency
+				);
 				const creditMinor = Math.max(-balanceMinor - plannedElsewhere, 0);
 				// Every gate sees the number that will actually be sent: due commission plus that credit.
 				const grossMinor = total.total + creditMinor;
@@ -817,7 +835,8 @@ export async function payApprovedAffiliateBatch(
 			// A negative balance is owed to the affiliate. The batch carries exactly the credit that was approved with it;
 			// if what is available to it changed since, it goes back to approval instead of sending a different number.
 			const availableCreditMinor = Math.max(
-				-balanceMinor - (await openPlannedCreditMinor(tx, payout.affiliateId, batch.currency, batchId)),
+				-balanceMinor -
+					(await openPlannedCreditMinor(tx, payout.affiliateId, batch.currency, batchId)),
 				0
 			);
 			if (availableCreditMinor !== batch.creditPlannedMinor) {
@@ -949,7 +968,13 @@ export async function payApprovedAffiliateBatch(
 	}
 	if (!stripeTransferId) {
 		// A resumed claim that Stripe does not hold yet is about to create its transfer: same float rule applies.
-		if (!(await affiliateFloatAllows(client, { currency: batch.currency, sendMinor: amountMinor, floatMinor }))) {
+		if (
+			!(await affiliateFloatAllows(client, {
+				currency: batch.currency,
+				sendMinor: amountMinor,
+				floatMinor
+			}))
+		) {
 			await markBatchBlocked(batchId, 'float');
 			return 'float_blocked';
 		}
@@ -968,6 +993,28 @@ export async function payApprovedAffiliateBatch(
 		} catch (error) {
 			// The batch stays `sending`; the next run reconciles against Stripe before creating anything.
 			console.error('[Affiliate batch] Transfer failed; batch left in sending', batchId, error);
+			// Keep the reason where the console reads it. The batch stays `sending` (claim and resume unchanged);
+			// the same row is turned into the succeeded transfer if a later run sends it.
+			await db
+				.insert(table.payoutTransfer)
+				.values({
+					id: crypto.randomUUID(),
+					kind: 'affiliate',
+					batchId,
+					payoutId: payout.id,
+					stripeAccountId: sentTo ?? account.stripeAccountId,
+					amountMinor,
+					currency: batch.currency,
+					status: 'failed',
+					failureReason: describeTransferFailure(error),
+					idempotencyKey,
+					createdAt: now,
+					updatedAt: sql`now()`
+				})
+				.onConflictDoUpdate({
+					target: table.payoutTransfer.idempotencyKey,
+					set: { failureReason: describeTransferFailure(error), updatedAt: sql`now()` }
+				});
 			return 'no_account';
 		}
 	}
@@ -998,7 +1045,10 @@ export async function payApprovedAffiliateBatch(
 				createdAt: now,
 				updatedAt: sql`now()`
 			})
-			.onConflictDoNothing();
+			.onConflictDoUpdate({
+				target: table.payoutTransfer.idempotencyKey,
+				set: { status: 'succeeded', stripeTransferId, failureReason: null, updatedAt: sql`now()` }
+			});
 		await tx
 			.update(table.affiliatePayoutBatch)
 			.set({ status: 'paid', blockedReason: null, blockedAt: null })

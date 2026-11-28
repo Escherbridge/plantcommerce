@@ -168,7 +168,7 @@ async function stripeSetupCall<T>(step: string, call: () => Promise<T>): Promise
 	} catch (error) {
 		if (!isStripeError(error)) throw error;
 		const reason = (error.message ?? '')
-			.replace(/(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
+			.replace(/\b(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
 			.slice(0, 300);
 		console.error(
 			`[Connect] Stripe refused ${step}: ${error.type} ${error.code ?? ''} ${reason}`.trim()

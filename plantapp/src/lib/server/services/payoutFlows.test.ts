@@ -24,7 +24,11 @@ type FakeTransfer = {
 
 /** Stripe stand-in. `honorIdempotency: false` models a key older than Stripe's 24h window. */
 function fakeStripe(
-	options: { honorIdempotency?: boolean; pageSize?: number; availableMinor?: number | 'unreadable' } = {}
+	options: {
+		honorIdempotency?: boolean;
+		pageSize?: number;
+		availableMinor?: number | 'unreadable';
+	} = {}
 ) {
 	const transfers: FakeTransfer[] = [];
 	const byKey = new Map<string, FakeTransfer>();
@@ -79,6 +83,12 @@ function fakeStripe(
 	};
 }
 
+const stripeDeclined = () =>
+	Object.assign(new Error('Insufficient funds in your Stripe balance (sk_test_abcdef123456)'), {
+		type: 'StripeInvalidRequestError',
+		code: 'balance_insufficient'
+	});
+
 const releasedEnv = {
 	SELLER_TRANSFERS_ENABLED: 'true',
 	PAYOUT_HOLD_DAYS_AFTER_DELIVERY: '14'
@@ -128,6 +138,34 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 
 	describe('seller transfers', () => {
 		beforeEach(() => vi.resetModules());
+
+		it('a failed transfer keeps a short, key-free reason, and the next run still sends it once', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			const failing = fakeStripe();
+			failing.client.transfers.create = async () => {
+				throw stripeDeclined();
+			};
+
+			await jobs.runSellerTransfers(releasedEnv, failing.client);
+
+			const [failed] =
+				await sql`SELECT status, failure_reason FROM payout_transfer WHERE earning_id = 'e1'`;
+			expect(failed.status).toBe('pending');
+			expect(failed.failure_reason).toMatch(
+				/^transfer_failed: balance_insufficient: Insufficient funds/
+			);
+			expect(failed.failure_reason).not.toContain('sk_test_abcdef123456');
+			expect(failed.failure_reason.length).toBeLessThanOrEqual(200);
+
+			await sql`UPDATE payout_transfer SET updated_at = now() - interval '1 hour'`;
+			const working = fakeStripe();
+			await jobs.runSellerTransfers(releasedEnv, working.client);
+			expect(working.transfers.map((transfer) => transfer.amount)).toEqual([9200]);
+			expect(await transferRows()).toMatchObject([{ status: 'succeeded' }]);
+			const [cleared] =
+				await sql`SELECT failure_reason FROM payout_transfer WHERE earning_id = 'e1'`;
+			expect(cleared.failure_reason).toBeNull();
+		});
 
 		it('two concurrent runs pay once, even when Stripe would not dedupe the key', async () => {
 			await resetAndSeedSeller({ transferGroup: 'draft-1' });
@@ -408,6 +446,33 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				       (${'a' + index}, ${id}, 'approved', 0, 'usd', ${'commission:' + id + ':approved'}, 'manual_adjustment')`;
 		}
 
+		it('a failed affiliate transfer is recorded with its reason; the batch stays sending and a later run pays it once', async () => {
+			await seedCommission(1);
+			const failing = fakeStripe();
+			failing.client.transfers.create = async () => {
+				throw stripeDeclined();
+			};
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			await jobs.runAffiliateBatch(batchEnv, failing.client);
+
+			const [batch] = await sql`SELECT status FROM affiliate_payout_batch`;
+			expect(batch.status).toBe('sending');
+			const [failed] =
+				await sql`SELECT kind, status, failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
+			expect(failed.status).toBe('failed');
+			expect(failed.failure_reason).toMatch(/^transfer_failed: balance_insufficient:/);
+			expect(failed.failure_reason).not.toContain('sk_test_');
+
+			await sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '1 hour'`;
+			const working = fakeStripe();
+			await jobs.runAffiliateBatch(batchEnv, working.client);
+			expect(working.transfers.map((transfer) => transfer.amount)).toEqual([500]);
+			const rows =
+				await sql`SELECT status, failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
+			expect(rows).toEqual([{ status: 'succeeded', failure_reason: null }]);
+		});
+
 		it('a reversal after payment, even in the same millisecond as the paid event, is owed exactly once and netted from the next batch', async () => {
 			await seedCommission(1);
 			const stripe = fakeStripe();
@@ -536,7 +601,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 
 				await jobs.runAffiliateBatch(gateEnv, stripe.client);
 				expect(stripe.transfers).toHaveLength(0);
-				const [waiting] = await sql`SELECT id, status, total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
+				const [waiting] =
+					await sql`SELECT id, status, total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
 				expect(waiting).toMatchObject({ status: 'pending_approval', total: 2060, credit: 2000 });
 
 				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
@@ -549,7 +615,10 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await commissionOf(0, 60, false); // the affiliate has a commission, but nothing is due
 				const stripe = fakeStripe();
 
-				await jobs.runAffiliateBatch({ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' }, stripe.client);
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' },
+					stripe.client
+				);
 
 				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2000]);
 			});
@@ -560,7 +629,10 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await commissionOf(0, 60, false);
 				const stripe = fakeStripe();
 
-				await jobs.runAffiliateBatch({ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' }, stripe.client);
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' },
+					stripe.client
+				);
 
 				expect(stripe.transfers).toHaveLength(0);
 				expect(await sql`SELECT 1 FROM affiliate_payout_batch WHERE id <> 'old'`).toHaveLength(0);
@@ -587,13 +659,17 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				expect(await sql`SELECT 1 FROM affiliate_payout_batch WHERE id <> 'old'`).toHaveLength(0);
 				await claim;
 				await built;
-				const [batch] = await sql`SELECT total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
+				const [batch] =
+					await sql`SELECT total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
 				expect(batch).toEqual({ total: 60, credit: 0 });
 			});
 
 			it('approving clears the stored block reason', async () => {
 				await seedCommission(1);
-				await jobs.runAffiliateBatch({ ...batchEnv, AFFILIATE_BATCH_APPROVAL_THRESHOLD_MINOR: '0' }, null);
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_BATCH_APPROVAL_THRESHOLD_MINOR: '0' },
+					null
+				);
 				await sql`UPDATE affiliate_payout_batch SET blocked_reason = 'credit_changed', blocked_at = now()`;
 				const [waiting] = await sql`SELECT id FROM affiliate_payout_batch`;
 				await jobs.approveAffiliateBatch(waiting.id, batchEnv, null);
@@ -614,8 +690,13 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
 
 				expect(stripe.transfers).toHaveLength(0);
-				const [back] = await sql`SELECT status, total_minor::int AS total, blocked_reason FROM affiliate_payout_batch WHERE id = ${waiting.id}`;
-				expect(back).toEqual({ status: 'pending_approval', total: 2560, blocked_reason: 'credit_changed' });
+				const [back] =
+					await sql`SELECT status, total_minor::int AS total, blocked_reason FROM affiliate_payout_batch WHERE id = ${waiting.id}`;
+				expect(back).toEqual({
+					status: 'pending_approval',
+					total: 2560,
+					blocked_reason: 'credit_changed'
+				});
 				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
 				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2560]);
 			});
@@ -623,7 +704,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 
 		describe('F: float against the Stripe available balance', () => {
 			const floatEnv = { ...batchEnv, AFFILIATE_PAYOUT_FLOAT_MINOR: '1000' };
-			const batchStatus = async () => (await sql`SELECT status FROM affiliate_payout_batch`).map((row) => row.status);
+			const batchStatus = async () =>
+				(await sql`SELECT status FROM affiliate_payout_batch`).map((row) => row.status);
 
 			it('does not send, and creates no claim, when the available balance minus the batch would drop below the float', async () => {
 				await seedCommission(2); // one batch of 1000
@@ -633,7 +715,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 
 				expect(stripe.transfers).toHaveLength(0);
 				expect(await batchStatus()).toEqual(['approved']);
-				const [blocked] = await sql`SELECT blocked_reason, blocked_at IS NOT NULL AS stamped FROM affiliate_payout_batch`;
+				const [blocked] =
+					await sql`SELECT blocked_reason, blocked_at IS NOT NULL AS stamped FROM affiliate_payout_batch`;
 				expect(blocked).toEqual({ blocked_reason: 'float', stamped: true });
 				const claims = await sql`SELECT 1 FROM affiliate_payout_batch_line`;
 				expect(claims).toHaveLength(0);
@@ -684,11 +767,14 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await seedCommission(9); // 4500
 				await jobs.runAffiliateBatch(minimumEnv, null);
 				expect(await sql`SELECT 1 FROM affiliate_payout_batch`).toHaveLength(0);
-				expect(await sql`SELECT 1 FROM affiliate_commission_ledger_event WHERE event_type = 'payable'`).toHaveLength(0);
+				expect(
+					await sql`SELECT 1 FROM affiliate_commission_ledger_event WHERE event_type = 'payable'`
+				).toHaveLength(0);
 
 				await addApprovedCommission(9); // 5000
 				await jobs.runAffiliateBatch(minimumEnv, null);
-				const batches = await sql`SELECT total_minor::int AS total, status FROM affiliate_payout_batch`;
+				const batches =
+					await sql`SELECT total_minor::int AS total, status FROM affiliate_payout_batch`;
 				expect(batches).toEqual([{ total: 5000, status: 'pending_approval' }]);
 			});
 		});
