@@ -3,16 +3,17 @@ import { getUser } from '$lib/loaders/protected';
 import { createCallerClient } from '$lib/trpc/client';
 
 export const load: PageLoad = async (event) => {
-	const verificationEmailAvailable = event.data.verificationEmailAvailable;
+	const { programOpen, verificationEmailAvailable } = event.data;
+	if (!programOpen) return { programOpen, user: null, affiliate: null, verificationEmailAvailable };
 	const user = await getUser(event);
 	if (!user) {
-		return { user: null, affiliate: null, verificationEmailAvailable };
+		return { programOpen, user: null, affiliate: null, verificationEmailAvailable };
 	}
 
 	try {
 		const affiliate = await createCallerClient(event.fetch).affiliate.getMyAffiliate.query();
-		return { user, affiliate, verificationEmailAvailable };
+		return { programOpen, user, affiliate, verificationEmailAvailable };
 	} catch {
-		return { user, affiliate: null, verificationEmailAvailable };
+		return { programOpen, user, affiliate: null, verificationEmailAvailable };
 	}
 };

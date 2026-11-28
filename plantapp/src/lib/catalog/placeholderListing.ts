@@ -6,6 +6,10 @@
  * page. It does not change stored rows, checkout, or payment.
  */
 
+/** One-line preview notice shown on listing pages and the product page. */
+export const PREVIEW_NOTICE =
+	"This listing is a preview. We're onboarding growers and makers, so it isn't available to purchase yet.";
+
 export const TILAPIA_TAGLINE =
 	"Example listing for live fingerlings. Aevani doesn't sell or ship live animals.";
 
