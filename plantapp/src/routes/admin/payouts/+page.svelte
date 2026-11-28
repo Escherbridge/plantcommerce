@@ -60,6 +60,18 @@
 								</label>
 							</li>
 						{/each}
+						<li>
+							<label>
+								Shipping
+								<input name="shipping" inputmode="decimal" autocomplete="off" />
+							</label>
+						</li>
+						<li>
+							<label>
+								Tax
+								<input name="tax" inputmode="decimal" autocomplete="off" />
+							</label>
+						</li>
 					</ul>
 					<button class="platform-action-btn" type="submit">Assign refund</button>
 				</form>
@@ -90,6 +102,36 @@
 			</ul>
 		{/if}
 	</div>
+	{#if data.blockedBatches.length > 0}
+		<div class="platform-card">
+			<h2>Batches not sent</h2>
+			<ul>
+				{#each data.blockedBatches as batch (batch.id)}
+					<li>{batch.amount}: not sent, {batch.reason}.</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+	{#if data.autoResolved.length > 0}
+		<div class="platform-card">
+			<h2>Assigned automatically</h2>
+			<ul>
+				{#each data.autoResolved as row (row.allocationId)}
+					<li>Order {row.orderNumber}: {row.amount} refunded, assigned to {row.part}.</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+	{#if data.affiliateCredits.length > 0}
+		<div class="platform-card">
+			<h2>Credit owed to affiliates</h2>
+			<ul>
+				{#each data.affiliateCredits as credit (`${credit.affiliateId}:${credit.currency}`)}
+					<li>Affiliate {credit.affiliateId}: {credit.amount} ({credit.currency})</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	<div class="platform-card">
 		<h2>Batches waiting</h2>
 		{#if data.pendingBatches.length === 0}
@@ -98,7 +140,7 @@
 			<ul>
 				{#each data.pendingBatches as batch (batch.id)}
 					<li>
-						{batch.amount}
+						{batch.amount}{#if batch.reason}: {batch.reason}{/if}
 						<form method="POST" action="?/approve">
 							<input type="hidden" name="batchId" value={batch.id} />
 							<button class="platform-action-btn" type="submit">Approve batch</button>

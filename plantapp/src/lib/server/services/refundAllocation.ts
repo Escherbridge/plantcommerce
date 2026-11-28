@@ -1,12 +1,16 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { decimalToMinorUnits } from './checkoutDraft';
 import { proportionalShare } from './refundClawback';
-import { earningBalance, loadEarningEvents } from './sellerLedgerBalance';
+import { AffiliateCommissionService } from './affiliateCommission';
+import { loadLineSellerUsers } from './affiliateSelfReferral';
+import { apportionMinor } from './sellerEarnings';
+import { clawbackRows, earningBalance, loadEarningEvents } from './sellerLedgerBalance';
 import {
 	clawbackEarning,
 	findReversal,
+	restoreCommissionsForDispute,
 	reverseCommissions,
 	settleReservedDebt,
 	type ClawbackContext,
@@ -15,15 +19,22 @@ import {
 } from './refundCore';
 
 /**
- * A partial refund cannot be attributed to a seller from the order total alone when the order has several
- * sellers (house lines count as one). Full refunds and single-seller orders keep the proportional rule.
+ * A partial refund cannot be attributed from the order total alone when the order has several sellers (house lines
+ * count as one) or when it carries shipping or tax: the amount may be items, shipping (recovered from the seller who
+ * received it) or tax (store-carried), and only an allocation can tell them apart. Full refunds keep the
+ * proportional rule; so does a partial refund on a single-seller order with neither shipping nor tax.
  */
 export function isAmbiguousRefund(input: {
 	sellerKeys: number[];
 	refundedMinor: number;
 	orderTotalMinor: number;
+	shippingMinor?: number;
+	taxMinor?: number;
 }): boolean {
-	return new Set(input.sellerKeys).size > 1 && input.refundedMinor < input.orderTotalMinor;
+	if (input.refundedMinor >= input.orderTotalMinor) return false;
+	return (
+		new Set(input.sellerKeys).size > 1 || (input.shippingMinor ?? 0) > 0 || (input.taxMinor ?? 0) > 0
+	);
 }
 
 /** One allocation per money source: the charge's running refund total, or a single dispute. Never merged. */
@@ -280,6 +291,8 @@ export async function cancelAllocationForDispute(
 				else await credit(row, 'debt_credited', earning.currency);
 			}
 		}
+		// The affiliate's commission that this dispute reversed comes back the same way: an explicit credit event.
+		await restoreCommissionsForDispute(tx, orderId, belongsToDispute, disputeId, now);
 	}
 	if (!allocation) return;
 	await tx
@@ -287,6 +300,151 @@ export async function cancelAllocationForDispute(
 		.set({ status: 'cancelled', resolvedAt: now })
 		.where(eq(table.refundAllocation.id, allocation.id));
 	await closeAllocationHold(tx, allocation.id, now);
+}
+
+/**
+ * Allocate a waiting REFUND without an admin only when its amount can only mean one thing: it equals exactly one
+ * remaining part (tax, shipping, all items) or one remaining item line, and no combination of the remaining parts
+ * (tax + shipping, ...) makes the same amount. A single-seller fallback to items applies only when no tax or
+ * shipping remains. Disputes are never auto-allocated. Everything else waits, held exactly as before. Runs in the
+ * caller's transaction.
+ */
+export async function autoAllocateUnambiguous(
+	tx: any,
+	input: {
+		orderId: number;
+		sourceKey: string;
+		now: Date;
+		client: ReversalClient | null;
+		pendingReversals: PendingReversal[];
+	}
+): Promise<boolean> {
+	const [allocation] = await tx
+		.select()
+		.from(table.refundAllocation)
+		.where(
+			and(
+				eq(table.refundAllocation.orderId, input.orderId),
+				eq(table.refundAllocation.sourceKey, input.sourceKey)
+			)
+		)
+		.for('update');
+	if (!allocation || allocation.status !== 'needs_allocation') return false;
+	const waitingMinor = allocation.refundedMinor - allocation.allocatedMinor;
+	if (waitingMinor <= 0) return false;
+	const [order] = await tx.select().from(table.order).where(eq(table.order.id, input.orderId));
+	const items: (typeof table.orderItem.$inferSelect)[] = await tx
+		.select()
+		.from(table.orderItem)
+		.where(eq(table.orderItem.orderId, input.orderId))
+		.orderBy(asc(table.orderItem.id));
+	const earlier: (typeof table.refundAllocationLine.$inferSelect)[] = await tx
+		.select()
+		.from(table.refundAllocationLine)
+		.where(eq(table.refundAllocationLine.allocationId, allocation.id));
+	const taxRemaining = Math.max(
+		decimalToMinorUnits(order.taxAmount) - (await sumAllocated(tx, order.id, 'tax')),
+		0
+	);
+	const shippingRemaining = Math.max(
+		decimalToMinorUnits(order.shippingAmount) - (await sumAllocated(tx, order.id, 'shipping')),
+		0
+	);
+	const itemRemaining = items.map((item) => ({
+		item,
+		remainingMinor:
+			decimalToMinorUnits(item.totalPrice) -
+			earlier.filter((row) => row.orderItemId === item.id).reduce((sum, row) => sum + row.amountMinor, 0)
+	}));
+	const itemsRemaining = itemRemaining.reduce((sum, row) => sum + row.remainingMinor, 0);
+
+	// A dispute that is not the whole charge is never guessed: a person decides whose it was.
+	if (allocation.reasonCode === 'chargeback') return false;
+
+	// Candidates: each remaining part, and each remaining item line (when there is more than one line).
+	type Candidate = { kind: 'tax' | 'shipping' | 'items' | 'line'; amountMinor: number; itemId?: number };
+	const candidates: Candidate[] = [
+		{ kind: 'tax', amountMinor: taxRemaining },
+		{ kind: 'shipping', amountMinor: shippingRemaining },
+		{ kind: 'items', amountMinor: itemsRemaining }
+	];
+	const liveLines = itemRemaining.filter((row) => row.remainingMinor > 0);
+	if (liveLines.length > 1) {
+		for (const row of liveLines) {
+			candidates.push({ kind: 'line', amountMinor: row.remainingMinor, itemId: row.item.id });
+		}
+	}
+	const matches = candidates.filter(
+		(candidate) => candidate.amountMinor > 0 && candidate.amountMinor === waitingMinor
+	);
+	// Subset sums of the three remaining parts: an amount that tax + shipping (or any other combination) could
+	// also make is ambiguous, however exactly it matches one part.
+	// Parts with nothing left cannot contribute to a combination.
+	const parts = [taxRemaining, shippingRemaining, itemsRemaining].filter((part) => part > 0);
+	let combinationMatches = false;
+	for (let mask = 1; mask < 1 << parts.length; mask += 1) {
+		const members = parts.filter((_, index) => (mask & (1 << index)) !== 0);
+		if (members.length < 2) continue;
+		if (members.reduce((sum, part) => sum + part, 0) === waitingMinor) combinationMatches = true;
+	}
+	// A tax or shipping amount that some set of remaining item lines also adds up to (two $6 plants vs $12 shipping)
+	// is ambiguous. Exact subset sums up to 12 lines; beyond that, only an amount below the cheapest line is safe.
+	const lineAmounts = liveLines.map((row) => row.remainingMinor);
+	const partMatch = matches.length === 1 && (matches[0].kind === 'tax' || matches[0].kind === 'shipping');
+	let itemSubsetMatches = false;
+	if (partMatch) {
+		if (lineAmounts.length > 12) {
+			itemSubsetMatches = waitingMinor >= Math.min(...lineAmounts);
+		} else {
+			const sums = new Set<number>([0]);
+			for (const amount of lineAmounts) for (const sum of [...sums]) sums.add(sum + amount);
+			sums.delete(0);
+			itemSubsetMatches = sums.has(waitingMinor);
+		}
+	}
+	const singleSeller = new Set(items.map((item) => item.sellerId ?? 0)).size <= 1;
+	let chosen: Candidate | null = null;
+	if (matches.length === 1 && !combinationMatches && !itemSubsetMatches) chosen = matches[0];
+	else if (
+		matches.length === 0 &&
+		!combinationMatches &&
+		singleSeller &&
+		taxRemaining === 0 &&
+		shippingRemaining === 0 &&
+		waitingMinor <= itemsRemaining
+	) {
+		// Nothing but items is left that it could be, and one seller owns them all.
+		chosen = { kind: 'items', amountMinor: waitingMinor };
+	}
+	if (!chosen) return false;
+	const kind = chosen.kind;
+
+	const lines: { orderItemId: number; amountMinor: number }[] = [];
+	if (kind === 'line') {
+		lines.push({ orderItemId: chosen.itemId as number, amountMinor: waitingMinor });
+	} else if (kind === 'items') {
+		let left = waitingMinor;
+		for (const row of itemRemaining) {
+			const take = Math.min(left, row.remainingMinor);
+			if (take > 0) lines.push({ orderItemId: row.item.id, amountMinor: take });
+			left -= take;
+		}
+	}
+	const result = await allocateInTransaction(
+		tx,
+		{
+			allocationId: allocation.id,
+			lines,
+			shippingMinor: kind === 'shipping' ? waitingMinor : 0,
+			taxMinor: kind === 'tax' ? waitingMinor : 0,
+			actorId: 'auto',
+			client: input.client,
+			now: input.now
+		},
+		input.now,
+		input.pendingReversals
+	);
+	return result.ok;
 }
 
 export type AllocationRow = {
@@ -343,157 +501,335 @@ export async function listAllocationsNeedingAction(): Promise<AllocationRow[]> {
 
 export type AllocateResult = { ok: true } | { ok: false; message: string };
 
+/** Shipping or tax already assigned on this order by allocations that still stand (a cancelled dispute frees its part). */
+async function sumAllocated(tx: any, orderId: number, part: 'shipping' | 'tax'): Promise<number> {
+	const column =
+		part === 'shipping'
+			? table.refundAllocation.shippingAllocatedMinor
+			: table.refundAllocation.taxAllocatedMinor;
+	const rows: { amount: number }[] = await tx
+		.select({ amount: column })
+		.from(table.refundAllocation)
+		.where(
+			and(eq(table.refundAllocation.orderId, orderId), ne(table.refundAllocation.status, 'cancelled'))
+		);
+	return rows.reduce((sum, row) => sum + row.amount, 0);
+}
+
 /**
- * Assign the unallocated part of a refund or dispute to order lines. The normal clawback then runs for just the
- * sellers who own those lines, sized by what was assigned to their lines; a dispute fee follows the assignment.
- * House lines absorb their share.
+ * Assign the unallocated part of a refund or dispute to order lines, plus (optionally) a shipping and a tax part.
+ * The normal clawback then runs for just the sellers who own those lines, sized by what was assigned to their lines;
+ * a dispute fee follows the assignment. House lines absorb their share.
+ * Shipping is recovered from the sellers who received it: the shipping amount is apportioned (largest remainder)
+ * over what each seller still holds of the shipping persisted on their earning, and the store's own share (house
+ * lines) is absorbed. Tax is carried by the store: it creates no seller debit and no commission reversal.
  */
-export async function allocateRefund(input: {
+/**
+ * What a refund is measured against for commission: the eligible items refunded (cumulative) over the item base the
+ * commission was quoted on. Lines sold by the affiliate's own seller account were never in that base, so refunding
+ * them reverses nothing. The base is the one stored on the checkout draft at quote time; an order without one falls
+ * back to its eligible item total (frozen order lines), then to the plain subtotal.
+ */
+async function commissionBasis(
+	tx: any,
+	order: typeof table.order.$inferSelect,
+	items: (typeof table.orderItem.$inferSelect)[],
+	assigned: { orderItemId: number; amountMinor: number }[]
+): Promise<{ refundedMinor: number; baseMinor: number }> {
+	const plain = {
+		refundedMinor: assigned.reduce((sum, line) => sum + line.amountMinor, 0),
+		baseMinor: decimalToMinorUnits(order.subtotalAmount)
+	};
+	if (!AffiliateCommissionService.isEnabled()) return plain;
+	const [commission] = await tx
+		.select({ affiliateId: table.affiliateCommissionLedger.affiliateId })
+		.from(table.affiliateCommissionLedger)
+		.where(eq(table.affiliateCommissionLedger.sourceOrderId, order.id))
+		.limit(1);
+	if (!commission) return plain;
+	const [affiliate] = await tx
+		.select({ userId: table.affiliate.userId })
+		.from(table.affiliate)
+		.where(eq(table.affiliate.id, commission.affiliateId));
+	const owners = await loadLineSellerUsers(
+		tx,
+		items.map((item) => ({
+			sellerId: item.sellerId,
+			totalPriceMinor: decimalToMinorUnits(item.totalPrice)
+		}))
+	);
+	const ownLine = new Set(
+		items.filter((_, index) => owners[index].sellerUserId === affiliate?.userId).map((item) => item.id)
+	);
+	const eligibleItemsMinor = items
+		.filter((item) => !ownLine.has(item.id))
+		.reduce((sum, item) => sum + decimalToMinorUnits(item.totalPrice), 0);
+	const [draft] = order.checkoutDraftId
+		? await tx
+				.select({ base: table.checkoutDraft.affiliateCommissionBaseMinor })
+				.from(table.checkoutDraft)
+				.where(eq(table.checkoutDraft.id, order.checkoutDraftId))
+		: [];
+	return {
+		refundedMinor: assigned
+			.filter((line) => !ownLine.has(line.orderItemId))
+			.reduce((sum, line) => sum + line.amountMinor, 0),
+		baseMinor: draft?.base ?? (eligibleItemsMinor || plain.baseMinor)
+	};
+}
+
+export type AllocateInput = {
 	allocationId: string;
 	lines: { orderItemId: number; amountMinor: number }[];
+	/** Part of the waiting amount that was a shipping refund. */
+	shippingMinor?: number;
+	/** Part of the waiting amount that was a tax refund. */
+	taxMinor?: number;
 	actorId: string;
 	client: ReversalClient | null;
 	now?: Date;
-}): Promise<AllocateResult> {
+};
+
+export async function allocateRefund(input: AllocateInput): Promise<AllocateResult> {
 	const now = input.now ?? new Date();
 	const pendingReversals: PendingReversal[] = [];
-	const outcome = await db.transaction(async (tx): Promise<AllocateResult> => {
-		const [allocationRef] = await tx
-			.select({ orderId: table.refundAllocation.orderId })
-			.from(table.refundAllocation)
-			.where(eq(table.refundAllocation.id, input.allocationId));
-		if (!allocationRef) return { ok: false, message: 'That refund was not found.' };
-		// Lock order: order first, like the webhook handler.
-		const [order] = await tx
-			.select()
-			.from(table.order)
-			.where(eq(table.order.id, allocationRef.orderId))
-			.for('update');
-		const [allocation] = await tx
-			.select()
-			.from(table.refundAllocation)
-			.where(eq(table.refundAllocation.id, input.allocationId))
-			.for('update');
-		if (!allocation || allocation.status !== 'needs_allocation') {
-			return { ok: false, message: 'This refund was already allocated or cancelled.' };
-		}
-		const items = await tx
-			.select()
-			.from(table.orderItem)
-			.where(eq(table.orderItem.orderId, order.id));
-		const earlier = await tx
-			.select()
-			.from(table.refundAllocationLine)
-			.where(eq(table.refundAllocationLine.allocationId, allocation.id));
+	const outcome = await db.transaction((tx) =>
+		allocateInTransaction(tx, input, now, pendingReversals)
+	);
+	for (const work of pendingReversals) await settleReservedDebt(input.client, work, now);
+	return outcome;
+}
 
-		const lines = input.lines.filter((line) => line.amountMinor !== 0);
-		let newTotal = 0;
-		const perItem = new Set<number>();
-		for (const line of lines) {
-			const item = items.find((candidate) => candidate.id === line.orderItemId);
-			if (!item) return { ok: false, message: 'A selected line is not on this order.' };
-			if (!Number.isSafeInteger(line.amountMinor) || line.amountMinor <= 0) {
-				return { ok: false, message: 'Each amount must be a positive number of cents.' };
-			}
-			if (perItem.has(item.id)) return { ok: false, message: 'Each line can appear once.' };
-			const assigned = earlier
-				.filter((row) => row.orderItemId === item.id)
-				.reduce((sum, row) => sum + row.amountMinor, 0);
-			if (assigned + line.amountMinor > decimalToMinorUnits(item.totalPrice)) {
-				return { ok: false, message: `${item.productName} cannot take more than its line total.` };
-			}
-			perItem.add(item.id);
-			newTotal += line.amountMinor;
-		}
-		const expected = allocation.refundedMinor - allocation.allocatedMinor;
-		if (newTotal !== expected) {
-			return {
-				ok: false,
-				message: `The lines must add up to the amount that is waiting (${expected} cents); they add up to ${newTotal}.`
-			};
-		}
+/**
+ * The allocation itself, inside the caller's transaction (the order lock is re-entrant), so the webhook can
+ * auto-allocate an unambiguous refund in the same transaction that recorded it. Reservations that still need a
+ * Stripe reversal are appended to `pendingReversals` for the caller to settle after commit.
+ */
+export async function allocateInTransaction(
+	tx: any,
+	input: AllocateInput,
+	now: Date,
+	pendingReversals: PendingReversal[]
+): Promise<AllocateResult> {
+	const [allocationRef] = await tx
+		.select({ orderId: table.refundAllocation.orderId })
+		.from(table.refundAllocation)
+		.where(eq(table.refundAllocation.id, input.allocationId));
+	if (!allocationRef) return { ok: false, message: 'That refund was not found.' };
+	// Lock order: order first, like the webhook handler.
+	const [order] = await tx
+		.select()
+		.from(table.order)
+		.where(eq(table.order.id, allocationRef.orderId))
+		.for('update');
+	const [allocation] = await tx
+		.select()
+		.from(table.refundAllocation)
+		.where(eq(table.refundAllocation.id, input.allocationId))
+		.for('update');
+	if (!allocation || allocation.status !== 'needs_allocation') {
+		return { ok: false, message: 'This refund was already allocated or cancelled.' };
+	}
+	const items: (typeof table.orderItem.$inferSelect)[] = await tx
+		.select()
+		.from(table.orderItem)
+		.where(eq(table.orderItem.orderId, order.id));
+	const earlier: (typeof table.refundAllocationLine.$inferSelect)[] = await tx
+		.select()
+		.from(table.refundAllocationLine)
+		.where(eq(table.refundAllocationLine.allocationId, allocation.id));
 
-		// Cumulative amount assigned to each seller's lines, including earlier allocations.
-		const bySeller = new Map<number, number>();
-		for (const row of [
-			...earlier.map((line) => ({ orderItemId: line.orderItemId, amountMinor: line.amountMinor })),
-			...lines
-		]) {
-			const item = items.find((candidate) => candidate.id === row.orderItemId);
-			if (item?.sellerId == null) continue;
-			bySeller.set(item.sellerId, (bySeller.get(item.sellerId) ?? 0) + row.amountMinor);
+	const lines = input.lines.filter((line) => line.amountMinor !== 0);
+	let newTotal = 0;
+	const perItem = new Set<number>();
+	for (const line of lines) {
+		const item = items.find((candidate) => candidate.id === line.orderItemId);
+		if (!item) return { ok: false, message: 'A selected line is not on this order.' };
+		if (!Number.isSafeInteger(line.amountMinor) || line.amountMinor <= 0) {
+			return { ok: false, message: 'Each amount must be a positive number of cents.' };
 		}
-		const orderTotalMinor = decimalToMinorUnits(order.totalAmount);
-		const reasonCode = allocation.reasonCode;
-		const cumulative = reasonCode === 'refund';
-		const earnings = await tx
-			.select()
-			.from(table.sellerEarning)
-			.where(eq(table.sellerEarning.orderId, order.id));
+		if (perItem.has(item.id)) return { ok: false, message: 'Each line can appear once.' };
+		const assigned = earlier
+			.filter((row) => row.orderItemId === item.id)
+			.reduce((sum, row) => sum + row.amountMinor, 0);
+		if (assigned + line.amountMinor > decimalToMinorUnits(item.totalPrice)) {
+			return { ok: false, message: `${item.productName} cannot take more than its line total.` };
+		}
+		perItem.add(item.id);
+		newTotal += line.amountMinor;
+	}
+	const shippingMinor = input.shippingMinor ?? 0;
+	const taxMinor = input.taxMinor ?? 0;
+	if (
+		!Number.isSafeInteger(shippingMinor) ||
+		shippingMinor < 0 ||
+		!Number.isSafeInteger(taxMinor) ||
+		taxMinor < 0
+	) {
+		return { ok: false, message: 'Shipping and tax amounts must be whole, non-negative cents.' };
+	}
+	newTotal += shippingMinor + taxMinor;
+	const expected = allocation.refundedMinor - allocation.allocatedMinor;
+	if (newTotal !== expected) {
+		return {
+			ok: false,
+			message: `The lines must add up to the amount that is waiting (${expected} cents); they add up to ${newTotal}.`
+		};
+	}
+
+	// Cumulative amount assigned to each seller's lines, including earlier allocations.
+	const bySeller = new Map<number, number>();
+	for (const row of [
+		...earlier.map((line) => ({ orderItemId: line.orderItemId, amountMinor: line.amountMinor })),
+		...lines
+	]) {
+		const item = items.find((candidate) => candidate.id === row.orderItemId);
+		if (item?.sellerId == null) continue;
+		bySeller.set(item.sellerId, (bySeller.get(item.sellerId) ?? 0) + row.amountMinor);
+	}
+	const orderTotalMinor = decimalToMinorUnits(order.totalAmount);
+	const reasonCode = allocation.reasonCode;
+	const cumulative = reasonCode === 'refund';
+	const earnings = await tx
+		.select()
+		.from(table.sellerEarning)
+		.where(eq(table.sellerEarning.orderId, order.id))
+		.orderBy(asc(table.sellerEarning.sellerId));
+	const shippingTotalMinor = allocation.shippingAllocatedMinor + shippingMinor;
+	const taxTotalMinor = allocation.taxAllocatedMinor + taxMinor;
+	if (taxMinor > 0) {
+		const taxCharged = decimalToMinorUnits(order.taxAmount);
+		const taxTaken = await sumAllocated(tx, order.id, 'tax');
+		if (taxMinor > taxCharged - taxTaken) {
+			return { ok: false, message: 'The tax part is more than the tax charged on this order.' };
+		}
+	}
+	const shippingParts = new Map<string, number>();
+	if (shippingMinor > 0) {
+		// What each seller still holds of the shipping persisted on their earning, plus the store's own share.
+		const capacities: { earningId: string | null; capacityMinor: number }[] = [];
+		let sellerPassthroughMinor = 0;
+		let sellerTakenMinor = 0;
 		for (const earning of earnings) {
-			const assignedMinor = bySeller.get(earning.sellerId);
-			if (!assignedMinor) continue;
-			const context: ClawbackContext = {
-				refundedMinor: assignedMinor,
-				totalMinor: earning.lineTotalMinor,
-				orderTotalMinor,
-				// A refund allocation is a running total per seller; a dispute allocation happens once.
-				sourceKey: cumulative
-					? `alloc:${allocation.id}:${assignedMinor}`
-					: `alloc:${allocation.id}`,
-				objectId: `alloc:${allocation.id}`,
-				cumulative,
-				reasonCode,
-				feeMinor: 0,
-				sellerPaysFee: allocation.sellerPaysFee,
-				// The dispute fee follows the assignment: this seller's share of what was assigned in total.
-				feeForEarningMinor: allocation.sellerPaysFee
-					? proportionalShare(allocation.feeMinor, assignedMinor, allocation.refundedMinor)
-					: 0,
-				client: input.client,
-				now
-			};
-			const pending = await clawbackEarning(tx, earning, context);
-			if (pending) pendingReversals.push(pending);
+			const taken = clawbackRows(await loadEarningEvents(tx, earning.id))
+				.filter((row) => row.reference.includes(':ship:'))
+				.reduce((sum, row) => sum + row.takenMinor, 0);
+			sellerPassthroughMinor += earning.shippingPassthroughMinor;
+			sellerTakenMinor += taken;
+			capacities.push({
+				earningId: earning.id,
+				capacityMinor: Math.max(earning.shippingPassthroughMinor - taken, 0)
+			});
 		}
-		await reverseCommissions(tx, order.id, {
-			refundedMinor: allocation.refundedMinor,
+		const shippingTaken = await sumAllocated(tx, order.id, 'shipping');
+		const houseHeldMinor = Math.max(
+			decimalToMinorUnits(order.shippingAmount) - sellerPassthroughMinor,
+			0
+		);
+		const houseTakenMinor = Math.max(shippingTaken - sellerTakenMinor, 0);
+		capacities.push({
+			earningId: null,
+			capacityMinor: Math.max(houseHeldMinor - houseTakenMinor, 0)
+		});
+		const capacityMinor = capacities.reduce((sum, entry) => sum + entry.capacityMinor, 0);
+		if (shippingMinor > capacityMinor) {
+			return { ok: false, message: 'The shipping part is more than the shipping charged.' };
+		}
+		const parts = apportionMinor(
+			shippingMinor,
+			capacities.map((entry) => entry.capacityMinor)
+		);
+		capacities.forEach((entry, index) => {
+			if (entry.earningId && parts[index] > 0) shippingParts.set(entry.earningId, parts[index]);
+		});
+	}
+	for (const [earningId, partMinor] of shippingParts) {
+		const earning = earnings.find((row: { id: string }) => row.id === earningId);
+		if (!earning) continue;
+		const shippingKey = `alloc:${allocation.id}:ship:${shippingTotalMinor}`;
+		const pending = await clawbackEarning(tx, earning, {
+			refundedMinor: partMinor,
+			totalMinor: partMinor,
 			orderTotalMinor,
+			sourceKey: shippingKey,
+			objectId: shippingKey,
+			cumulative: false,
+			reasonCode,
+			feeMinor: 0,
+			sellerPaysFee: false,
+			shippingMinor: partMinor,
+			client: input.client,
+			now
+		});
+		if (pending) pendingReversals.push(pending);
+	}
+	for (const earning of earnings) {
+		const assignedMinor = bySeller.get(earning.sellerId);
+		if (!assignedMinor) continue;
+		const context: ClawbackContext = {
+			refundedMinor: assignedMinor,
+			totalMinor: earning.lineTotalMinor,
+			orderTotalMinor,
+			// A refund allocation is a running total per seller; a dispute allocation happens once.
 			sourceKey: cumulative
-				? `alloc:${allocation.id}:${allocation.refundedMinor}`
+				? `alloc:${allocation.id}:${assignedMinor}`
 				: `alloc:${allocation.id}`,
 			objectId: `alloc:${allocation.id}`,
 			cumulative,
 			reasonCode,
+			itemsOnly: true,
+			feeMinor: 0,
+			sellerPaysFee: allocation.sellerPaysFee,
+			// The dispute fee follows the assignment: this seller's share of what was assigned in total.
+			feeForEarningMinor: allocation.sellerPaysFee
+				? proportionalShare(allocation.feeMinor, assignedMinor, allocation.refundedMinor)
+				: 0,
+			client: input.client,
 			now
-		});
-
-		for (const line of lines) {
-			await tx.insert(table.refundAllocationLine).values({
-				id: crypto.randomUUID(),
-				allocationId: allocation.id,
-				orderItemId: line.orderItemId,
-				amountMinor: line.amountMinor,
-				createdAt: now
-			});
-		}
-		await tx
-			.update(table.refundAllocation)
-			.set({
-				allocatedMinor: allocation.refundedMinor,
-				status: 'allocated',
-				resolvedAt: now,
-				resolvedBy: input.actorId
-			})
-			.where(
-				and(
-					eq(table.refundAllocation.id, allocation.id),
-					eq(table.refundAllocation.status, 'needs_allocation')
-				)
-			);
-		await closeAllocationHold(tx, allocation.id, now);
-		return { ok: true };
+		};
+		const pending = await clawbackEarning(tx, earning, context);
+		if (pending) pendingReversals.push(pending);
+	}
+	// Commission follows eligible items only: shipping, tax and the affiliate's own seller lines do not reverse it.
+	const basis = await commissionBasis(tx, order, items, [...earlier, ...lines]);
+	await reverseCommissions(tx, order.id, {
+		refundedMinor: basis.refundedMinor,
+		orderTotalMinor: basis.baseMinor,
+		sourceKey: cumulative
+			? `alloc:${allocation.id}:${allocation.refundedMinor}`
+			: `alloc:${allocation.id}`,
+		objectId: `alloc:${allocation.id}`,
+		cumulative,
+		reasonCode,
+		now
 	});
-	for (const work of pendingReversals) await settleReservedDebt(input.client, work, now);
-	return outcome;
+
+	for (const line of lines) {
+		await tx.insert(table.refundAllocationLine).values({
+			id: crypto.randomUUID(),
+			allocationId: allocation.id,
+			orderItemId: line.orderItemId,
+			amountMinor: line.amountMinor,
+			createdAt: now
+		});
+	}
+	await tx
+		.update(table.refundAllocation)
+		.set({
+			allocatedMinor: allocation.refundedMinor,
+			shippingAllocatedMinor: shippingTotalMinor,
+			taxAllocatedMinor: taxTotalMinor,
+			status: 'allocated',
+			resolvedAt: now,
+			resolvedBy: input.actorId
+		})
+		.where(
+			and(
+				eq(table.refundAllocation.id, allocation.id),
+				eq(table.refundAllocation.status, 'needs_allocation')
+			)
+		);
+	await closeAllocationHold(tx, allocation.id, now);
+	return { ok: true };
 }
+

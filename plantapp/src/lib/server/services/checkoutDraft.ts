@@ -5,6 +5,7 @@ import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { comingSoonPurchaseError, productIsPurchasable } from '../commerce/purchasable';
 import { AffiliateCommissionService } from './affiliateCommission';
+import { eligibleCommissionBase, loadLineSellerUsers } from './affiliateSelfReferral';
 import {
 	UNSET_AFFILIATE_TIER_CODE,
 	UNSET_AFFILIATE_TIER_VERSION,
@@ -333,7 +334,8 @@ async function getActiveAffiliateAttribution(tx: any, affiliateLinkId: number | 
 	const [attribution] = await tx
 		.select({
 			linkId: table.affiliateLink.id,
-			affiliateId: table.affiliate.id
+			affiliateId: table.affiliate.id,
+			affiliateUserId: table.affiliate.userId
 		})
 		.from(table.affiliateLink)
 		.innerJoin(table.affiliate, eq(table.affiliateLink.affiliateId, table.affiliate.id))
@@ -355,6 +357,7 @@ async function getActiveAffiliateAttribution(tx: any, affiliateLinkId: number | 
 	return {
 		linkId: attribution.linkId,
 		affiliateId: attribution.affiliateId,
+		affiliateUserId: attribution.affiliateUserId as string,
 		commissionRateBps: policy.commissionRateBps,
 		tierCode: UNSET_AFFILIATE_TIER_CODE,
 		tierVersion: UNSET_AFFILIATE_TIER_VERSION
@@ -555,9 +558,18 @@ export class CheckoutDraftService {
 			);
 			const totals = calculateCheckoutTotals(subtotalMinor);
 			const attribution = await getActiveAffiliateAttribution(tx, cart.affiliateLinkId);
-			const affiliateCommissionMinor = attribution
-				? quoteAffiliateCommissionMinor(subtotalMinor, attribution.commissionRateBps)
-				: 0;
+			// No self-referral: nothing on the affiliate's own purchases or on lines sold by their own seller account.
+			const commissionBase = attribution
+				? eligibleCommissionBase({
+						affiliateUserId: attribution.affiliateUserId,
+						buyerUserId: input.buyer.kind === 'user' ? input.buyer.userId : null,
+						lines: await loadLineSellerUsers(tx, items)
+					})
+				: null;
+			const affiliateCommissionMinor =
+				attribution && commissionBase
+					? quoteAffiliateCommissionMinor(commissionBase.baseMinor, attribution.commissionRateBps)
+					: 0;
 			const affiliatePolicy =
 				attribution && AffiliateCommissionService.isEnabled()
 					? await getAffiliateDraftPolicySnapshot(tx, attribution)
@@ -586,6 +598,8 @@ export class CheckoutDraftService {
 				sourceCartUpdatedAt: cart.updatedAt,
 				affiliateLinkId: attribution?.linkId ?? null,
 				affiliateCommissionMinor,
+				...(commissionBase?.reason ? { affiliateSkipReason: commissionBase.reason } : {}),
+				...(commissionBase ? { affiliateCommissionBaseMinor: commissionBase.baseMinor } : {}),
 				...(affiliatePolicy ?? {}),
 				currency: CHECKOUT_CURRENCY,
 				...totals,

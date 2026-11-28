@@ -579,6 +579,7 @@ export class StripeWebhookService {
 			await recordSellerEarnings(tx, {
 				orderId: order.id,
 				currency: draft.currency,
+				shippingMinor: draft.shippingMinor,
 				lines: items.map((item) => ({
 					sellerId: item.sellerId,
 					totalPriceMinor: item.totalPriceMinor

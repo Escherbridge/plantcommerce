@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
+import { affiliateBalanceMinor } from './payoutJobs';
 import { listReservedDebt } from './refundCore';
 import { earningBalance } from './sellerLedgerBalance';
 import {
@@ -13,6 +14,16 @@ import {
 	sellerEarningBuckets,
 	type MoneyBuckets
 } from './ledgerBuckets';
+
+/** Readable text for a stored batch reason; admins never see the raw token. */
+export function describeBatchReason(reason: string | null): string | null {
+	if (reason === null) return null;
+	if (reason === 'float') return 'the platform balance is below the float; it will be sent once the balance covers it';
+	if (reason === 'credit_changed') {
+		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
+	}
+	return reason.replaceAll('_', ' ');
+}
 
 export type PayoutConsole = {
 	buckets: MoneyBuckets;
@@ -27,7 +38,25 @@ export type PayoutConsole = {
 		amountMinor: number;
 		failureReason: string | null;
 	}[];
-	pendingBatches: { id: string; totalMinor: number; currency: string }[];
+	pendingBatches: { id: string; totalMinor: number; currency: string; reason: string | null }[];
+	/** Credit owed to each affiliate (a netted reversal a won dispute undid), including below the payout minimum. */
+	affiliateCredits: { affiliateId: number; currency: string; creditMinor: number }[];
+	/** Refunds and disputes the system assigned itself (no admin), newest first, so a wrong guess can be seen. */
+	autoResolved: {
+		allocationId: string;
+		orderNumber: string;
+		amountMinor: number;
+		part: string;
+		resolvedAt: Date | null;
+	}[];
+	/** Ready batches that were not sent (for example `float`), apart from batches that simply have not run yet. */
+	blockedBatches: {
+		id: string;
+		totalMinor: number;
+		currency: string;
+		reason: string;
+		blockedAt: Date | null;
+	}[];
 	reconciliation: { ok: boolean; mismatches: string[] };
 };
 
@@ -119,9 +148,50 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			id: table.affiliatePayoutBatch.id,
 			totalMinor: table.affiliatePayoutBatch.totalMinor,
 			currency: table.affiliatePayoutBatch.currency,
-			status: table.affiliatePayoutBatch.status
+			status: table.affiliatePayoutBatch.status,
+			blockedReason: table.affiliatePayoutBatch.blockedReason,
+			blockedAt: table.affiliatePayoutBatch.blockedAt
 		})
 		.from(table.affiliatePayoutBatch);
+
+	// Ledger off: the affiliate tables may not exist, so there is no credit to read.
+	const affiliateCredits: PayoutConsole['affiliateCredits'] = [];
+	if (AffiliateCommissionService.isEnabled()) {
+		const holders = await db
+			.selectDistinct({
+				affiliateId: table.affiliatePayout.affiliateId,
+				currency: table.affiliatePayout.currency
+			})
+			.from(table.affiliatePayout);
+		for (const holder of holders) {
+			const balanceMinor = await affiliateBalanceMinor(db, holder.affiliateId, holder.currency);
+			if (balanceMinor < 0) {
+				affiliateCredits.push({ ...holder, creditMinor: -balanceMinor });
+			}
+		}
+	}
+
+	const autoRows = await db
+		.select({
+			allocationId: table.refundAllocation.id,
+			orderNumber: table.order.orderNumber,
+			amountMinor: table.refundAllocation.refundedMinor,
+			shippingMinor: table.refundAllocation.shippingAllocatedMinor,
+			taxMinor: table.refundAllocation.taxAllocatedMinor,
+			resolvedAt: table.refundAllocation.resolvedAt
+		})
+		.from(table.refundAllocation)
+		.innerJoin(table.order, eq(table.refundAllocation.orderId, table.order.id))
+		.where(eq(table.refundAllocation.resolvedBy, 'auto'))
+		.orderBy(desc(table.refundAllocation.resolvedAt))
+		.limit(50);
+	const autoResolved = autoRows.map((row) => ({
+		allocationId: row.allocationId,
+		orderNumber: row.orderNumber,
+		amountMinor: row.amountMinor,
+		part: row.taxMinor > 0 ? 'tax' : row.shippingMinor > 0 ? 'shipping' : 'items',
+		resolvedAt: row.resolvedAt
+	}));
 
 	const succeededEarningIds = transfers
 		.filter((row) => row.kind === 'seller' && row.status === 'succeeded' && row.earningId)
@@ -181,7 +251,23 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			})),
 		pendingBatches: batches
 			.filter((row) => row.status === 'pending_approval')
-			.map((row) => ({ id: row.id, totalMinor: row.totalMinor, currency: row.currency })),
+			.map((row) => ({
+				id: row.id,
+				totalMinor: row.totalMinor,
+				currency: row.currency,
+				reason: row.blockedReason
+			})),
+		blockedBatches: batches
+			.filter((row) => row.blockedReason !== null && row.status === 'approved')
+			.map((row) => ({
+				id: row.id,
+				totalMinor: row.totalMinor,
+				currency: row.currency,
+				reason: row.blockedReason as string,
+				blockedAt: row.blockedAt
+			})),
+		affiliateCredits,
+		autoResolved,
 		reconciliation
 	};
 }
@@ -265,6 +351,15 @@ export function consoleCsv(consoleData: PayoutConsole): string {
 	}
 	for (const batch of consoleData.pendingBatches) {
 		lines.push(`batch,${batch.id},pending_approval,${batch.totalMinor}`);
+	}
+	for (const row of consoleData.autoResolved) {
+		lines.push(`auto_allocation,${row.allocationId},${row.part},${row.amountMinor}`);
+	}
+	for (const credit of consoleData.affiliateCredits) {
+		lines.push(`credit,affiliate:${credit.affiliateId},owed_to_affiliate,${credit.creditMinor}`);
+	}
+	for (const batch of consoleData.blockedBatches) {
+		lines.push(`batch,${batch.id},blocked_${batch.reason},${batch.totalMinor}`);
 	}
 	for (const mismatch of consoleData.reconciliation.mismatches) {
 		lines.push(`reconciliation,,${mismatch.replaceAll(',', ';')},`);

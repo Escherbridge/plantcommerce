@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	apportionMinor,
 	commissionActionForOrderStatus,
 	holdReleasePlan,
+	planSellerEarnings,
 	readOptionalWholeDays,
 	sellerShare,
 	SELLER_PLATFORM_FEE_BPS
@@ -76,4 +78,47 @@ describe('seller earnings and hold', () => {
 			expect(commissionActionForOrderStatus(status, 14)).toBe(whenSet);
 		}
 	);
+});
+
+describe('shipping apportionment', () => {
+	it('splits by largest remainder, deterministically, and the parts always sum to the amount', () => {
+		expect(apportionMinor(1000, [3333, 3333, 3334])).toEqual([333, 333, 334]);
+		expect(apportionMinor(1, [1, 1])).toEqual([1, 0]);
+		expect(apportionMinor(500, [0, 0])).toEqual([0, 0]);
+		let state = 7;
+		const next = (limit: number) => {
+			state = (state * 1103515245 + 12345) % 2147483648;
+			return state % limit;
+		};
+		for (let round = 0; round < 500; round += 1) {
+			const weights = Array.from({ length: 1 + next(5) }, () => 1 + next(100000));
+			const amount = next(5000);
+			const parts = apportionMinor(amount, weights);
+			expect(parts.reduce((sum, part) => sum + part, 0)).toBe(amount);
+			expect(apportionMinor(amount, weights)).toEqual(parts);
+		}
+	});
+
+	it('plans earnings so nets plus the store share equal the item total plus shipping', () => {
+		let state = 11;
+		const next = (limit: number) => {
+			state = (state * 1103515245 + 12345) % 2147483648;
+			return state % limit;
+		};
+		for (let round = 0; round < 500; round += 1) {
+			const lines = Array.from({ length: 1 + next(5) }, () => ({
+				sellerId: next(4) === 0 ? null : 1 + next(3),
+				totalPriceMinor: next(60000)
+			}));
+			const shippingMinor = next(4000);
+			const { earnings, houseShippingMinor } = planSellerEarnings(lines, shippingMinor);
+			const items = lines.reduce((sum, line) => sum + line.totalPriceMinor, 0);
+			const houseItems = lines
+				.filter((line) => line.sellerId === null)
+				.reduce((sum, line) => sum + line.totalPriceMinor, 0);
+			const nets = earnings.reduce((sum, earning) => sum + earning.netMinor, 0);
+			const fees = earnings.reduce((sum, earning) => sum + earning.feeMinor, 0);
+			expect(nets + fees + houseItems + houseShippingMinor).toBe(items + shippingMinor);
+		}
+	});
 });

@@ -14,6 +14,7 @@ import {
 } from './refundCore';
 import { moneyEventFacts } from './refundClawback';
 import {
+	autoAllocateUnambiguous,
 	cancelAllocationForDispute,
 	isAmbiguousRefund,
 	recordAllocationNeed,
@@ -52,7 +53,7 @@ export async function applyMoneyEvent(
 	if (facts.action === 'close') {
 		await db.transaction(async (tx) => {
 			const [order] = await tx
-				.select({ status: table.order.status })
+				.select({ status: table.order.status, deliveredAt: table.order.deliveredAt })
 				.from(table.order)
 				.where(eq(table.order.id, found.id))
 				.for('update');
@@ -64,11 +65,18 @@ export async function applyMoneyEvent(
 			if (facts.kind === 'dispute') {
 				await cancelAllocationForDispute(tx, found.id, facts.objectId, now, client);
 			}
-			// While the return window is unset, shipped/delivered approve commission; a hold that blocked that
-			// approval releases it here once it closes.
+			// A commission whose hold blocked its approval, or that a won dispute just restored, is approved here
+			// when the order is shipped/delivered: at once while the return window is unset, and once the window has
+			// elapsed when it is set (otherwise the hold job approves it later).
+			const holdDays = readOptionalWholeDays(env, 'PAYOUT_HOLD_DAYS_AFTER_DELIVERY');
+			const windowElapsed =
+				holdDays !== null &&
+				order?.status === 'delivered' &&
+				order.deliveredAt !== null &&
+				now.getTime() >= order.deliveredAt.getTime() + holdDays * 86_400_000;
 			if (
 				(order?.status === 'shipped' || order?.status === 'delivered') &&
-				readOptionalWholeDays(env, 'PAYOUT_HOLD_DAYS_AFTER_DELIVERY') === null
+				(holdDays === null || windowElapsed)
 			) {
 				await AffiliateCommissionService.clearCommissionsForOrder(
 					tx,
@@ -119,7 +127,9 @@ export async function applyMoneyEvent(
 			isAmbiguousRefund({
 				sellerKeys: items.map((item) => item.sellerId ?? 0),
 				refundedMinor: facts.amountMinor,
-				orderTotalMinor
+				orderTotalMinor,
+				shippingMinor: decimalToMinorUnits(order.shippingAmount),
+				taxMinor: decimalToMinorUnits(order.taxAmount)
 			})
 		) {
 			// No allocation policy is invented: hold the earnings, claw back nothing, and ask an admin.
@@ -133,6 +143,29 @@ export async function applyMoneyEvent(
 				sellerPaysFee: facts.sellerPaysFee,
 				now
 			});
+			// An amount that can only mean one thing is assigned now; only a genuinely ambiguous amount waits for an
+			// admin. The attempt runs in a savepoint: if it throws, only it is rolled back, the recorded need and its
+			// hold stay, and the webhook still commits (a deterministic failure must not block the refund forever).
+			const autoPending: PendingReversal[] = [];
+			try {
+				await tx.transaction(async (savepoint: any) => {
+					await autoAllocateUnambiguous(savepoint, {
+						orderId: order.id,
+						sourceKey: facts.cumulative
+							? refundSourceKey(facts.chargeId as string)
+							: facts.objectId,
+						now,
+						client,
+						pendingReversals: autoPending
+					});
+				});
+				pendingReversals.push(...autoPending);
+			} catch (error) {
+				console.error(
+					`[Refund] Auto-allocation failed for ${facts.objectId}; left for an admin`,
+					error
+				);
+			}
 			await closeEventHold();
 			return;
 		}
@@ -158,7 +191,9 @@ export async function applyMoneyEvent(
 			const pending = await clawbackEarning(tx, earning, context);
 			if (pending) pendingReversals.push(pending);
 		}
-		await reverseCommissions(tx, order.id, context);
+		// Commission is quoted on the item subtotal, so a refund is measured against that, not the total with tax and shipping.
+		const subtotalMinor = decimalToMinorUnits(order.subtotalAmount) || orderTotalMinor;
+		await reverseCommissions(tx, order.id, { ...context, orderTotalMinor: subtotalMinor });
 		if (facts.amountMinor >= orderTotalMinor) {
 			// A full refund settles any partial refund still waiting for an admin to allocate it.
 			await resolveAllocationOnFullRefund(

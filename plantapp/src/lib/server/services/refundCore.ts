@@ -48,9 +48,22 @@ export type ClawbackContext = {
 	sellerPaysFee: boolean;
 	/** A dispute fee already assigned to this earning (line allocation); overrides the order-share split. */
 	feeForEarningMinor?: number;
+	/**
+	 * Item-line allocation: the base is the item part of the net (shipping passthrough excluded) and shipping rows
+	 * are not counted against it, so an item refund never eats into the shipping the seller received.
+	 */
+	itemsOnly?: boolean;
+	/**
+	 * A shipping refund assigned to this earning (exact amount, from the seller's persisted passthrough). Recovered
+	 * like an item refund (explicit debit, reserved/nettable rules) but sized directly, never proportionally.
+	 */
+	shippingMinor?: number;
 	client: ReversalClient | null;
 	now: Date;
 };
+
+/** Shipping-recovery rows carry `:ship:` in their reference (`alloc:<id>:ship:<running shipping total>`). */
+const isShippingRow = (row: { reference: string }) => row.reference.includes(':ship:');
 
 /**
  * Claw back one earning inside the caller's transaction. Locks the earning row first (lock order: order ->
@@ -70,19 +83,30 @@ export async function clawbackEarning(
 	const events = await loadEarningEvents(tx, earning.id);
 	const balance = earningBalance(events);
 	const clawbacks = clawbackRows(events);
-	const clawback = clawbackDelta({
-		baseMinor: earning.netMinor,
-		refundedMinor: ctx.refundedMinor,
-		totalMinor: ctx.totalMinor,
-		alreadyAllMinor: clawbacks.reduce((sum, row) => sum + row.takenMinor, 0),
-		alreadyForSourceMinor: clawbacks
-			.filter((row) =>
-				ctx.cumulative
-					? row.reasonCode === ctx.reasonCode
-					: row.reference.endsWith(`:${ctx.objectId}`)
+	const takenOf = (rows: { takenMinor: number }[]) => rows.reduce((sum, row) => sum + row.takenMinor, 0);
+	let clawback: number;
+	if (ctx.shippingMinor !== undefined) {
+		const room = Math.min(
+			earning.shippingPassthroughMinor - takenOf(clawbacks.filter(isShippingRow)),
+			earning.netMinor - takenOf(clawbacks)
+		);
+		clawback = Math.max(Math.min(ctx.shippingMinor, room), 0);
+	} else {
+		const counted = ctx.itemsOnly ? clawbacks.filter((row) => !isShippingRow(row)) : clawbacks;
+		clawback = clawbackDelta({
+			baseMinor: ctx.itemsOnly ? earning.netMinor - earning.shippingPassthroughMinor : earning.netMinor,
+			refundedMinor: ctx.refundedMinor,
+			totalMinor: ctx.totalMinor,
+			alreadyAllMinor: takenOf(counted),
+			alreadyForSourceMinor: takenOf(
+				counted.filter((row) =>
+					ctx.cumulative
+						? row.reasonCode === ctx.reasonCode
+						: row.reference.endsWith(`:${ctx.objectId}`)
+				)
 			)
-			.reduce((sum, row) => sum + row.takenMinor, 0)
-	});
+		});
+	}
 	const transfers = await tx
 		.select()
 		.from(table.payoutTransfer)
@@ -187,19 +211,42 @@ export async function reverseCommissions(
 		.from(table.affiliateCommissionLedger)
 		.where(eq(table.affiliateCommissionLedger.sourceOrderId, orderId));
 	for (const commission of commissions) {
-		const reversals: { amount: number; reasonCode: string; eventReference: string }[] = await tx
+		const events: {
+			eventType: string;
+			amount: number;
+			reasonCode: string;
+			eventReference: string;
+		}[] = await tx
 			.select({
+				eventType: table.affiliateCommissionLedgerEvent.eventType,
 				amount: table.affiliateCommissionLedgerEvent.amountDeltaMinor,
 				reasonCode: table.affiliateCommissionLedgerEvent.reasonCode,
 				eventReference: table.affiliateCommissionLedgerEvent.eventReference
 			})
 			.from(table.affiliateCommissionLedgerEvent)
-			.where(
-				and(
-					eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id),
-					eq(table.affiliateCommissionLedgerEvent.eventType, 'reversed')
-				)
-			);
+			.where(eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id));
+		// One dispute reverses a commission once. A reference that already has a reversal row, credited or not, is
+		// done: re-deriving it after a refund changed the remaining amount would collide with the stored row.
+		if (
+			!ctx.cumulative &&
+			events.some(
+				(row) => row.eventType === 'reversed' && row.eventReference.endsWith(`:${ctx.objectId}`)
+			)
+		) {
+			continue;
+		}
+		// A reversal undone by a won dispute (`<reference>:credit`) no longer counts against the commission.
+		const credited = new Map(
+			events
+				.filter((row) => row.eventType === 'reversal_credited')
+				.map((row) => [row.eventReference.replace(/:credit$/, ''), row.amount])
+		);
+		const reversals = events
+			.filter((row) => row.eventType === 'reversed')
+			.map((row) => ({
+				...row,
+				amount: Math.abs(row.amount) - (credited.get(row.eventReference) ?? 0)
+			}));
 		const portion = clawbackDelta({
 			baseMinor: commission.quotedAmountMinor,
 			refundedMinor: ctx.refundedMinor,
@@ -210,8 +257,8 @@ export async function reverseCommissions(
 						? row.reasonCode === ctx.reasonCode
 						: row.eventReference.endsWith(`:${ctx.objectId}`)
 				)
-				.reduce((sum, row) => sum + Math.abs(row.amount), 0),
-			alreadyAllMinor: reversals.reduce((sum, row) => sum + Math.abs(row.amount), 0)
+				.reduce((sum, row) => sum + row.amount, 0),
+			alreadyAllMinor: reversals.reduce((sum, row) => sum + row.amount, 0)
 		});
 		if (portion <= 0) continue;
 		// recordReversal takes its own row lock on the commission.
@@ -223,6 +270,49 @@ export async function reverseCommissions(
 			causationReference: ctx.objectId,
 			now: ctx.now
 		});
+	}
+}
+
+/**
+ * A dispute closed in the platform's favour: credit back each commission reversal it caused, as an explicit
+ * `reversal_credited` event naming the reversal. Idempotent on the reversal's reference, which carries the Stripe
+ * dispute id, so a replayed `charge.dispute.closed` credits nothing twice. Runs inside the order lock.
+ */
+export async function restoreCommissionsForDispute(
+	tx: any,
+	orderId: number,
+	belongsToDispute: (eventReference: string) => boolean,
+	disputeId: string,
+	now: Date
+): Promise<void> {
+	if (!AffiliateCommissionService.isEnabled()) return;
+	const commissions = await tx
+		.select({ id: table.affiliateCommissionLedger.id })
+		.from(table.affiliateCommissionLedger)
+		.where(eq(table.affiliateCommissionLedger.sourceOrderId, orderId));
+	for (const commission of commissions) {
+		const events: { eventType: string; reasonCode: string; eventReference: string }[] = await tx
+			.select({
+				eventType: table.affiliateCommissionLedgerEvent.eventType,
+				reasonCode: table.affiliateCommissionLedgerEvent.reasonCode,
+				eventReference: table.affiliateCommissionLedgerEvent.eventReference
+			})
+			.from(table.affiliateCommissionLedgerEvent)
+			.where(eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id));
+		for (const reversal of events) {
+			if (
+				reversal.eventType !== 'reversed' ||
+				reversal.reasonCode !== 'chargeback' ||
+				!belongsToDispute(reversal.eventReference)
+			) {
+				continue;
+			}
+			await AffiliateCommissionService.recordReversalCredit(tx, {
+				reversalEventReference: reversal.eventReference,
+				causationReference: disputeId,
+				now
+			});
+		}
 	}
 }
 
