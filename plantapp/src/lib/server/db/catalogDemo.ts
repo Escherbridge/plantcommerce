@@ -216,14 +216,14 @@ export const demoCategories: DemoCategory[] = [
 ];
 
 // ---------- shared defaults ----------
-const SELLER_TERMS = 'Set by the seller and confirmed at checkout.';
+const SELLER_TERMS = 'Set by the seller.';
 const SEEDS_WARRANTY = SELLER_TERMS;
 const LIVE_WARRANTY = SELLER_TERMS;
 const SYSTEM_WARRANTY = SELLER_TERMS;
 const TOOL_WARRANTY = SELLER_TERMS;
 const KIT_WARRANTY = SELLER_TERMS;
 
-const SHIP_STANDARD = 'Shipping terms are set by the seller and confirmed at checkout.';
+const SHIP_STANDARD = 'Shipping terms are set by the seller.';
 const SHIP_FREE = SHIP_STANDARD;
 const SHIP_BULKY = SHIP_STANDARD;
 const SHIP_LIVE = SHIP_STANDARD;

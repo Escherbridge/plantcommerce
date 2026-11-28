@@ -70,6 +70,7 @@ describe('invite token handoff', () => {
 					user: null,
 					session: null,
 					commerceMode: 'database',
+					checkoutAvailable: false,
 					token: 'D'.repeat(43),
 					redirectTo: inviteUrl
 				},

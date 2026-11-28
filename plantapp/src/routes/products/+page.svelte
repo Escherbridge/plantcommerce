@@ -2,6 +2,7 @@
 	// Aevani Shop / catalogue. Header + category chips (client filter, ?category= in URL)
 	// + featured hero row + 4-col product grid. See design-spec.md §6.
 	import { ProductCard } from '$lib/components/cards';
+	import PreviewNotice from '$lib/components/commerce/PreviewNotice.svelte';
 	import { isSuppressedCatalogueBadge } from '$lib/catalog/placeholderListing';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -138,6 +139,7 @@
 
 	<!-- Product grid -->
 	<section class="grid-section" aria-label="Products">
+		<PreviewNotice products={filtered} />
 		<div class="grid-head">
 			<h2 class="grid-title">
 				{activeLabel} · {filtered.length}

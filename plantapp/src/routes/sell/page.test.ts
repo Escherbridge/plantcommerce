@@ -99,7 +99,13 @@ describe('seller application page', () => {
 
 		const rendered = render(SellPage, {
 			props: {
-				data: { applied: false, user: null, session: null, commerceMode: 'database' },
+				data: {
+					applied: false,
+					user: null,
+					session: null,
+					commerceMode: 'database',
+					checkoutAvailable: false
+				},
 				form: result.data
 			}
 		});
@@ -165,7 +171,13 @@ describe('seller application page', () => {
 
 		const body = render(SellPage, {
 			props: {
-				data: { applied: true, user: null, session: null, commerceMode: 'database' },
+				data: {
+					applied: true,
+					user: null,
+					session: null,
+					commerceMode: 'database',
+					checkoutAvailable: false
+				},
 				form: null
 			}
 		}).body;
@@ -225,7 +237,13 @@ describe('seller application page', () => {
 
 		const open = render(SellPage, {
 			props: {
-				data: { applied: false, user: null, session: null, commerceMode: 'database' },
+				data: {
+					applied: false,
+					user: null,
+					session: null,
+					commerceMode: 'database',
+					checkoutAvailable: false
+				},
 				form: null
 			}
 		}).body;

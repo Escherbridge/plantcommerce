@@ -240,7 +240,9 @@
 						</p>
 					{:else}
 						<p class="checkout-note">
-							Taxes and shipping are confirmed at checkout. Secure payment by card.
+							{data.checkoutAvailable
+								? 'Taxes and shipping are confirmed at checkout. Secure payment by card.'
+								: 'Nothing on Aevani is for sale yet.'}
 						</p>
 					{/if}
 				</div>
