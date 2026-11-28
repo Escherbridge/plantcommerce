@@ -1,7 +1,11 @@
 import type { PageServerLoad } from './$types';
 import { verificationEmailAvailable } from '$lib/server/verificationEmailAvailable';
+import { isAffiliateAttributionEnabled } from '$lib/server/affiliateAttribution';
 
-/** Copy signal only. Auth, throttles, and verification tokens are unchanged. */
+/** The program is open only while tracked links can work; otherwise /affiliate's closed notice shows. */
 export const load: PageServerLoad = () => {
-	return { verificationEmailAvailable: verificationEmailAvailable() };
+	return {
+		programOpen: isAffiliateAttributionEnabled(),
+		verificationEmailAvailable: verificationEmailAvailable()
+	};
 };

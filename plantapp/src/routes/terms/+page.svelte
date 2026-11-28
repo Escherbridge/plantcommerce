@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { Container, Section } from '$lib/components/layout';
 	import { publicOperator, publicOperatorLine } from '$lib/config/site';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
 </script>
 
 <Section>
@@ -46,9 +49,10 @@
 					Shipping, returns, and warranty
 				</h2>
 				<p class="text-base-content/70">
-					Shipping, returns, and warranties apply only when a seller states them and they are
-					confirmed at checkout. Aevani does not currently offer a site-wide shipping promise, a
-					30-day return, or a warranty. Read the
+					Shipping, returns, and warranties apply only when a seller states them{data.checkoutAvailable
+						? ' and they are confirmed at checkout'
+						: ''}. Aevani does not currently offer a site-wide shipping promise, a 30-day return, or
+					a warranty. Read the
 					<a class="link link-primary" href="/shipping">shipping</a>,
 					<a class="link link-primary" href="/returns">returns</a>, and
 					<a class="link link-primary" href="/warranty">warranty</a> pages. Questions can go to

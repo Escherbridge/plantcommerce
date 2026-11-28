@@ -10,7 +10,7 @@
 		guideForProduct,
 		rewriteProductGuideLinks
 	} from '$lib/catalog/categoryGuides';
-	import { productStructuredData } from '$lib/catalog/placeholderListing';
+	import { PREVIEW_NOTICE, productStructuredData } from '$lib/catalog/placeholderListing';
 	import { cart } from '$lib/stores/cart';
 	import type { PageData } from './$types';
 
@@ -248,8 +248,7 @@
 					<!-- Placeholder catalogue rows stay viewable and cannot be purchased. -->
 					{#if p.comingSoon}
 						<p class="buy__coming-soon">
-							This listing is a preview. We're onboarding growers and makers, so it isn't available
-							to purchase yet.
+							{PREVIEW_NOTICE}
 						</p>
 						{#if nextGuide}
 							<p class="buy__next">

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { Container, Section } from '$lib/components/layout';
 	import { publicOperator, publicOperatorLine } from '$lib/config/site';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
 </script>
 
 <Section>
@@ -39,8 +42,9 @@
 				<h2 class="font-display text-2xl tracking-tight">Shipping, returns, and warranties</h2>
 				<p class="mt-3 text-base-content/80">
 					Shipping, returns, and warranties will be written by the seller and shown on a real
-					listing. They are not offered site-wide today. Terms are set per seller and confirmed at
-					checkout.
+					listing. They are not offered site-wide today. Terms are set per seller{data.checkoutAvailable
+						? ' and confirmed at checkout'
+						: ''}.
 				</p>
 				<p class="mt-3 text-base-content/70">
 					<a class="link link-primary" href="/shipping">Shipping</a>,

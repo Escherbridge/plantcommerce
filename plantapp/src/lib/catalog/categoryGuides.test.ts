@@ -5,6 +5,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { publishedGuideSectors } from '$lib/content/research';
 import { demoProducts } from '$lib/server/db/catalogDemo';
+import { PREVIEW_NOTICE } from '$lib/catalog/placeholderListing';
 import { sanitizeRichText } from '$lib/utils/sanitizeRichText';
 import { load as loadGuide } from '../../routes/guides/[slug]/+page';
 import ProductPage from '../../routes/products/[category]/[slug]/+page.svelte';
@@ -72,10 +73,10 @@ describe('product category guides', () => {
 			),
 			'utf8'
 		);
-		expect(page).toContain(
-			"This listing is a preview. We're onboarding growers and makers, so it isn't available"
+		expect(page).toContain('{PREVIEW_NOTICE}');
+		expect(PREVIEW_NOTICE).toBe(
+			"This listing is a preview. We're onboarding growers and makers, so it isn't available to purchase yet."
 		);
-		expect(page).toContain('to purchase yet.');
 		expect(page).toContain('href={nextGuide.href}');
 		expect(page).toContain('Make something like this?');
 		expect(page).toContain('href="/sell">Apply to sell it on Aevani.</a>');

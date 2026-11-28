@@ -22,6 +22,8 @@ vi.mock('../services/affiliate', () => ({
 		affiliate?.status === 'active' && affiliate?.isActive === true
 }));
 
+vi.mock('../affiliateAttribution', () => ({ isAffiliateAttributionEnabled: () => true }));
+
 vi.mock('../catalogTruth/publicCatalog', () => ({
 	getPublicCatalogAvailability: () => ({ status: 'available', reason: null })
 }));

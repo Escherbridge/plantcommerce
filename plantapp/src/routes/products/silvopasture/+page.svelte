@@ -2,6 +2,7 @@
 	// Silvopasture landing page — same catalogue look, filtered to the system.
 	// System H1 + lead, chip nav (active = this system), 4-col product grid. Design-spec §6.
 	import { ProductCard } from '$lib/components/cards';
+	import PreviewNotice from '$lib/components/commerce/PreviewNotice.svelte';
 	import { isSuppressedCatalogueBadge } from '$lib/catalog/placeholderListing';
 	import type { PageData } from './$types';
 
@@ -46,6 +47,7 @@
 	</nav>
 
 	<section class="grid-section" aria-label="Products">
+		<PreviewNotice products={data.products} />
 		<div class="grid-head">
 			<h2 class="grid-title">
 				{TITLE} · {data.products.length}
