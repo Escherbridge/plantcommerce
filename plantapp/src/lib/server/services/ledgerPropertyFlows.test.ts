@@ -427,7 +427,14 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			if (shippingMinor === 0) continue;
 			const refundMinor = between(1, shippingMinor);
 			// An amount equal to the tax or to all items is auto-assigned as that, not as shipping: not this property.
-			if (refundMinor === taxMinor || refundMinor === itemsMinor) continue;
+			// Also skip amounts that tax + shipping could make (they wait), so the oracle below stays about shipping.
+			if (
+				refundMinor === taxMinor ||
+				refundMinor === itemsMinor ||
+				refundMinor === taxMinor + shippingMinor ||
+				lines.some((line) => line.totalMinor === refundMinor)
+			)
+				continue;
 			await applyMoneyEvent('charge.refunded', { id: 'ch_1', amount_refunded: refundMinor }, null);
 			const [need] = await allocation.listAllocationsNeedingAction();
 			const houseHeld = shippingMinor - sellerShipping;

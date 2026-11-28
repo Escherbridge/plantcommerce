@@ -315,14 +315,61 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			expect(await clawed(earnings[0].id)).toBe(9200);
 		});
 
-		it('part of the items on a single-seller order is assigned at once to the one seller, on the item net', async () => {
+		it('a partial amount on a single-seller order waits while tax or shipping is still unrefunded', async () => {
 			const { orderId, earnings } = await chargeOrder(single);
 			await seedCommission(orderId);
 			await apply('charge.refunded', refunded(2500), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 2500 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+			expect(await commissionNet()).toBe(500);
+			const [{ open }] = await sql`SELECT count(*)::int AS open FROM order_balance_hold WHERE status = 'open'`;
+			expect(open).toBe(1);
+		});
+
+		it('once tax and shipping are fully refunded, a partial amount is assigned to the items', async () => {
+			const { orderId, earnings } = await chargeOrder(single);
+			await seedCommission(orderId);
+			await apply('charge.refunded', refunded(880), null); // all the tax
+			await apply('charge.refunded', refunded(1880), null); // plus all the shipping
+			await apply('charge.refunded', refunded(3880), null); // 2000 more: nothing but items is left
 			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
-			// 2500 of 10000 items on an item net of 9200; a quarter of the 500 commission.
-			expect(await clawed(earnings[0].id)).toBe(2300);
-			expect(await commissionNet()).toBe(375);
+			// Shipping 1000 plus 2000 of 10000 items on an item net of 9200 (1840).
+			expect(await clawed(earnings[0].id)).toBe(1000 + 1840);
+			expect(await commissionNet()).toBe(400);
+		});
+
+		it('an amount equal to tax plus shipping waits', async () => {
+			const { earnings } = await chargeOrder(single);
+			await apply('charge.refunded', refunded(1880), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 1880 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
+		it('an amount equal to the tax and to an item line waits', async () => {
+			const { earnings } = await chargeOrder({
+				lines: [
+					{ seller: 1, totalMinor: 880 },
+					{ seller: 1, totalMinor: 9120 }
+				],
+				shippingMinor: 1000,
+				taxMinor: 880
+			});
+			await apply('charge.refunded', refunded(880), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 880 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
+		it('a partial dispute always waits for an admin, even when its amount equals the tax', async () => {
+			const { earnings } = await chargeOrder(single);
+			await apply(
+				'charge.dispute.closed',
+				{ id: 'dp_9', charge: 'ch_1', amount: 880, status: 'lost' },
+				null
+			);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 880 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+			const [{ open }] = await sql`SELECT count(*)::int AS open FROM order_balance_hold WHERE status = 'open'`;
+			expect(open).toBe(1);
 		});
 
 		it('a full refund still claws back the whole net and the whole commission', async () => {

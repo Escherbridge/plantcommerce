@@ -303,11 +303,11 @@ export async function cancelAllocationForDispute(
 }
 
 /**
- * Allocate a waiting refund or dispute without an admin when its amount can only mean one thing. Candidates are
- * the charged tax still unrefunded, the charged shipping still unrefunded, and every item line still unrefunded;
- * exactly one must equal the waiting amount (tax and shipping of equal amounts therefore stay with an admin).
- * On a single-seller order (house lines count as one) any other amount up to the remaining item total is items:
- * there is no one else it could belong to. Everything else waits. Runs in the caller's transaction.
+ * Allocate a waiting REFUND without an admin only when its amount can only mean one thing: it equals exactly one
+ * remaining part (tax, shipping, all items) or one remaining item line, and no combination of the remaining parts
+ * (tax + shipping, ...) makes the same amount. A single-seller fallback to items applies only when no tax or
+ * shipping remains. Disputes are never auto-allocated. Everything else waits, held exactly as before. Runs in the
+ * caller's transaction.
  */
 export async function autoAllocateUnambiguous(
 	tx: any,
@@ -358,18 +358,56 @@ export async function autoAllocateUnambiguous(
 	}));
 	const itemsRemaining = itemRemaining.reduce((sum, row) => sum + row.remainingMinor, 0);
 
-	const matches: ('tax' | 'shipping' | 'items')[] = [];
-	if (taxRemaining > 0 && waitingMinor === taxRemaining) matches.push('tax');
-	if (shippingRemaining > 0 && waitingMinor === shippingRemaining) matches.push('shipping');
-	if (itemsRemaining > 0 && waitingMinor === itemsRemaining) matches.push('items');
+	// A dispute that is not the whole charge is never guessed: a person decides whose it was.
+	if (allocation.reasonCode === 'chargeback') return false;
+
+	// Candidates: each remaining part, and each remaining item line (when there is more than one line).
+	type Candidate = { kind: 'tax' | 'shipping' | 'items' | 'line'; amountMinor: number; itemId?: number };
+	const candidates: Candidate[] = [
+		{ kind: 'tax', amountMinor: taxRemaining },
+		{ kind: 'shipping', amountMinor: shippingRemaining },
+		{ kind: 'items', amountMinor: itemsRemaining }
+	];
+	const liveLines = itemRemaining.filter((row) => row.remainingMinor > 0);
+	if (liveLines.length > 1) {
+		for (const row of liveLines) {
+			candidates.push({ kind: 'line', amountMinor: row.remainingMinor, itemId: row.item.id });
+		}
+	}
+	const matches = candidates.filter(
+		(candidate) => candidate.amountMinor > 0 && candidate.amountMinor === waitingMinor
+	);
+	// Subset sums of the three remaining parts: an amount that tax + shipping (or any other combination) could
+	// also make is ambiguous, however exactly it matches one part.
+	// Parts with nothing left cannot contribute to a combination.
+	const parts = [taxRemaining, shippingRemaining, itemsRemaining].filter((part) => part > 0);
+	let combinationMatches = false;
+	for (let mask = 1; mask < 1 << parts.length; mask += 1) {
+		const members = parts.filter((_, index) => (mask & (1 << index)) !== 0);
+		if (members.length < 2) continue;
+		if (members.reduce((sum, part) => sum + part, 0) === waitingMinor) combinationMatches = true;
+	}
 	const singleSeller = new Set(items.map((item) => item.sellerId ?? 0)).size <= 1;
-	let kind: 'tax' | 'shipping' | 'items' | null = null;
-	if (matches.length === 1) kind = matches[0];
-	else if (matches.length === 0 && singleSeller && waitingMinor <= itemsRemaining) kind = 'items';
-	if (!kind) return false;
+	let chosen: Candidate | null = null;
+	if (matches.length === 1 && !combinationMatches) chosen = matches[0];
+	else if (
+		matches.length === 0 &&
+		!combinationMatches &&
+		singleSeller &&
+		taxRemaining === 0 &&
+		shippingRemaining === 0 &&
+		waitingMinor <= itemsRemaining
+	) {
+		// Nothing but items is left that it could be, and one seller owns them all.
+		chosen = { kind: 'items', amountMinor: waitingMinor };
+	}
+	if (!chosen) return false;
+	const kind = chosen.kind;
 
 	const lines: { orderItemId: number; amountMinor: number }[] = [];
-	if (kind === 'items') {
+	if (kind === 'line') {
+		lines.push({ orderItemId: chosen.itemId as number, amountMinor: waitingMinor });
+	} else if (kind === 'items') {
 		let left = waitingMinor;
 		for (const row of itemRemaining) {
 			const take = Math.min(left, row.remainingMinor);
