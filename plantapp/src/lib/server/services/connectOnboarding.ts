@@ -147,6 +147,36 @@ async function localOwner(input: {
 	}
 }
 
+/** A Stripe SDK error (any subclass), as opposed to a bug in our own code. */
+function isStripeError(error: unknown): error is { type: string; code?: string; message?: string } {
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		typeof (error as { type?: unknown }).type === 'string' &&
+		/^Stripe/.test((error as { type: string }).type)
+	);
+}
+
+/**
+ * Run one Stripe call for payout setup. A Stripe refusal (Connect or Accounts v2 not enabled on the platform
+ * account, say) is logged once with its code and a trimmed, key-free message and becomes `null`, which callers
+ * turn into `unavailable`. Anything that is not a Stripe error is our bug and is rethrown.
+ */
+async function stripeSetupCall<T>(step: string, call: () => Promise<T>): Promise<T | null> {
+	try {
+		return await call();
+	} catch (error) {
+		if (!isStripeError(error)) throw error;
+		const reason = (error.message ?? '')
+			.replace(/(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
+			.slice(0, 300);
+		console.error(
+			`[Connect] Stripe refused ${step}: ${error.type} ${error.code ?? ''} ${reason}`.trim()
+		);
+		return null;
+	}
+}
+
 function clientOrNull(explicit: ConnectClient | null | undefined): ConnectClient | null {
 	if (explicit) return explicit;
 	try {
@@ -176,29 +206,34 @@ export async function beginRecipientOnboarding(input: {
 
 	let stripeAccountId = record.stripeAccountId;
 	if (!stripeAccountId) {
-		const created = await stripe.v2.core.accounts.create(
-			recipientAccountCreateParams({
-				contactEmail: input.email,
-				displayName: owner.displayName,
-				metadata: {
-					payout_account_id: record.id,
-					owner_type: owner.ownerType
-				}
-			}),
-			{ idempotencyKey: `connect-account:${record.id}` }
+		const created = await stripeSetupCall('account creation', () =>
+			stripe.v2.core.accounts.create(
+				recipientAccountCreateParams({
+					contactEmail: input.email,
+					displayName: owner.displayName,
+					metadata: {
+						payout_account_id: record.id,
+						owner_type: owner.ownerType
+					}
+				}),
+				{ idempotencyKey: `connect-account:${record.id}` }
+			)
 		);
+		if (!created) return { kind: 'unavailable' };
 		stripeAccountId = created.id;
 		await PayoutAccountService.attachStripeAccount(record.id, stripeAccountId);
 	}
 
-	const link = await stripe.v2.core.accountLinks.create(
-		recipientOnboardingLinkParams({
-			stripeAccountId,
-			refreshUrl: input.refreshUrl,
-			returnUrl: input.returnUrl
-		})
+	const link = await stripeSetupCall('onboarding link', () =>
+		stripe.v2.core.accountLinks.create(
+			recipientOnboardingLinkParams({
+				stripeAccountId,
+				refreshUrl: input.refreshUrl,
+				returnUrl: input.returnUrl
+			})
+		)
 	);
-	if (!link.url) return { kind: 'unavailable' };
+	if (!link?.url) return { kind: 'unavailable' };
 	return { kind: 'redirect', url: link.url };
 }
 
@@ -216,7 +251,13 @@ export async function beginExpressDashboard(input: {
 	if (!record.stripeAccountId) return { kind: 'unavailable' };
 	const stripe = clientOrNull(input.stripeClient);
 	if (!stripe) return { kind: 'unavailable' };
-	const link = await stripe.accounts.createLoginLink(record.stripeAccountId);
-	if (!link.url) return { kind: 'unavailable' };
+	// Accounts v2 has no login-link call (the SDK's v2.core has none). The account is created with
+	// dashboard 'express', and an Express-dashboard account is reached through the v1 login-link endpoint, so
+	// creation and onboarding use v2 and the dashboard link stays on v1 on purpose.
+	const accountId = record.stripeAccountId;
+	const link = await stripeSetupCall('dashboard link', () =>
+		stripe.accounts.createLoginLink(accountId)
+	);
+	if (!link?.url) return { kind: 'unavailable' };
 	return { kind: 'redirect', url: link.url };
 }
