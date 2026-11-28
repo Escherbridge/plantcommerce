@@ -21,7 +21,7 @@ This Vendor Agreement (the "**Agreement**") governs your use of the Platform Ser
 
 1.3. "**Storefront**" means the branded online store instance provisioned to you through the Platform Service.
 
-1.4. "**Gross Sales**" means the total amount actually charged to and collected from customers for Vendor Products sold through the Platform Service, including the product price and any shipping and handling charged to the customer, **before** deduction of the Platform Fee, but **excluding** (a) sales, use, value-added, and similar transfer taxes collected on behalf of a taxing authority, and (b) amounts refunded, reversed, or charged back to customers.
+1.4. "**Gross Sales**" means the total amount actually charged to and collected from customers for Vendor Products sold through the Platform Service, limited to the item price of those Vendor Products, **before** deduction of the Platform Fee, and **excluding** (a) shipping and handling charges, (b) sales, use, value-added, and similar transfer taxes collected on behalf of a taxing authority, and (c) amounts refunded, reversed, or charged back to customers.
 
 1.5. "**Platform Fee**" means the fee payable to the Platform as set out in Section 4.
 
@@ -73,7 +73,7 @@ This Vendor Agreement (the "**Agreement**") governs your use of the Platform Ser
 
 ## 4. Fees and Payments
 
-4.1. **Seller fee — flat 8% of Gross Sales.** In consideration for the Platform Service, the Platform retains a **flat fee equal to eight percent (8%) of Gross Sales**, with card processing included and no listing, monthly, or ad fees. The fee is calculated on the Gross Sales of each order and is deducted before your Payout is calculated. For the avoidance of doubt: for every **$100.00** of Gross Sales, the fee is **$8.00**.
+4.1. **Seller fee — flat 8% of Gross Sales.** In consideration for the Platform Service, the Platform retains a **flat fee equal to eight percent (8%) of Gross Sales**, with card processing included and no listing, monthly, or ad fees. The fee is calculated on the item price of each order only, not on shipping, handling, or tax, and is deducted before your Payout is calculated. For the avoidance of doubt: for every **$100.00** of Gross Sales, the fee is **$8.00**.
 
 4.2. **How you are paid (net of the seller fee).** For each order, your Payout is calculated as follows:
 
