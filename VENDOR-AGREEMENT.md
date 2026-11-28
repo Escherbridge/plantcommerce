@@ -77,15 +77,15 @@ This Vendor Agreement (the "**Agreement**") governs your use of the Platform Ser
 
 4.2. **How you are paid (net of the seller fee).** For each order, your Payout is calculated as follows:
 
-> **Payout = Gross Sales − seller fee (8% of Gross Sales) − refunds, reversals, and chargebacks − any other amounts properly deducted under this Agreement.**
+> **Payout = Gross Sales − seller fee (8% of Gross Sales) + 100% of shipping and handling charged to the customer for your Vendor Products − refunds (including refunded shipping and handling), reversals, and chargebacks − any other amounts properly deducted under this Agreement.**
 
-You are paid the net amount. Card processing is included in the seller fee. No referral share is deducted, because that program is not open and its share has not been set.
+You are paid the net amount. Tax is never part of your Payout. Card processing is included in the seller fee. No referral share is deducted, because that program is not open and its share has not been set.
 
 4.3. **Referral program.** The referral program is not open. This Agreement does not deduct a referral share and does not quote one.
 
 4.4. **Method.** Funds move through the Payment Processor to the account you designate, subject to that processor's holds and reserves and to applicable law.
 
-4.5. **Refunds, reversals, and chargebacks.** If a Customer receives a refund, or if a payment is reversed or charged back, the corresponding Gross Sales are reduced and any Platform Fee, Affiliate commission, and Payout amounts are adjusted accordingly. You are responsible for the full amount of refunds, reversals, and chargebacks on your Vendor Products, including associated Payment Processor fees, and the Platform may offset these amounts against current or future Payouts or invoice you for any shortfall.
+4.5. **Refunds, reversals, and chargebacks.** If a Customer receives a refund, or if a payment is reversed or charged back, the corresponding Gross Sales are reduced, any shipping and handling charge refunded to the Customer is recovered from you as the Vendor who received it, and any Platform Fee, Affiliate commission, and Payout amounts are adjusted accordingly. You are responsible for the full amount of refunds, reversals, and chargebacks on your Vendor Products, including associated Payment Processor fees, and the Platform may offset these amounts against current or future Payouts or invoice you for any shortfall.
 
 4.6. **Taxes on the Platform Fee.** The Platform Fee is stated exclusive of any taxes. If any tax is required to be collected on the Platform Fee, it will be added and payable by you, except for taxes on the Platform's net income.
 
