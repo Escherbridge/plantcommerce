@@ -151,7 +151,7 @@
 		{/if}
 	</div>
 	<div class="platform-card">
-		<form method="POST">
+		<form method="POST" action="?/hold">
 			<button class="platform-action-btn" type="submit">Run hold check</button>
 		</form>
 		<form method="POST" action="?/transfers">

@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The payouts console as a browser uses it: every <form> on +page.svelte is submitted to the real `actions`
+// export with the fields that form declares. SvelteKit rejects a page that mixes a `default` action with
+// named ones (every request then answers 500), and a form that posts to an action that does not exist 404s.
+// Only the services behind the actions are replaced.
+const services = vi.hoisted(() => ({
+	runHoldRelease: vi.fn(async () => ({ skipped: false, delivered: 2, released: 3 })),
+	runSellerTransfers: vi.fn(async () => ({ skipped: false, transferred: 1 })),
+	runAffiliateBatch: vi.fn(async () => ({ skipped: false, batches: 1 })),
+	sweepReservedDebt: vi.fn(async () => ({ settled: 1, stillReserved: 0 })),
+	allocateRefund: vi.fn(async () => ({ ok: true as const })),
+	approveAffiliateBatch: vi.fn(async () => ({ paid: true, reason: null }))
+}));
+
+vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
+vi.mock('$env/dynamic/private', () => ({
+	env: {
+		SELLER_TRANSFERS_ENABLED: 'true',
+		PAYOUT_HOLD_DAYS_AFTER_DELIVERY: '7',
+		AFFILIATE_PAYOUTS_ENABLED: 'true',
+		AFFILIATE_COMMISSION_BPS: '500',
+		AFFILIATE_ATTRIBUTION_WINDOW_DAYS: '30',
+		AFFILIATE_PAYOUT_MINIMUM_MINOR: '100',
+		AFFILIATE_PAYOUT_FLOAT_MINOR: '0'
+	}
+}));
+vi.mock('$lib/server/stripe', () => ({ getStripeClient: () => ({ fake: 'stripe' }) }));
+vi.mock('$lib/server/services/sellerEarningLedger', () => ({
+	runHoldRelease: services.runHoldRelease
+}));
+vi.mock('$lib/server/services/payoutJobs', () => ({
+	approveAffiliateBatch: services.approveAffiliateBatch,
+	runAffiliateBatch: services.runAffiliateBatch,
+	runSellerTransfers: services.runSellerTransfers
+}));
+vi.mock('$lib/server/services/refundAllocation', () => ({ allocateRefund: services.allocateRefund }));
+vi.mock('$lib/server/services/refundCore', () => ({ sweepReservedDebt: services.sweepReservedDebt }));
+vi.mock('$lib/server/services/payoutConsole', () => ({
+	describeBatchReason: () => null,
+	loadPayoutConsole: async () => ({})
+}));
+
+type PageForm = { action: string | null; fields: Record<string, string> };
+
+/** The forms on the page, with the field names each one declares (item ids filled in as 1). */
+function pageForms(): PageForm[] {
+	const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+	const sampleValue = (name: string) =>
+		name === 'allocationId' ? 'alloc-1' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
+	return [...source.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)].map(([, attributes, body]) => {
+		const fields: Record<string, string> = {};
+		for (const [, literal, template] of body.matchAll(/\bname=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
+			const name = (literal ?? template).replace(/\$\{[^}]+\}/g, '1');
+			fields[name] = sampleValue(name);
+		}
+		return { action: /action="\?\/(\w+)"/.exec(attributes)?.[1] ?? null, fields };
+	});
+}
+
+const admin = { id: 'admin-1', role: 'admin' };
+const formDataOf = (fields: Record<string, string>) => {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(fields)) data.set(name, value);
+	return data;
+};
+const submit = async (actions: Record<string, (event: never) => unknown>, form: PageForm, user: unknown = admin) =>
+	actions[form.action!]({
+		locals: { user },
+		request: new Request('http://localhost/admin/payouts?/' + form.action, {
+			method: 'POST',
+			body: formDataOf(form.fields)
+		})
+	} as never);
+
+describe('admin payouts console forms', () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it('uses only named actions: no default alongside them, and every form posts to one that exists', async () => {
+		const { actions } = await import('./+page.server');
+		expect(Object.keys(actions)).not.toContain('default');
+		const forms = pageForms();
+		expect(forms.length).toBeGreaterThanOrEqual(6);
+		for (const form of forms) {
+			expect(form.action, 'every form names its action').not.toBeNull();
+			expect(Object.keys(actions)).toContain(form.action);
+		}
+		expect(new Set(forms.map((form) => form.action))).toEqual(new Set(Object.keys(actions)));
+	});
+
+	it.each([
+		['hold', () => services.runHoldRelease],
+		['transfers', () => services.runSellerTransfers],
+		['batch', () => services.runAffiliateBatch],
+		['sweep', () => services.sweepReservedDebt],
+		['allocate', () => services.allocateRefund],
+		['approve', () => services.approveAffiliateBatch]
+	])('the %s form reaches its service and answers with a summary', async (name, service) => {
+		const { actions } = await import('./+page.server');
+		const form = pageForms().find((candidate) => candidate.action === name)!;
+		const result = (await submit(actions as never, form)) as { summary?: string };
+		expect(service()).toHaveBeenCalledTimes(1);
+		expect(result.summary).toBeTruthy();
+	});
+
+	it('the allocate form sends item lines, shipping and tax in minor units, as the page names them', async () => {
+		const { actions } = await import('./+page.server');
+		const form = pageForms().find((candidate) => candidate.action === 'allocate')!;
+		await submit(actions as never, form);
+		expect(services.allocateRefund).toHaveBeenCalledWith(
+			expect.objectContaining({
+				allocationId: 'alloc-1',
+				lines: [{ orderItemId: 1, amountMinor: 1250 }],
+				shippingMinor: 500,
+				taxMinor: 584,
+				actorId: 'admin-1'
+			})
+		);
+	});
+
+	it('every form still refuses a non-admin before it reaches a service', async () => {
+		const { actions } = await import('./+page.server');
+		for (const form of pageForms()) {
+			await expect(submit(actions as never, form, { id: 'c', role: 'customer' })).rejects.toMatchObject({ status: 403 });
+		}
+		for (const service of Object.values(services)) expect(service).not.toHaveBeenCalled();
+	});
+});
+
+describe('no page mixes a default action with named ones', () => {
+	it('across every +page.server.ts that exports actions', async () => {
+		const sources = import.meta.glob('/src/routes/**/+page.server.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+		const mixed: string[] = [];
+		for (const [path, source] of Object.entries(sources)) {
+			const start = source.search(/export const actions[^=]*=\s*\{/);
+			if (start < 0) continue;
+			let depth = 0;
+			let opened = false;
+			const topLevelKeys: string[] = [];
+			let line = '';
+			for (const character of source.slice(source.indexOf('{', start))) {
+				if (character === '{') {
+					depth += 1;
+					opened = true;
+				} else if (character === '}') depth -= 1;
+				if (opened && depth === 0) break;
+				if (character === '\n') line = '';
+				else line += character;
+				if (depth === 1 && character === ':') {
+					const key = /^\s*(?:async\s+)?(\w+)\s*:$/.exec(line)?.[1];
+					if (key) topLevelKeys.push(key);
+				}
+			}
+			if (topLevelKeys.includes('default') && topLevelKeys.length > 1) mixed.push(path);
+		}
+		expect(mixed).toEqual([]);
+	});
+});

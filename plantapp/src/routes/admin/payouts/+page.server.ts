@@ -80,7 +80,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals }) => {
+	hold: async ({ locals }) => {
 		requireAdminUser(locals.user);
 		const result = await runHoldRelease(env);
 		if (result.skipped) {

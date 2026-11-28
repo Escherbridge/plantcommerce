@@ -200,7 +200,7 @@ describe('admin invites page actions', () => {
 			locals: { user: { id: 'customer-1', role: 'customer' } }
 		};
 		try {
-			await actions.default(event as never);
+			await actions.create(event as never);
 			expect.fail('expected forbidden');
 		} catch (caught) {
 			expect(isHttpError(caught)).toBe(true);
