@@ -61,7 +61,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 			allocationId: row.allocationId,
 			orderNumber: row.orderNumber,
 			amount: formatMinor(row.amountMinor),
-			part: row.part
+			parts: [
+				{ name: 'items', amount: formatMinor(row.parts.itemsMinor), minor: row.parts.itemsMinor },
+				{
+					name: 'shipping',
+					amount: formatMinor(row.parts.shippingMinor),
+					minor: row.parts.shippingMinor
+				},
+				{ name: 'tax', amount: formatMinor(row.parts.taxMinor), minor: row.parts.taxMinor }
+			].filter((part) => part.minor > 0)
 		})),
 		affiliateCredits: consoleData.affiliateCredits.map((row) => ({
 			affiliateId: row.affiliateId,

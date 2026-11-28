@@ -46,7 +46,8 @@ export type PayoutConsole = {
 		allocationId: string;
 		orderNumber: string;
 		amountMinor: number;
-		part: string;
+		/** The stored split of the refund: what went to tax, to shipping, and to item lines (the rest). */
+		parts: { itemsMinor: number; shippingMinor: number; taxMinor: number };
 		resolvedAt: Date | null;
 	}[];
 	/** Ready batches that were not sent (for example `float`), apart from batches that simply have not run yet. */
@@ -189,7 +190,11 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		allocationId: row.allocationId,
 		orderNumber: row.orderNumber,
 		amountMinor: row.amountMinor,
-		part: row.taxMinor > 0 ? 'tax' : row.shippingMinor > 0 ? 'shipping' : 'items',
+		parts: {
+			taxMinor: row.taxMinor,
+			shippingMinor: row.shippingMinor,
+			itemsMinor: Math.max(row.amountMinor - row.taxMinor - row.shippingMinor, 0)
+		},
 		resolvedAt: row.resolvedAt
 	}));
 
@@ -353,7 +358,13 @@ export function consoleCsv(consoleData: PayoutConsole): string {
 		lines.push(`batch,${batch.id},pending_approval,${batch.totalMinor}`);
 	}
 	for (const row of consoleData.autoResolved) {
-		lines.push(`auto_allocation,${row.allocationId},${row.part},${row.amountMinor}`);
+		for (const [part, amountMinor] of [
+			['items', row.parts.itemsMinor],
+			['shipping', row.parts.shippingMinor],
+			['tax', row.parts.taxMinor]
+		] as const) {
+			if (amountMinor > 0) lines.push(`auto_allocation,${row.allocationId},${part},${amountMinor}`);
+		}
 	}
 	for (const credit of consoleData.affiliateCredits) {
 		lines.push(`credit,affiliate:${credit.affiliateId},owed_to_affiliate,${credit.creditMinor}`);

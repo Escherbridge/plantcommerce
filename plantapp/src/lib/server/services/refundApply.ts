@@ -417,6 +417,13 @@ export async function applyMoneyFactsToOrder(
 	const subtotalMinor = decimalToMinorUnits(order.subtotalAmount) || orderTotalMinor;
 	await reverseCommissions(tx, order.id, { ...context, orderTotalMinor: subtotalMinor });
 	if (facts.amountMinor >= orderTotalMinor) {
+		// A fully refunded order says so (statuses are the schema's own); a lost dispute is not a refund.
+		if (facts.kind === 'refund' && order.status !== 'cancelled') {
+			await tx
+				.update(table.order)
+				.set({ status: 'refunded', updatedAt: now })
+				.where(eq(table.order.id, order.id));
+		}
 		// A full refund settles any partial refund still waiting for an admin to allocate it.
 		await resolveAllocationOnFullRefund(
 			tx,

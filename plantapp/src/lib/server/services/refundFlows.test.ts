@@ -59,6 +59,16 @@ describe.skipIf(!databaseUrl)('refund flows on Postgres', { timeout: 30_000 }, (
 		expect(await clawedMinor()).toBe(4600);
 	});
 
+	const orderStatus = async () => (await sql`SELECT status FROM "order" WHERE stripe_charge_id = 'ch_1'`)[0].status;
+
+	it('a fully refunded order is marked refunded; a partial refund leaves it alone', async () => {
+		await sql`UPDATE "order" SET status = 'confirmed'`;
+		await apply('charge.refunded', refunded(2500), null);
+		expect(await orderStatus()).toBe('confirmed');
+		await apply('charge.refunded', refunded(10000), null);
+		expect(await orderStatus()).toBe('refunded');
+	});
+
 	it('a replayed refund event, even concurrently, claws back once', async () => {
 		await Promise.all([
 			apply('charge.refunded', refunded(2500), null),

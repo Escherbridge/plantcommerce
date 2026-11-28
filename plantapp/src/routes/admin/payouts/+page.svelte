@@ -117,7 +117,11 @@
 			<h2>Assigned automatically</h2>
 			<ul>
 				{#each data.autoResolved as row (row.allocationId)}
-					<li>Order {row.orderNumber}: {row.amount} refunded, assigned to {row.part}.</li>
+					<li>
+						Order {row.orderNumber}: {row.amount} refunded, assigned to
+						{#each row.parts as part, index (part.name)}{index > 0 ? ', ' : ' '}{part.name}
+							{part.amount}{/each}.
+					</li>
 				{/each}
 			</ul>
 		</div>
