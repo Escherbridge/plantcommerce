@@ -33,6 +33,13 @@ BEGIN
 	) THEN
 		ALTER TABLE "public"."checkout_draft" ADD COLUMN "affiliate_skip_reason" text;
 	END IF;
+	-- The item base the commission was quoted on (self-referral lines excluded); refunds divide by it, never re-derive it.
+	IF to_regclass('public.checkout_draft') IS NOT NULL AND NOT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'checkout_draft' AND column_name = 'affiliate_commission_base_minor'
+	) THEN
+		ALTER TABLE "public"."checkout_draft" ADD COLUMN "affiliate_commission_base_minor" bigint;
+	END IF;
 END
 $$;
 
@@ -102,6 +109,12 @@ BEGIN
 			WHERE table_schema = 'public' AND table_name = 'affiliate_payout_batch' AND column_name = 'credit_applied_minor'
 		) THEN
 			ALTER TABLE "public"."affiliate_payout_batch" ADD COLUMN "credit_applied_minor" bigint DEFAULT 0 NOT NULL;
+		END IF;
+		IF NOT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = 'public' AND table_name = 'affiliate_payout_batch' AND column_name = 'credit_planned_minor'
+		) THEN
+			ALTER TABLE "public"."affiliate_payout_batch" ADD COLUMN "credit_planned_minor" bigint DEFAULT 0 NOT NULL;
 		END IF;
 		IF NOT EXISTS (
 			SELECT 1 FROM information_schema.columns

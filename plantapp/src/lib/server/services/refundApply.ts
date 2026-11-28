@@ -14,6 +14,7 @@ import {
 } from './refundCore';
 import { moneyEventFacts } from './refundClawback';
 import {
+	autoAllocateUnambiguous,
 	cancelAllocationForDispute,
 	isAmbiguousRefund,
 	recordAllocationNeed,
@@ -141,6 +142,15 @@ export async function applyMoneyEvent(
 				feeMinor: facts.feeMinor,
 				sellerPaysFee: facts.sellerPaysFee,
 				now
+			});
+			// An amount that can only mean one thing (all the tax, all the shipping, all the items, or items on a
+			// single-seller order) is assigned now; only a genuinely ambiguous amount waits for an admin.
+			await autoAllocateUnambiguous(tx, {
+				orderId: order.id,
+				sourceKey: facts.cumulative ? refundSourceKey(facts.chargeId as string) : facts.objectId,
+				now,
+				client,
+				pendingReversals
 			});
 			await closeEventHold();
 			return;

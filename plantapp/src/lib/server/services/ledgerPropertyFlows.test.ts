@@ -426,17 +426,23 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			// A random shipping-only refund, assigned by the admin, never takes more than each seller received.
 			if (shippingMinor === 0) continue;
 			const refundMinor = between(1, shippingMinor);
+			// An amount equal to the tax or to all items is auto-assigned as that, not as shipping: not this property.
+			if (refundMinor === taxMinor || refundMinor === itemsMinor) continue;
 			await applyMoneyEvent('charge.refunded', { id: 'ch_1', amount_refunded: refundMinor }, null);
 			const [need] = await allocation.listAllocationsNeedingAction();
 			const houseHeld = shippingMinor - sellerShipping;
-			const result = await allocation.allocateRefund({
-				allocationId: need.allocationId,
-				lines: [],
-				shippingMinor: refundMinor,
-				actorId: 'admin',
-				client: null
-			});
-			expect(result, `seed ${seed}`).toEqual({ ok: true });
+			// Exactly the shipping charged is assigned at once; any other amount waits for the admin.
+			if (refundMinor === shippingMinor) expect(need, `seed ${seed}: all shipping is auto-assigned`).toBeUndefined();
+			else {
+				const result = await allocation.allocateRefund({
+					allocationId: need.allocationId,
+					lines: [],
+					shippingMinor: refundMinor,
+					actorId: 'admin',
+					client: null
+				});
+				expect(result, `seed ${seed}`).toEqual({ ok: true });
+			}
 			let sellersTook = 0;
 			for (const row of earnings) {
 				const taken = ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor;

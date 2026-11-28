@@ -56,6 +56,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...row,
 			amount: formatMinor(row.totalMinor)
 		})),
+		affiliateCredits: consoleData.affiliateCredits.map((row) => ({
+			affiliateId: row.affiliateId,
+			amount: formatMinor(row.creditMinor)
+		})),
 		blockedBatches: consoleData.blockedBatches.map((row) => ({
 			id: row.id,
 			amount: formatMinor(row.totalMinor),

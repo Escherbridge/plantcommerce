@@ -814,6 +814,8 @@ export const checkoutDraft = pgTable(
 		snapshotHash: text('snapshot_hash').notNull(),
 		/** Why the quoted commission is zero or reduced (self-referral); null when nothing was excluded. */
 		affiliateSkipReason: text('affiliate_skip_reason'),
+		/** Item base the commission was quoted on (own-seller lines excluded); refunds divide by it. */
+		affiliateCommissionBaseMinor: bigint('affiliate_commission_base_minor', { mode: 'number' }),
 		customerEmail: text('customer_email'),
 		customerPhone: text('customer_phone'),
 		shippingAddress: text('shipping_address'),
@@ -1219,6 +1221,8 @@ export const affiliatePayoutBatch = pgTable(
 		commissionIds: text('commission_ids'),
 		debtAppliedMinor: bigint('debt_applied_minor', { mode: 'number' }).notNull().default(0),
 		/** Credit owed to the affiliate (a reversal that a won dispute undid after the money was netted) paid with this batch. */
+		/** Credit counted in this batch's total at build time and approved with it; claim refuses to send a different one. */
+		creditPlannedMinor: bigint('credit_planned_minor', { mode: 'number' }).notNull().default(0),
 		creditAppliedMinor: bigint('credit_applied_minor', { mode: 'number' }).notNull().default(0),
 		/** Why a ready batch was not sent (`float`); cleared when it is sent. */
 		blockedReason: text('blocked_reason'),

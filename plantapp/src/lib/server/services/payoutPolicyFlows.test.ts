@@ -1,17 +1,15 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Real-Postgres flows for the 2026-11-28 payout policies: shipping passthrough, shipping and tax refunds, no
 // self-referral, and a won dispute restoring a commission. Only Stripe is fake. Skipped unless
 // FLOW_TEST_DATABASE_URL points at a throwaway database (see src/lib/server/AGENTS.md, "Payout flow tests").
 const databaseUrl = process.env.FLOW_TEST_DATABASE_URL;
 
-vi.mock('$env/dynamic/private', () => ({
-	env: {
-		AFFILIATE_LEDGER_ENABLED: 'true',
-		AFFILIATE_COMMISSION_BPS: '500',
-		PAYOUT_HOLD_DAYS_AFTER_DELIVERY: '14'
-	}
+// The return window is scoped to the tests that need it (set in the test, cleared after), not file-wide.
+const mockEnv = vi.hoisted(() => ({
+	env: { AFFILIATE_LEDGER_ENABLED: 'true', AFFILIATE_COMMISSION_BPS: '500' } as Record<string, string>
 }));
+vi.mock('$env/dynamic/private', () => mockEnv);
 vi.mock('$lib/server/db', async () => {
 	const url = process.env.FLOW_TEST_DATABASE_URL;
 	if (!url) return { db: {}, sqlClient: null };
@@ -40,9 +38,13 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 		await sql.unsafe(
 			`TRUNCATE "order", "user", seller, payout_account, seller_earning, seller_earning_event, order_balance_hold,
 			 payout_transfer, order_item, product, refund_allocation, refund_allocation_line, cart, cart_item, affiliate,
-			 affiliate_link, affiliate_commission_ledger, affiliate_commission_ledger_event, checkout_draft,
+			 affiliate_link, affiliate_commission_ledger, affiliate_commission_ledger_event, affiliate_payout, affiliate_payout_batch, checkout_draft,
 			 checkout_draft_item, checkout_inventory_reservation CASCADE`
 		);
+	});
+
+	afterEach(() => {
+		delete mockEnv.env.PAYOUT_HOLD_DAYS_AFTER_DELIVERY;
 	});
 
 	afterAll(async () => {
@@ -202,22 +204,46 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			expect(await clawed(earnings[1].id)).toBe(120);
 		});
 
-		it('a tax-only refund creates no seller debit and no hold', async () => {
+		it('a tax-only refund (exactly the tax charged) is assigned at once: no seller debit, no hold, nothing waiting', async () => {
 			const { earnings } = await chargeOrder(twoSellers);
 			await apply('charge.refunded', refunded(800), null);
-			const result = await allocation.allocateRefund({
-				allocationId: (await waiting()).allocationId,
-				lines: [],
-				taxMinor: 800,
-				actorId: 'admin',
-				client: null
-			});
-			expect(result).toEqual({ ok: true });
+			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
 			const rows = await sql`SELECT event_type FROM seller_earning_event WHERE event_type IN ('reversed','debt')`;
 			expect(rows).toHaveLength(0);
 			expect(await clawed(earnings[0].id)).toBe(0);
 			const [{ open }] = await sql`SELECT count(*)::int AS open FROM order_balance_hold WHERE status = 'open'`;
 			expect(open).toBe(0);
+			const [row] = await sql`SELECT tax_allocated_minor::int AS tax, status FROM refund_allocation`;
+			expect(row).toEqual({ tax: 800, status: 'allocated' });
+		});
+
+		it('a shipping-only refund (exactly the shipping charged) is assigned at once to the sellers who received it', async () => {
+			const { earnings } = await chargeOrder(twoSellers);
+			await apply('charge.refunded', refunded(1000), null);
+			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
+			expect([await clawed(earnings[0].id), await clawed(earnings[1].id)]).toEqual([600, 400]);
+		});
+
+		it('a refund of every item is assigned at once: each seller loses the item net, shipping and tax are kept', async () => {
+			const { earnings } = await chargeOrder(twoSellers);
+			await apply('charge.refunded', refunded(10000), null);
+			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
+			// Item nets: 6000 - 480 and 4000 - 320.
+			expect([await clawed(earnings[0].id), await clawed(earnings[1].id)]).toEqual([5520, 3680]);
+		});
+
+		it('an amount that could be items from either seller still waits for an admin', async () => {
+			const { earnings } = await chargeOrder(twoSellers);
+			await apply('charge.refunded', refunded(3000), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 3000 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
+		it('tax and shipping of the same amount make that amount ambiguous: it waits', async () => {
+			const { earnings } = await chargeOrder({ ...twoSellers, taxMinor: 1000 });
+			await apply('charge.refunded', refunded(1000), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 1000 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
 		});
 
 		it('refuses a shipping or tax part larger than what was charged, and writes nothing', async () => {
@@ -249,7 +275,9 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 		const refunded = (amount: number) => ({ id: 'ch_1', amount_refunded: amount });
 
 		async function seedCommission(orderId: number) {
-			await sql`INSERT INTO affiliate (user_id, affiliate_code) VALUES ('u1','C1')`;
+			// A different account from the seller: this order is not a self-referral.
+			await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES ('aff','aff','aff@example.com','x')`;
+			await sql`INSERT INTO affiliate (user_id, affiliate_code) VALUES ('aff','C1')`;
 			const [affiliate] = await sql`SELECT id FROM affiliate`;
 			await sql`INSERT INTO affiliate_commission_ledger (id, affiliate_id, affiliate_link_id, source_order_id, source_checkout_draft_id,
 				source_stripe_webhook_event_id, source_reference, currency, quoted_amount_minor, commission_rate_bps, draft_snapshot_hash,
@@ -266,19 +294,14 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			await seedCommission(orderId);
 			await apply('charge.refunded', refunded(880), null);
 			expect(await clawed(earnings[0].id)).toBe(0);
-
-			const [waiting] = await allocation.listAllocationsNeedingAction();
-			expect(await allocation.allocateRefund({ allocationId: waiting.allocationId, lines: [], taxMinor: 880, actorId: 'admin', client: null })).toEqual({ ok: true });
-			expect(await clawed(earnings[0].id)).toBe(0);
 			expect(await commissionNet()).toBe(500);
+			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
 		});
 
 		it('a shipping-only refund debits the seller exactly the shipping, with the commission untouched', async () => {
 			const { orderId, earnings } = await chargeOrder(single);
 			await seedCommission(orderId);
 			await apply('charge.refunded', refunded(1000), null);
-			const [waiting] = await allocation.listAllocationsNeedingAction();
-			await allocation.allocateRefund({ allocationId: waiting.allocationId, lines: [], shippingMinor: 1000, actorId: 'admin', client: null });
 			expect(await clawed(earnings[0].id)).toBe(1000);
 			expect(await commissionNet()).toBe(500);
 		});
@@ -287,11 +310,19 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			const { orderId, earnings } = await chargeOrder(single);
 			await seedCommission(orderId);
 			await apply('charge.refunded', refunded(10000), null);
-			const [waiting] = await allocation.listAllocationsNeedingAction();
-			await allocation.allocateRefund({ allocationId: waiting.allocationId, lines: [{ orderItemId: 1, amountMinor: 10000 }], actorId: 'admin', client: null });
 			expect(await commissionNet()).toBe(0);
 			// Items only: the item net (10000 - 800 fee), not the shipping the seller also holds.
 			expect(await clawed(earnings[0].id)).toBe(9200);
+		});
+
+		it('part of the items on a single-seller order is assigned at once to the one seller, on the item net', async () => {
+			const { orderId, earnings } = await chargeOrder(single);
+			await seedCommission(orderId);
+			await apply('charge.refunded', refunded(2500), null);
+			expect(await allocation.listAllocationsNeedingAction()).toHaveLength(0);
+			// 2500 of 10000 items on an item net of 9200; a quarter of the 500 commission.
+			expect(await clawed(earnings[0].id)).toBe(2300);
+			expect(await commissionNet()).toBe(375);
 		});
 
 		it('a full refund still claws back the whole net and the whole commission', async () => {
@@ -299,6 +330,43 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			await seedCommission(orderId);
 			await apply('charge.refunded', refunded(11880), null);
 			expect(await clawed(earnings[0].id)).toBe(10200);
+			expect(await commissionNet()).toBe(0);
+		});
+	});
+
+	describe('M-B: commission reverses against the base it was quoted on', () => {
+		// Seller 1's account is also the affiliate: its 10000 line earns nothing, the other 10000 line earned 500.
+		async function ownLineOrder() {
+			const charged = await chargeOrder({
+				lines: [
+					{ seller: 1, totalMinor: 10000 },
+					{ seller: 2, totalMinor: 10000 }
+				],
+				shippingMinor: 0
+			});
+			const [affiliate] = await sql`INSERT INTO affiliate (user_id, affiliate_code, status) VALUES ('u1','C1','active') RETURNING id`;
+			await sql`INSERT INTO affiliate_commission_ledger (id, affiliate_id, affiliate_link_id, source_order_id, source_checkout_draft_id,
+				source_stripe_webhook_event_id, source_reference, currency, quoted_amount_minor, commission_rate_bps, draft_snapshot_hash,
+				tier_code, tier_version, terms_version, disclosure_version)
+				VALUES ('c1', ${affiliate.id}, 1, ${charged.orderId}, 'd1', 'w1', 'r1', 'usd', 500, 500, ${'a'.repeat(64)}, 'unset', 0, 't', 'd')`;
+			await sql`INSERT INTO affiliate_commission_ledger_event (id, commission_id, event_type, amount_delta_minor, currency, event_reference, reason_code)
+				VALUES ('p1','c1','pending',500,'usd','commission:c1:pending','initial_accrual')`;
+			await apply('charge.refunded', { id: 'ch_1', amount_refunded: 10000 }, null);
+			const [waiting] = await allocation.listAllocationsNeedingAction();
+			return waiting.allocationId as string;
+		}
+		const commissionNet = async () =>
+			(await sql`SELECT COALESCE(SUM(amount_delta_minor), 0)::int AS net FROM affiliate_commission_ledger_event`)[0].net as number;
+
+		it('refunding only the affiliate own-seller line reverses none of the commission', async () => {
+			const allocationId = await ownLineOrder();
+			await allocation.allocateRefund({ allocationId, lines: [{ orderItemId: 1, amountMinor: 10000 }], actorId: 'admin', client: null });
+			expect(await commissionNet()).toBe(500);
+		});
+
+		it('refunding only the eligible line reverses all of the commission', async () => {
+			const allocationId = await ownLineOrder();
+			await allocation.allocateRefund({ allocationId, lines: [{ orderItemId: 2, amountMinor: 10000 }], actorId: 'admin', client: null });
 			expect(await commissionNet()).toBe(0);
 		});
 	});
@@ -407,6 +475,7 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 		});
 
 		it('a commission restored by a won dispute is approved when the order is delivered and the return window has passed', async () => {
+			mockEnv.env.PAYOUT_HOLD_DAYS_AFTER_DELIVERY = '14';
 			await seedOrderWithCommission();
 			await sql`UPDATE "order" SET status = 'delivered', delivered_at = now() - interval '30 days' WHERE id = 7`;
 			await apply('charge.dispute.closed', dispute('lost'), null);
@@ -418,6 +487,7 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 		});
 
 		it('inside the return window the restored commission waits for the hold job, not approved early', async () => {
+			mockEnv.env.PAYOUT_HOLD_DAYS_AFTER_DELIVERY = '14';
 			await seedOrderWithCommission();
 			await sql`UPDATE "order" SET status = 'delivered', delivered_at = now() - interval '2 days' WHERE id = 7`;
 			await apply('charge.dispute.closed', dispute('lost'), null);
@@ -429,12 +499,23 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			await seedOrderWithCommission();
 			await apply('charge.dispute.closed', dispute('lost'), null);
 			await apply('charge.dispute.funds_reinstated', dispute('won'), null);
+			// This order has no tax or shipping and one seller, so the partial refund takes the proportional path
+			// through reverseCommissions; the 150 reversal row proves it got there and changed the remaining amount.
 			await apply('charge.refunded', { id: 'ch_1', amount_refunded: 3000 }, null);
-			const rows = async () => (await sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event`)[0].n as number;
-			const sellerRows = async () => (await sql`SELECT count(*)::int AS n FROM seller_earning_event`)[0].n as number;
-			const before = [await rows(), await sellerRows(), await commissionNet()];
-			await expect(apply('charge.dispute.closed', dispute('lost'), null)).resolves.toBeDefined();
-			expect([await rows(), await sellerRows(), await commissionNet()]).toEqual(before);
+			const reversals = async () =>
+				sql`SELECT event_reference, amount_delta_minor::int AS amount FROM affiliate_commission_ledger_event WHERE event_type = 'reversed' ORDER BY event_reference`;
+			expect(await reversals()).toEqual([
+				{ event_reference: 'commission:c1:reversal:chargeback:dp_1', amount: -500 },
+				{ event_reference: 'commission:c1:reversal:refund:ch_1:3000', amount: -150 }
+			]);
+			const everything = async () => [
+				(await sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event`)[0].n,
+				(await sql`SELECT count(*)::int AS n FROM seller_earning_event`)[0].n
+			];
+			const before = await everything();
+			await expect(apply('charge.dispute.closed', dispute('lost'), null)).resolves.toBe('processed');
+			expect(await everything()).toEqual(before);
+			expect(await reversals()).toHaveLength(2);
 		});
 
 		it('a refund after the restore can still reverse the commission (credited room is available again)', async () => {
@@ -443,6 +524,20 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			await apply('charge.dispute.funds_reinstated', dispute('won'), null);
 			await apply('charge.refunded', { id: 'ch_1', amount_refunded: 10000 }, null);
 			expect(await commissionNet()).toBe(0);
+		});
+	});
+
+	describe('H-A: outstanding credit is visible', () => {
+		it('the console reports credit owed to an affiliate, including one below the payout minimum', async () => {
+			await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES ('u1','a','a@example.com','x')`;
+			const [affiliate] = await sql`INSERT INTO affiliate (user_id, affiliate_code, status) VALUES ('u1','C1','active') RETURNING id`;
+			await sql`INSERT INTO affiliate_payout (id, affiliate_id, payout_reference, currency, amount_minor) VALUES ('po1', ${affiliate.id}, 'batch:old', 'usd', 1)`;
+			await sql`INSERT INTO affiliate_payout_batch (id, currency, total_minor, status, debt_applied_minor) VALUES ('old', 'usd', 1, 'paid', 300)`;
+			const { loadPayoutConsole } = await import('./payoutConsole');
+			const consoleData = await loadPayoutConsole();
+			expect(consoleData.affiliateCredits).toEqual([
+				{ affiliateId: affiliate.id, currency: 'usd', creditMinor: 300 }
+			]);
 		});
 	});
 });

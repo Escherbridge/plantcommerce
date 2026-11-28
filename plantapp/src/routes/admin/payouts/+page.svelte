@@ -107,7 +107,17 @@
 			<h2>Batches not sent</h2>
 			<ul>
 				{#each data.blockedBatches as batch (batch.id)}
-					<li>{batch.amount}: not sent, the platform balance is below the float.</li>
+					<li>{batch.amount}: not sent ({batch.reason}).</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+	{#if data.affiliateCredits.length > 0}
+		<div class="platform-card">
+			<h2>Credit owed to affiliates</h2>
+			<ul>
+				{#each data.affiliateCredits as credit (credit.affiliateId)}
+					<li>Affiliate {credit.affiliateId}: {credit.amount}</li>
 				{/each}
 			</ul>
 		</div>
@@ -120,7 +130,7 @@
 			<ul>
 				{#each data.pendingBatches as batch (batch.id)}
 					<li>
-						{batch.amount}
+						{batch.amount}{#if batch.reason} ({batch.reason}){/if}
 						<form method="POST" action="?/approve">
 							<input type="hidden" name="batchId" value={batch.id} />
 							<button class="platform-action-btn" type="submit">Approve batch</button>

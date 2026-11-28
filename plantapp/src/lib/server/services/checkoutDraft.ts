@@ -599,6 +599,7 @@ export class CheckoutDraftService {
 				affiliateLinkId: attribution?.linkId ?? null,
 				affiliateCommissionMinor,
 				...(commissionBase?.reason ? { affiliateSkipReason: commissionBase.reason } : {}),
+				...(commissionBase ? { affiliateCommissionBaseMinor: commissionBase.baseMinor } : {}),
 				...(affiliatePolicy ?? {}),
 				currency: CHECKOUT_CURRENCY,
 				...totals,

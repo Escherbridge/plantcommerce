@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { AffiliateCommissionService } from './affiliateCommission';
@@ -58,7 +58,7 @@ const STALE_CLAIM_SQL = sql`now() - interval '2 minutes'`;
  * batch was sent (affiliate_payout_batch_line), never against event timestamps. Recovery is by netting from later
  * batches only; there is no Stripe reversal for affiliates and no forfeiture policy (owner decision, AGENTS.md).
  */
-async function affiliateBalanceMinor(
+export async function affiliateBalanceMinor(
 	executor: any,
 	affiliateId: number,
 	currency: string
@@ -126,6 +126,33 @@ export async function affiliateFloatAllows(
 		console.error('[Affiliate batch] Stripe balance unavailable; batch not sent', error);
 		return false;
 	}
+}
+
+/** Credit already planned by batches still waiting to be sent (not yet applied, so not in the balance). */
+async function openPlannedCreditMinor(
+	executor: any,
+	affiliateId: number,
+	currency: string,
+	exceptBatchId?: string
+): Promise<number> {
+	const [row] = await executor
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliatePayoutBatch.creditPlannedMinor}), 0)`
+		})
+		.from(table.affiliatePayoutBatch)
+		.innerJoin(
+			table.affiliatePayout,
+			sql`${table.affiliatePayout.payoutReference} = 'batch:' || ${table.affiliatePayoutBatch.id}`
+		)
+		.where(
+			and(
+				eq(table.affiliatePayout.affiliateId, affiliateId),
+				eq(table.affiliatePayoutBatch.currency, currency),
+				inArray(table.affiliatePayoutBatch.status, ['pending_approval', 'approved']),
+				exceptBatchId ? ne(table.affiliatePayoutBatch.id, exceptBatchId) : undefined
+			)
+		);
+	return Number(row?.total ?? 0);
 }
 
 /** Record why a ready batch was not sent, so it reads differently from one not yet run. */
@@ -557,6 +584,13 @@ export async function runAffiliateBatch(
 		string,
 		{ affiliateId: number; currency: string; total: number; ids: string[] }
 	>();
+	// An affiliate with nothing due can still be owed a credit, so every affiliate with a commission is a candidate.
+	for (const row of rows) {
+		const key = `${row.affiliateId}:${row.currency}`;
+		if (!totals.has(key)) {
+			totals.set(key, { affiliateId: row.affiliateId, currency: row.currency, total: 0, ids: [] });
+		}
+	}
 	for (const [commissionId, events] of grouped) {
 		const net = payableBalance(
 			events.map((event) => ({
@@ -580,15 +614,26 @@ export async function runAffiliateBatch(
 
 	let batches = 0;
 	for (const total of totals.values()) {
-		if (total.total < gate.minimumMinor) continue;
 		const batchId = crypto.randomUUID();
-		const needsApproval = gate.needsApproval(total.total);
 		try {
-			await db.transaction(async (tx) => {
+			const built = await db.transaction(async (tx) => {
+				// One builder per affiliate and currency at a time, so a credit is planned on one batch only.
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(${`affiliate-batch:${total.affiliateId}:${total.currency}`}))`
+				);
+				// Credit owed to the affiliate (a netted reversal a won dispute undid), less what an open batch already plans.
+				const balanceMinor = await affiliateBalanceMinor(tx, total.affiliateId, total.currency);
+				const plannedElsewhere = await openPlannedCreditMinor(tx, total.affiliateId, total.currency);
+				const creditMinor = Math.max(-balanceMinor - plannedElsewhere, 0);
+				// Every gate sees the number that will actually be sent: due commission plus that credit.
+				const grossMinor = total.total + creditMinor;
+				if (grossMinor <= 0 || grossMinor < gate.minimumMinor) return false;
+				const needsApproval = gate.needsApproval(grossMinor);
 				await tx.insert(table.affiliatePayoutBatch).values({
 					id: batchId,
 					currency: total.currency,
-					totalMinor: total.total,
+					totalMinor: grossMinor,
+					creditPlannedMinor: creditMinor,
 					status: needsApproval ? 'pending_approval' : 'approved',
 					createdAt: now,
 					approvedAt: needsApproval ? null : now
@@ -597,7 +642,7 @@ export async function runAffiliateBatch(
 					affiliateId: total.affiliateId,
 					payoutReference: `batch:${batchId}`,
 					currency: total.currency,
-					amountMinor: total.total,
+					amountMinor: grossMinor,
 					now
 				});
 				for (const commissionId of total.ids) {
@@ -610,7 +655,9 @@ export async function runAffiliateBatch(
 						now
 					});
 				}
+				return true;
 			});
+			if (!built) continue;
 		} catch (error) {
 			// Another run claimed one of these commissions first. Nothing was written; the next run re-reads.
 			console.error('[Affiliate batch] Claim rolled back', error);
@@ -641,7 +688,13 @@ export async function payApprovedAffiliateBatch(
 	now = new Date(),
 	source: Record<string, string | undefined> = {}
 ): Promise<
-	'paid' | 'not_approved' | 'no_account' | 'nothing_due' | 'manual_review' | 'float_blocked'
+	| 'paid'
+	| 'not_approved'
+	| 'no_account'
+	| 'nothing_due'
+	| 'manual_review'
+	| 'float_blocked'
+	| 'needs_approval'
 > {
 	// Unset float means no money moves (same rule as the batch gate), so a caller without a source never sends.
 	const floatMinor = readOptionalMinor(source, 'AFFILIATE_PAYOUT_FLOAT_MINOR');
@@ -709,15 +762,20 @@ export async function payApprovedAffiliateBatch(
 	// The destination fixed at claim time, not the affiliate's current account, is what a prior send used.
 	let sentTo: string | null = account?.stripeAccountId ?? null;
 	if (batch.status === 'approved') {
-		const dueCappedMinor = Math.min(dueMinor, batch.totalMinor);
-		if (dueCappedMinor <= 0) {
+		// The commission part of the batch; the planned credit rides on top of it and was part of what was approved.
+		const dueCappedMinor = Math.min(dueMinor, batch.totalMinor - batch.creditPlannedMinor);
+		if (dueCappedMinor <= 0 && batch.creditPlannedMinor <= 0) {
+			// Only a batch with nothing applied may be abandoned: an applied debt or credit is already counted in the
+			// affiliate's balance, so such a batch must resolve to paid (see AGENTS.md, "Abandoned batches").
 			await db
 				.update(table.affiliatePayoutBatch)
-				.set({ status: 'skipped' })
+				.set({ status: 'skipped', blockedReason: null, blockedAt: null })
 				.where(
 					and(
 						eq(table.affiliatePayoutBatch.id, batchId),
-						eq(table.affiliatePayoutBatch.status, 'approved')
+						eq(table.affiliatePayoutBatch.status, 'approved'),
+						eq(table.affiliatePayoutBatch.debtAppliedMinor, 0),
+						eq(table.affiliatePayoutBatch.creditAppliedMinor, 0)
 					)
 				);
 			return 'nothing_due';
@@ -727,7 +785,7 @@ export async function payApprovedAffiliateBatch(
 		// The send can be at most the due commission plus any credit owed to the affiliate (debt only lowers it).
 		const creditEstimateMinor = Math.max(
 			-(await affiliateBalanceMinor(db, payout.affiliateId, batch.currency)),
-			0
+			batch.creditPlannedMinor
 		);
 		if (
 			!(await affiliateFloatAllows(client, {
@@ -749,14 +807,41 @@ export async function payApprovedAffiliateBatch(
 				.for('update');
 			const balanceMinor = await affiliateBalanceMinor(tx, payout.affiliateId, batch.currency);
 			const debtAppliedMinor = Math.min(Math.max(balanceMinor, 0), dueCappedMinor);
-			// A negative balance is owed to the affiliate: this batch carries it, once (it is recorded on the row).
-			const creditAppliedMinor = Math.max(-balanceMinor, 0);
+			// A negative balance is owed to the affiliate. The batch carries exactly the credit that was approved with it;
+			// if what is available to it changed since, it goes back to approval instead of sending a different number.
+			const availableCreditMinor = Math.max(
+				-balanceMinor - (await openPlannedCreditMinor(tx, payout.affiliateId, batch.currency, batchId)),
+				0
+			);
+			if (availableCreditMinor !== batch.creditPlannedMinor) {
+				await tx
+					.update(table.affiliatePayoutBatch)
+					.set({
+						status: 'pending_approval',
+						totalMinor: dueCappedMinor + availableCreditMinor,
+						creditPlannedMinor: availableCreditMinor,
+						approvedAt: null,
+						blockedReason: 'credit_changed',
+						blockedAt: sql`now()`
+					})
+					.where(
+						and(
+							eq(table.affiliatePayoutBatch.id, batchId),
+							eq(table.affiliatePayoutBatch.status, 'approved')
+						)
+					);
+				return 'reapprove' as const;
+			}
+			const creditAppliedMinor = batch.creditPlannedMinor;
 			// Fix what each commission contributes before any money moves; debt is measured against these rows.
-			const lineRows = await tx
-				.insert(table.affiliatePayoutBatchLine)
-				.values(batchLines.map((line) => ({ batchId, ...line })))
-				.onConflictDoNothing()
-				.returning({ commissionId: table.affiliatePayoutBatchLine.commissionId });
+			const lineRows =
+				batchLines.length === 0
+					? []
+					: await tx
+							.insert(table.affiliatePayoutBatchLine)
+							.values(batchLines.map((line) => ({ batchId, ...line })))
+							.onConflictDoNothing()
+							.returning({ commissionId: table.affiliatePayoutBatchLine.commissionId });
 			if (batchLines.length > 0 && lineRows.length === 0) return null;
 			const rows = await tx
 				.update(table.affiliatePayoutBatch)
@@ -781,6 +866,7 @@ export async function payApprovedAffiliateBatch(
 				? null
 				: { amountMinor: dueCappedMinor - debtAppliedMinor + creditAppliedMinor };
 		});
+		if (claimed === 'reapprove') return 'needs_approval';
 		if (!claimed) return 'not_approved';
 		amountMinor = claimed.amountMinor;
 		if (amountMinor <= 0) {
