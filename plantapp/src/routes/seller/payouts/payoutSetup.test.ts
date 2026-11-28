@@ -57,7 +57,7 @@ describe.skipIf(!databaseUrl)(
 		it.each([
 			[
 				'Accounts v2 is not enabled',
-				'Accounts v2 is not enabled for this account (key sk_test_abc123). Contact support.'
+				`Accounts v2 is not enabled for this account (key ${['rk', 'test', 'Zy9Xw8Vu7Ts6Rq5Po4Nm'].join('_')}). Contact support.`
 			],
 			[
 				'Connect is not signed up',
@@ -84,7 +84,7 @@ describe.skipIf(!databaseUrl)(
 				expect(result.notice).not.toMatch(/stripe|connect|v2/i);
 				expect(errorLog).toHaveBeenCalledTimes(1);
 				expect(String(errorLog.mock.calls[0][0])).toContain(reason.slice(0, 30));
-				expect(String(errorLog.mock.calls[0][0])).not.toContain('sk_test_');
+				expect(String(errorLog.mock.calls[0][0])).not.toContain('Zy9Xw8Vu7Ts6Rq5Po4Nm');
 			}
 		);
 

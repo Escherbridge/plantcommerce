@@ -97,7 +97,7 @@
 		{:else}
 			<ul>
 				{#each data.failedTransfers as transfer (transfer.id)}
-					<li>{transfer.kind}: {transfer.amount} {transfer.failureReason ?? ''}</li>
+					<li>{transfer.kind}: {transfer.amount} {transfer.failureText ?? ''}</li>
 				{/each}
 			</ul>
 		{/if}

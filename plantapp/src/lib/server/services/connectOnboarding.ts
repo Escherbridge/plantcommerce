@@ -1,3 +1,4 @@
+import { redactSecrets } from '$lib/server/logRedaction';
 import { eq } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { db } from '$lib/server/db';
@@ -167,11 +168,8 @@ async function stripeSetupCall<T>(step: string, call: () => Promise<T>): Promise
 		return await call();
 	} catch (error) {
 		if (!isStripeError(error)) throw error;
-		const reason = (error.message ?? '')
-			.replace(/\b(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
-			.slice(0, 300);
 		console.error(
-			`[Connect] Stripe refused ${step}: ${error.type} ${error.code ?? ''} ${reason}`.trim()
+			`[Connect] Stripe refused ${step}: ${error.type} ${error.code ?? ''} ${redactSecrets(String(error.message ?? '')).slice(0, 300)}`.trim()
 		);
 		return null;
 	}

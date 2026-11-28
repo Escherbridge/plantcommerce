@@ -1,3 +1,4 @@
+import { describeStoredFailure } from '$lib/server/logRedaction';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
@@ -18,7 +19,8 @@ import {
 /** Readable text for a stored batch reason; admins never see the raw token. */
 export function describeBatchReason(reason: string | null): string | null {
 	if (reason === null) return null;
-	if (reason === 'float') return 'the platform balance is below the float; it will be sent once the balance covers it';
+	if (reason === 'float')
+		return 'the platform balance is below the float; it will be sent once the balance covers it';
 	if (reason === 'credit_changed') {
 		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
 	}
@@ -37,6 +39,8 @@ export type PayoutConsole = {
 		kind: string;
 		amountMinor: number;
 		failureReason: string | null;
+		/** A sentence derived from the stored code; never Stripe's own text. */
+		failureText: string | null;
 	}[];
 	pendingBatches: { id: string; totalMinor: number; currency: string; reason: string | null }[];
 	/** Credit owed to each affiliate (a netted reversal a won dispute undid), including below the payout minimum. */
@@ -252,7 +256,8 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 				id: row.id,
 				kind: row.kind,
 				amountMinor: row.amountMinor,
-				failureReason: row.failureReason
+				failureReason: row.failureReason,
+				failureText: describeStoredFailure(row.failureReason)
 			})),
 		pendingBatches: batches
 			.filter((row) => row.status === 'pending_approval')

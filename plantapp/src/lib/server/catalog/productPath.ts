@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
-import { buildParentSlugMap, canonicalProductPath } from '../../../routes/products/catalog';
+import { canonicalProductPath } from '$lib/catalog/productPath';
+import { buildParentSlugMap } from '../../../routes/products/catalog';
 
 /** The product's current detail URL, derived from the live product and category rows; null when it is gone. */
 export async function canonicalProductPathForId(productId: number): Promise<string | null> {

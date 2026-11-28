@@ -1,3 +1,4 @@
+import { encodeTransferFailure, redactSecrets } from '$lib/server/logRedaction';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
@@ -10,20 +11,6 @@ import {
 	planSellerTransfer,
 	sellerTransferGate
 } from './payoutExecution';
-
-/** A short, key-free reason for a failed Stripe transfer: `transfer_failed: <code or type>: <message>`, at most 200 chars. */
-export function describeTransferFailure(error: unknown): string {
-	const body =
-		typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
-	const code =
-		typeof body.code === 'string' ? body.code : typeof body.type === 'string' ? body.type : 'error';
-	const message = (
-		error instanceof Error ? error.message : typeof body.message === 'string' ? body.message : ''
-	)
-		.replace(/\b(?:sk|rk|pk|whsec)_[A-Za-z0-9_*]+/g, '[redacted]')
-		.replace(/\s+/g, ' ');
-	return `transfer_failed: ${code}: ${message}`.slice(0, 200).trim();
-}
 
 export type TransferClient = {
 	transfers: {
@@ -502,10 +489,15 @@ export async function runSellerTransfers(
 				);
 				stripeTransferId = transfer.id;
 			} catch (error) {
+				console.error(
+					'[Seller transfer] Stripe transfer failed',
+					earning.earningId,
+					redactSecrets(String((error as Error)?.message ?? error))
+				);
 				// The row stays pending: the next run reconciles it against Stripe before creating anything.
 				await db
 					.update(table.payoutTransfer)
-					.set({ failureReason: describeTransferFailure(error), updatedAt: sql`now()` })
+					.set({ failureReason: encodeTransferFailure(error), updatedAt: sql`now()` })
 					.where(eq(table.payoutTransfer.idempotencyKey, idempotencyKey));
 				continue;
 			}
@@ -992,7 +984,11 @@ export async function payApprovedAffiliateBatch(
 			stripeTransferId = transfer.id;
 		} catch (error) {
 			// The batch stays `sending`; the next run reconciles against Stripe before creating anything.
-			console.error('[Affiliate batch] Transfer failed; batch left in sending', batchId, error);
+			console.error(
+				'[Affiliate batch] Transfer failed; batch left in sending',
+				batchId,
+				redactSecrets(String((error as Error)?.message ?? error))
+			);
 			// Keep the reason where the console reads it. The batch stays `sending` (claim and resume unchanged);
 			// the same row is turned into the succeeded transfer if a later run sends it.
 			await db
@@ -1006,14 +1002,14 @@ export async function payApprovedAffiliateBatch(
 					amountMinor,
 					currency: batch.currency,
 					status: 'failed',
-					failureReason: describeTransferFailure(error),
+					failureReason: encodeTransferFailure(error),
 					idempotencyKey,
 					createdAt: now,
 					updatedAt: sql`now()`
 				})
 				.onConflictDoUpdate({
 					target: table.payoutTransfer.idempotencyKey,
-					set: { failureReason: describeTransferFailure(error), updatedAt: sql`now()` }
+					set: { failureReason: encodeTransferFailure(error), updatedAt: sql`now()` }
 				});
 			return 'no_account';
 		}

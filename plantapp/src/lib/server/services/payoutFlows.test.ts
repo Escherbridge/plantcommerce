@@ -83,11 +83,25 @@ function fakeStripe(
 	};
 }
 
+// Built at runtime so no secret-shaped literal sits in the repository.
+const leakedKey = ['sk', 'live', 'Q1w2E3r4T5y6U7i8O9p0'].join('_');
 const stripeDeclined = () =>
-	Object.assign(new Error('Insufficient funds in your Stripe balance (sk_test_abcdef123456)'), {
+	Object.assign(new Error(`Insufficient funds in your Stripe balance (key_${leakedKey})`), {
 		type: 'StripeInvalidRequestError',
-		code: 'balance_insufficient'
+		code: 'balance_insufficient',
+		statusCode: 400,
+		requestId: 'req_test_1'
 	});
+
+async function expectNoStripeText() {
+	const { loadPayoutConsole } = await import('./payoutConsole');
+	const rows = JSON.stringify(await loadPayoutConsole());
+	expect(rows).not.toContain(leakedKey);
+	expect(rows).not.toContain('Insufficient funds');
+	return rows;
+}
+const STRUCTURED =
+	'transfer_failed;type=StripeInvalidRequestError;code=balance_insufficient;status=400;request_id=req_test_1';
 
 const releasedEnv = {
 	SELLER_TRANSFERS_ENABLED: 'true',
@@ -151,11 +165,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			const [failed] =
 				await sql`SELECT status, failure_reason FROM payout_transfer WHERE earning_id = 'e1'`;
 			expect(failed.status).toBe('pending');
-			expect(failed.failure_reason).toMatch(
-				/^transfer_failed: balance_insufficient: Insufficient funds/
-			);
-			expect(failed.failure_reason).not.toContain('sk_test_abcdef123456');
-			expect(failed.failure_reason.length).toBeLessThanOrEqual(200);
+			expect(failed.failure_reason).toBe(STRUCTURED);
+			expect(await expectNoStripeText()).toContain('platform Stripe balance was too low');
 
 			await sql`UPDATE payout_transfer SET updated_at = now() - interval '1 hour'`;
 			const working = fakeStripe();
@@ -461,8 +472,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			const [failed] =
 				await sql`SELECT kind, status, failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
 			expect(failed.status).toBe('failed');
-			expect(failed.failure_reason).toMatch(/^transfer_failed: balance_insufficient:/);
-			expect(failed.failure_reason).not.toContain('sk_test_');
+			expect(failed.failure_reason).toBe(STRUCTURED);
+			await expectNoStripeText();
 
 			await sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '1 hour'`;
 			const working = fakeStripe();

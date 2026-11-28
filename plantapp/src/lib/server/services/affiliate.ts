@@ -7,7 +7,7 @@ import {
 } from '../catalogTruth/publicCatalog';
 import { encodeBase64url, encodeBase64urlNoPadding } from '@oslojs/encoding';
 import { invalidateUserSessions } from '../auth';
-import { canonicalProductPath } from '../../../routes/products/catalog';
+import { canonicalProductPath } from '$lib/catalog/productPath';
 import { affiliateSharePath, normalizeAffiliateLinkCode } from '$lib/affiliate/linkCode';
 import { UNCONFIGURED_AFFILIATE_COMMISSION_RATE } from './affiliateCommissionPolicy';
 
