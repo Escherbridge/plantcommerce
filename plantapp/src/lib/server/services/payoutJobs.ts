@@ -6,6 +6,7 @@ import { earningBalance, loadEarningEvents, sellerNettableDebtMinor } from './se
 import {
 	affiliateBatchGate,
 	payableBalance,
+	readOptionalMinor,
 	planSellerTransfer,
 	sellerTransferGate
 } from './payoutExecution';
@@ -32,6 +33,13 @@ export type TransferClient = {
 			data: { id: string; amount: number; metadata?: Record<string, string> | null }[];
 			has_more: boolean;
 		}>;
+	};
+};
+
+/** Affiliate batches also read the platform's AVAILABLE balance (per currency) for the float check. */
+export type AffiliateTransferClient = TransferClient & {
+	balance: {
+		retrieve: () => Promise<{ available: { amount: number; currency: string }[] }>;
 	};
 };
 
@@ -95,6 +103,26 @@ async function affiliateDebtMinor(
 			)
 		);
 	return Math.max(owedMinor - Number(applied?.total ?? 0), 0);
+}
+
+/**
+ * Affiliate float check. Sends only when the Stripe AVAILABLE balance in the batch currency, minus this send, still
+ * covers the configured float. Fails closed: a balance that cannot be read, or has no entry in the currency, blocks.
+ */
+export async function affiliateFloatAllows(
+	client: AffiliateTransferClient,
+	input: { currency: string; sendMinor: number; floatMinor: number }
+): Promise<boolean> {
+	try {
+		const balance = await client.balance.retrieve();
+		const availableMinor = balance.available
+			.filter((entry) => entry.currency.toLowerCase() === input.currency.toLowerCase())
+			.reduce((sum, entry) => sum + entry.amount, 0);
+		return availableMinor - input.sendMinor >= input.floatMinor;
+	} catch (error) {
+		console.error('[Affiliate batch] Stripe balance unavailable; batch not sent', error);
+		return false;
+	}
 }
 
 /** Hold a transfer for a person: a prior send cannot be proven absent, so nothing is created. */
@@ -488,7 +516,7 @@ export async function runSellerTransfers(
  */
 export async function runAffiliateBatch(
 	source: Record<string, string | undefined>,
-	client: TransferClient | null,
+	client: AffiliateTransferClient | null,
 	now = new Date()
 ): Promise<{ skipped: boolean; reason: string; batches: number }> {
 	const gate = affiliateBatchGate(source);
@@ -585,7 +613,7 @@ export async function runAffiliateBatch(
 			.select({ id: table.affiliatePayoutBatch.id })
 			.from(table.affiliatePayoutBatch)
 			.where(inArray(table.affiliatePayoutBatch.status, ['approved', 'sending']));
-		for (const batch of approved) await payApprovedAffiliateBatch(client, batch.id, now);
+		for (const batch of approved) await payApprovedAffiliateBatch(client, batch.id, now, source);
 	}
 	return { skipped: false, reason: 'ready', batches };
 }
@@ -597,10 +625,16 @@ export async function runAffiliateBatch(
  * (transfer_group = batch) before creating one under the same stable key.
  */
 export async function payApprovedAffiliateBatch(
-	client: TransferClient,
+	client: AffiliateTransferClient,
 	batchId: string,
-	now = new Date()
-): Promise<'paid' | 'not_approved' | 'no_account' | 'nothing_due' | 'manual_review'> {
+	now = new Date(),
+	source: Record<string, string | undefined> = {}
+): Promise<
+	'paid' | 'not_approved' | 'no_account' | 'nothing_due' | 'manual_review' | 'float_blocked'
+> {
+	// Unset float means no money moves (same rule as the batch gate), so a caller without a source never sends.
+	const floatMinor = readOptionalMinor(source, 'AFFILIATE_PAYOUT_FLOAT_MINOR');
+	if (floatMinor === null) return 'float_blocked';
 	const [batch] = await db
 		.select()
 		.from(table.affiliatePayoutBatch)
@@ -678,6 +712,16 @@ export async function payApprovedAffiliateBatch(
 			return 'nothing_due';
 		}
 		if (!account?.stripeAccountId) return 'no_account';
+		// Before anything is claimed: nothing to release if the platform balance would drop below the reserve.
+		if (
+			!(await affiliateFloatAllows(client, {
+				currency: batch.currency,
+				sendMinor: dueCappedMinor,
+				floatMinor
+			}))
+		) {
+			return 'float_blocked';
+		}
 		const stripeAccountId = account.stripeAccountId;
 		// Claim under the affiliate's payout-account lock so two batches cannot net the same debt twice.
 		const claimed = await db.transaction(async (tx) => {
@@ -787,6 +831,10 @@ export async function payApprovedAffiliateBatch(
 		return 'manual_review';
 	}
 	if (!stripeTransferId) {
+		// A resumed claim that Stripe does not hold yet is about to create its transfer: same float rule applies.
+		if (!(await affiliateFloatAllows(client, { currency: batch.currency, sendMinor: amountMinor, floatMinor }))) {
+			return 'float_blocked';
+		}
 		try {
 			const transfer = await client.transfers.create(
 				{
@@ -847,7 +895,7 @@ export { payableBalance };
 export async function approveAffiliateBatch(
 	batchId: string,
 	source: Record<string, string | undefined>,
-	client: TransferClient | null,
+	client: AffiliateTransferClient | null,
 	now = new Date()
 ): Promise<{ paid: boolean; reason: string }> {
 	const approved = await db
@@ -864,6 +912,6 @@ export async function approveAffiliateBatch(
 	if (affiliateBatchGate(source).action !== 'pay' || !client) {
 		return { paid: false, reason: 'not_ready' };
 	}
-	const outcome = await payApprovedAffiliateBatch(client, batchId, now);
+	const outcome = await payApprovedAffiliateBatch(client, batchId, now, source);
 	return { paid: outcome === 'paid', reason: outcome };
 }

@@ -253,3 +253,12 @@ seller (house lines count as one) is recorded here, the order's earnings are hel
 `order_balance_hold`, and an admin assigns the refund to order lines before any clawback runs. It does not update
 existing rows. Applied by the same startup helper, after `0017` (and `0018` once that PR merges). Not journaled.
 Run `preflight_refund_allocation.sql` read-only before a production apply.
+
+## `0020_payout_policies.sql`
+
+Additive, every step guarded by `to_regclass` / `information_schema`. Adds `refund_allocation.shipping_allocated_minor`
+and `tax_allocated_minor` (bigint default 0; metadata-only on PG 11+), nullable `checkout_draft.affiliate_skip_reason`,
+and, only where the source-only affiliate ledger tables exist, loosens the three CHECKs on
+`affiliate_commission_ledger_event` to allow a positive `reversal_credited` event with reason `dispute_won`. The
+replaced checks are strictly looser than the old ones (added `NOT VALID`, then validated), so no row can fail them.
+It updates no rows. Applied by the same startup helper, after `0019`, inside its 5s `lock_timeout`. Not journaled.

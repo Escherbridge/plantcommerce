@@ -353,4 +353,90 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			await check('final payouts');
 		}
 	});
+	it(`conserves the charge across ${SEEDS} random multi-seller orders with shipping, and shipping refunds stay inside what each seller received`, async () => {
+		const dbModule = await import('$lib/server/db');
+		sql = dbModule.sqlClient;
+		const { db } = dbModule;
+		const { recordSellerEarnings } = await import('./sellerEarningLedger');
+		const { applyMoneyEvent } = await import('./refundApply');
+		const allocation = await import('./refundAllocation');
+		const ledger = await import('./sellerLedgerBalance');
+
+		for (let seed = 1; seed <= SEEDS; seed += 1) {
+			const random = seededRandom(seed + 9000);
+			const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
+			await sql.unsafe(
+				`TRUNCATE "order", "user", seller, seller_earning, seller_earning_event, order_balance_hold, order_item,
+				 product, refund_allocation, refund_allocation_line CASCADE`
+			);
+			await sql`INSERT INTO product (id, name, slug, sku, price, category_id) VALUES (1,'p','p','p','1.00',1)`;
+
+			// Two to four sellers, sometimes a house line; odd cent amounts so the apportionment has remainders.
+			const sellerCount = between(2, 4);
+			const lines: { sellerId: number | null; totalMinor: number }[] = [];
+			for (let index = 0; index < sellerCount; index += 1) {
+				const userId = `u${index}`;
+				await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES (${userId}, ${userId}, ${userId + '@example.com'}, 'x')`;
+				const [seller] = await sql`INSERT INTO seller (user_id, display_name) VALUES (${userId}, ${userId}) RETURNING id`;
+				lines.push({ sellerId: seller.id as number, totalMinor: between(1, 50000) });
+			}
+			if (random() < 0.4) lines.push({ sellerId: null, totalMinor: between(1, 50000) });
+			const shippingMinor = between(0, 3000);
+			const taxMinor = between(0, 4000);
+			const itemsMinor = lines.reduce((sum, line) => sum + line.totalMinor, 0);
+			const decimal = (minor: number) => (minor / 100).toFixed(2);
+			const [order] = await sql`INSERT INTO "order" (order_number, total_amount, subtotal_amount, tax_amount, shipping_amount, customer_email, stripe_charge_id, transfer_group)
+				VALUES ('A-1', ${decimal(itemsMinor + taxMinor + shippingMinor)}, ${decimal(itemsMinor)}, ${decimal(taxMinor)}, ${decimal(shippingMinor)},
+				'c@example.com', 'ch_1', 'draft-1') RETURNING id`;
+			for (const [index, line] of lines.entries()) {
+				await sql`INSERT INTO order_item (id, order_id, product_id, product_name, product_sku, quantity, unit_price, total_price, seller_id)
+					VALUES (${index + 1}, ${order.id}, 1, 'i', 's', 1, ${decimal(line.totalMinor)}, ${decimal(line.totalMinor)}, ${line.sellerId})`;
+			}
+			await db.transaction((tx) =>
+				recordSellerEarnings(tx, {
+					orderId: order.id,
+					currency: 'usd',
+					shippingMinor,
+					lines: lines.map((line) => ({ sellerId: line.sellerId, totalPriceMinor: line.totalMinor }))
+				})
+			);
+
+			// Charged minus tax = seller nets + the store's share (fees, house lines, house shipping).
+			const earnings = await sql`SELECT id, line_total_minor::int AS line, shipping_passthrough_minor::int AS ship, fee_minor::int AS fee, net_minor::int AS net FROM seller_earning`;
+			const houseLines = lines.filter((line) => line.sellerId === null).reduce((sum, line) => sum + line.totalMinor, 0);
+			const sellerShipping = earnings.reduce((sum, row) => sum + row.ship, 0);
+			const storeShare =
+				earnings.reduce((sum, row) => sum + row.fee, 0) + houseLines + (shippingMinor - sellerShipping);
+			expect(
+				earnings.reduce((sum, row) => sum + row.net, 0) + storeShare,
+				`seed ${seed}: seller nets + store share = charged - tax`
+			).toBe(itemsMinor + taxMinor + shippingMinor - taxMinor);
+			expect(sellerShipping, `seed ${seed}: sellers never receive more shipping than was charged`).toBeLessThanOrEqual(shippingMinor);
+
+			// A random shipping-only refund, assigned by the admin, never takes more than each seller received.
+			if (shippingMinor === 0) continue;
+			const refundMinor = between(1, shippingMinor);
+			await applyMoneyEvent('charge.refunded', { id: 'ch_1', amount_refunded: refundMinor }, null);
+			const [need] = await allocation.listAllocationsNeedingAction();
+			const houseHeld = shippingMinor - sellerShipping;
+			const result = await allocation.allocateRefund({
+				allocationId: need.allocationId,
+				lines: [],
+				shippingMinor: refundMinor,
+				actorId: 'admin',
+				client: null
+			});
+			expect(result, `seed ${seed}`).toEqual({ ok: true });
+			let sellersTook = 0;
+			for (const row of earnings) {
+				const taken = ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor;
+				expect(taken, `seed ${seed}: ${row.id} shipping debit <= shipping received`).toBeLessThanOrEqual(row.ship);
+				sellersTook += taken;
+			}
+			expect(sellersTook, `seed ${seed}: debits + store-absorbed share = refunded shipping`).toBeGreaterThanOrEqual(
+				refundMinor - houseHeld
+			);
+			expect(sellersTook).toBeLessThanOrEqual(refundMinor);
+		}
+	});
 });

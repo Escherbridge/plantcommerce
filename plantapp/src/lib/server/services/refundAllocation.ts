@@ -1,12 +1,14 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { decimalToMinorUnits } from './checkoutDraft';
 import { proportionalShare } from './refundClawback';
-import { earningBalance, loadEarningEvents } from './sellerLedgerBalance';
+import { apportionMinor } from './sellerEarnings';
+import { clawbackRows, earningBalance, loadEarningEvents } from './sellerLedgerBalance';
 import {
 	clawbackEarning,
 	findReversal,
+	restoreCommissionsForDispute,
 	reverseCommissions,
 	settleReservedDebt,
 	type ClawbackContext,
@@ -280,6 +282,8 @@ export async function cancelAllocationForDispute(
 				else await credit(row, 'debt_credited', earning.currency);
 			}
 		}
+		// The affiliate's commission that this dispute reversed comes back the same way: an explicit credit event.
+		await restoreCommissionsForDispute(tx, orderId, belongsToDispute, disputeId, now);
 	}
 	if (!allocation) return;
 	await tx
@@ -343,14 +347,36 @@ export async function listAllocationsNeedingAction(): Promise<AllocationRow[]> {
 
 export type AllocateResult = { ok: true } | { ok: false; message: string };
 
+/** Shipping or tax already assigned on this order by allocations that still stand (a cancelled dispute frees its part). */
+async function sumAllocated(tx: any, orderId: number, part: 'shipping' | 'tax'): Promise<number> {
+	const column =
+		part === 'shipping'
+			? table.refundAllocation.shippingAllocatedMinor
+			: table.refundAllocation.taxAllocatedMinor;
+	const rows: { amount: number }[] = await tx
+		.select({ amount: column })
+		.from(table.refundAllocation)
+		.where(
+			and(eq(table.refundAllocation.orderId, orderId), ne(table.refundAllocation.status, 'cancelled'))
+		);
+	return rows.reduce((sum, row) => sum + row.amount, 0);
+}
+
 /**
- * Assign the unallocated part of a refund or dispute to order lines. The normal clawback then runs for just the
- * sellers who own those lines, sized by what was assigned to their lines; a dispute fee follows the assignment.
- * House lines absorb their share.
+ * Assign the unallocated part of a refund or dispute to order lines, plus (optionally) a shipping and a tax part.
+ * The normal clawback then runs for just the sellers who own those lines, sized by what was assigned to their lines;
+ * a dispute fee follows the assignment. House lines absorb their share.
+ * Shipping is recovered from the sellers who received it: the shipping amount is apportioned (largest remainder)
+ * over what each seller still holds of the shipping persisted on their earning, and the store's own share (house
+ * lines) is absorbed. Tax is carried by the store: it creates no seller debit and no commission reversal.
  */
 export async function allocateRefund(input: {
 	allocationId: string;
 	lines: { orderItemId: number; amountMinor: number }[];
+	/** Part of the waiting amount that was a shipping refund. */
+	shippingMinor?: number;
+	/** Part of the waiting amount that was a tax refund. */
+	taxMinor?: number;
 	actorId: string;
 	client: ReversalClient | null;
 	now?: Date;
@@ -405,6 +431,17 @@ export async function allocateRefund(input: {
 			perItem.add(item.id);
 			newTotal += line.amountMinor;
 		}
+		const shippingMinor = input.shippingMinor ?? 0;
+		const taxMinor = input.taxMinor ?? 0;
+		if (
+			!Number.isSafeInteger(shippingMinor) ||
+			shippingMinor < 0 ||
+			!Number.isSafeInteger(taxMinor) ||
+			taxMinor < 0
+		) {
+			return { ok: false, message: 'Shipping and tax amounts must be whole, non-negative cents.' };
+		}
+		newTotal += shippingMinor + taxMinor;
 		const expected = allocation.refundedMinor - allocation.allocatedMinor;
 		if (newTotal !== expected) {
 			return {
@@ -429,7 +466,76 @@ export async function allocateRefund(input: {
 		const earnings = await tx
 			.select()
 			.from(table.sellerEarning)
-			.where(eq(table.sellerEarning.orderId, order.id));
+			.where(eq(table.sellerEarning.orderId, order.id))
+			.orderBy(asc(table.sellerEarning.sellerId));
+		const shippingTotalMinor = allocation.shippingAllocatedMinor + shippingMinor;
+		const taxTotalMinor = allocation.taxAllocatedMinor + taxMinor;
+		if (taxMinor > 0) {
+			const taxCharged = decimalToMinorUnits(order.taxAmount);
+			const taxTaken = await sumAllocated(tx, order.id, 'tax');
+			if (taxMinor > taxCharged - taxTaken) {
+				return { ok: false, message: 'The tax part is more than the tax charged on this order.' };
+			}
+		}
+		const shippingParts = new Map<string, number>();
+		if (shippingMinor > 0) {
+			// What each seller still holds of the shipping persisted on their earning, plus the store's own share.
+			const capacities: { earningId: string | null; capacityMinor: number }[] = [];
+			let sellerPassthroughMinor = 0;
+			let sellerTakenMinor = 0;
+			for (const earning of earnings) {
+				const taken = clawbackRows(await loadEarningEvents(tx, earning.id))
+					.filter((row) => row.reference.includes(':ship:'))
+					.reduce((sum, row) => sum + row.takenMinor, 0);
+				sellerPassthroughMinor += earning.shippingPassthroughMinor;
+				sellerTakenMinor += taken;
+				capacities.push({
+					earningId: earning.id,
+					capacityMinor: Math.max(earning.shippingPassthroughMinor - taken, 0)
+				});
+			}
+			const shippingTaken = await sumAllocated(tx, order.id, 'shipping');
+			const houseHeldMinor = Math.max(
+				decimalToMinorUnits(order.shippingAmount) - sellerPassthroughMinor,
+				0
+			);
+			const houseTakenMinor = Math.max(shippingTaken - sellerTakenMinor, 0);
+			capacities.push({
+				earningId: null,
+				capacityMinor: Math.max(houseHeldMinor - houseTakenMinor, 0)
+			});
+			const capacityMinor = capacities.reduce((sum, entry) => sum + entry.capacityMinor, 0);
+			if (shippingMinor > capacityMinor) {
+				return { ok: false, message: 'The shipping part is more than the shipping charged.' };
+			}
+			const parts = apportionMinor(
+				shippingMinor,
+				capacities.map((entry) => entry.capacityMinor)
+			);
+			capacities.forEach((entry, index) => {
+				if (entry.earningId && parts[index] > 0) shippingParts.set(entry.earningId, parts[index]);
+			});
+		}
+		for (const [earningId, partMinor] of shippingParts) {
+			const earning = earnings.find((row: { id: string }) => row.id === earningId);
+			if (!earning) continue;
+			const shippingKey = `alloc:${allocation.id}:ship:${shippingTotalMinor}`;
+			const pending = await clawbackEarning(tx, earning, {
+				refundedMinor: partMinor,
+				totalMinor: partMinor,
+				orderTotalMinor,
+				sourceKey: shippingKey,
+				objectId: shippingKey,
+				cumulative: false,
+				reasonCode,
+				feeMinor: 0,
+				sellerPaysFee: false,
+				shippingMinor: partMinor,
+				client: input.client,
+				now
+			});
+			if (pending) pendingReversals.push(pending);
+		}
 		for (const earning of earnings) {
 			const assignedMinor = bySeller.get(earning.sellerId);
 			if (!assignedMinor) continue;
@@ -444,6 +550,7 @@ export async function allocateRefund(input: {
 				objectId: `alloc:${allocation.id}`,
 				cumulative,
 				reasonCode,
+				itemsOnly: true,
 				feeMinor: 0,
 				sellerPaysFee: allocation.sellerPaysFee,
 				// The dispute fee follows the assignment: this seller's share of what was assigned in total.
@@ -456,8 +563,9 @@ export async function allocateRefund(input: {
 			const pending = await clawbackEarning(tx, earning, context);
 			if (pending) pendingReversals.push(pending);
 		}
+		// Commission follows items only: the shipping and tax parts of a refund do not reverse it.
 		await reverseCommissions(tx, order.id, {
-			refundedMinor: allocation.refundedMinor,
+			refundedMinor: allocation.refundedMinor - shippingTotalMinor - taxTotalMinor,
 			orderTotalMinor,
 			sourceKey: cumulative
 				? `alloc:${allocation.id}:${allocation.refundedMinor}`
@@ -481,6 +589,8 @@ export async function allocateRefund(input: {
 			.update(table.refundAllocation)
 			.set({
 				allocatedMinor: allocation.refundedMinor,
+				shippingAllocatedMinor: shippingTotalMinor,
+				taxAllocatedMinor: taxTotalMinor,
 				status: 'allocated',
 				resolvedAt: now,
 				resolvedBy: input.actorId

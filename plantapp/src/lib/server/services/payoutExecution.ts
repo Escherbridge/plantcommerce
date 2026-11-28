@@ -47,6 +47,8 @@ export function affiliateBatchGate(source: Record<string, string | undefined>): 
 	if (readOptionalMinor(source, 'AFFILIATE_PAYOUT_FLOAT_MINOR') === null) {
 		return { action: 'skip', reason: 'float_unset' };
 	}
+	// A batch above the threshold waits for a person. Unset: every batch waits. `0` is a real number, not unset:
+	// readOptionalMinor returns 0 (not null) for "0", and any positive total is above it, so every batch waits.
 	const threshold = readOptionalMinor(source, 'AFFILIATE_BATCH_APPROVAL_THRESHOLD_MINOR');
 	return {
 		action: 'pay',

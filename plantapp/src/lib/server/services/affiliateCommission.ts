@@ -50,6 +50,17 @@ function pendingEventReference(orderId: number): string {
 	return `order:${orderId}:commission:pending`;
 }
 
+/** Reversed minus credited: what is still taken off a commission. A `reversal_credited` event undoes a reversal. */
+export function outstandingReversalMinor(
+	events: { eventType: string; amountDeltaMinor: number }[]
+): number {
+	return events.reduce((total, event) => {
+		if (event.eventType === 'reversed') return total + Math.abs(event.amountDeltaMinor);
+		if (event.eventType === 'reversal_credited') return total - event.amountDeltaMinor;
+		return total;
+	}, 0);
+}
+
 function assertExistingCommissionMatches(
 	commission: typeof table.affiliateCommissionLedger.$inferSelect,
 	input: RecordPaidCommissionInput,
@@ -245,13 +256,7 @@ export class AffiliateCommissionService {
 			})
 			.from(table.affiliateCommissionLedgerEvent)
 			.where(eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id));
-		const reversedMinor = reversalEvents
-			.filter((event: { eventType: string }) => event.eventType === 'reversed')
-			.reduce(
-				(total: number, event: { amountDeltaMinor: number }) =>
-					total + Math.abs(event.amountDeltaMinor),
-				0
-			);
+		const reversedMinor = outstandingReversalMinor(reversalEvents);
 		if (reversedMinor + input.amountMinor > commission.quotedAmountMinor) {
 			throw new Error('Commission reversal exceeds the immutable quoted commission');
 		}
@@ -419,6 +424,46 @@ export class AffiliateCommissionService {
 	}
 
 	/**
+	 * Undo one reversal after a dispute is won: an explicit positive `reversal_credited` event naming the reversal it
+	 * undoes (`<reversal reference>:credit`, unique, so a replayed webhook credits once). Nothing is edited or deleted.
+	 */
+	static async recordReversalCredit(
+		tx: Transaction,
+		input: { reversalEventReference: string; causationReference?: string; now?: Date }
+	): Promise<typeof table.affiliateCommissionLedgerEvent.$inferSelect | null> {
+		const [reversal] = await tx
+			.select()
+			.from(table.affiliateCommissionLedgerEvent)
+			.where(eq(table.affiliateCommissionLedgerEvent.eventReference, input.reversalEventReference))
+			.limit(1);
+		if (!reversal || reversal.eventType !== 'reversed') {
+			throw new Error('The commission reversal to credit was not found');
+		}
+		// Same commission row lock as every other writer of this ledger.
+		await tx
+			.select({ id: table.affiliateCommissionLedger.id })
+			.from(table.affiliateCommissionLedger)
+			.where(eq(table.affiliateCommissionLedger.id, reversal.commissionId))
+			.for('update');
+		const [credited] = await tx
+			.insert(table.affiliateCommissionLedgerEvent)
+			.values({
+				id: newLedgerId(),
+				commissionId: reversal.commissionId,
+				eventType: 'reversal_credited',
+				amountDeltaMinor: -reversal.amountDeltaMinor,
+				currency: reversal.currency,
+				eventReference: `${reversal.eventReference}:credit`,
+				causationReference: input.causationReference,
+				reasonCode: 'dispute_won',
+				createdAt: input.now ?? new Date()
+			})
+			.onConflictDoNothing()
+			.returning();
+		return credited ?? null;
+	}
+
+	/**
 	 * Clear (approve) every pending commission accrued for a fulfilled order.
 	 * Fulfillment (shipped/delivered) moves a commission from `pending` to `approved`,
 	 * i.e. into the affiliate's cleared/payable balance. Issuing the actual monthly
@@ -520,13 +565,7 @@ export class AffiliateCommissionService {
 				.from(table.affiliateCommissionLedgerEvent)
 				.where(eq(table.affiliateCommissionLedgerEvent.commissionId, commission.id));
 
-			const alreadyReversedMinor = events
-				.filter((event: { eventType: string }) => event.eventType === 'reversed')
-				.reduce(
-					(total: number, event: { amountDeltaMinor: number }) =>
-						total + Math.abs(event.amountDeltaMinor),
-					0
-				);
+			const alreadyReversedMinor = outstandingReversalMinor(events);
 			const outstandingMinor = commission.quotedAmountMinor - alreadyReversedMinor;
 			if (outstandingMinor <= 0) {
 				continue;

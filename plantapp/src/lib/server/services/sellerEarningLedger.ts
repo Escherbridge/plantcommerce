@@ -2,23 +2,26 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { AffiliateCommissionService } from './affiliateCommission';
-import { holdReleasePlan, readOptionalWholeDays, sellerShare } from './sellerEarnings';
+import { holdReleasePlan, planSellerEarnings, readOptionalWholeDays } from './sellerEarnings';
 
 export type EarningLine = { sellerId: number | null; totalPriceMinor: number };
 
 export async function recordSellerEarnings(
 	tx: any,
-	input: { orderId: number; currency: string; lines: EarningLine[]; now?: Date }
+	input: {
+		orderId: number;
+		currency: string;
+		lines: EarningLine[];
+		/** Order-level shipping charged to the customer; passed through to the sellers (see planSellerEarnings). */
+		shippingMinor?: number;
+		now?: Date;
+	}
 ): Promise<number> {
 	const now = input.now ?? new Date();
-	const bySeller = new Map<number, number>();
-	for (const line of input.lines) {
-		if (line.sellerId === null) continue;
-		bySeller.set(line.sellerId, (bySeller.get(line.sellerId) ?? 0) + line.totalPriceMinor);
-	}
+	const { earnings } = planSellerEarnings(input.lines, input.shippingMinor ?? 0);
 	let written = 0;
-	for (const [sellerId, lineTotalMinor] of bySeller) {
-		const share = sellerShare(lineTotalMinor, 0);
+	for (const share of earnings) {
+		const sellerId = share.sellerId;
 		const earningId = crypto.randomUUID();
 		const inserted = await tx
 			.insert(table.sellerEarning)

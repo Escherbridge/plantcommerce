@@ -22,7 +22,11 @@ export function addBuckets(left: MoneyBuckets, right: MoneyBuckets): MoneyBucket
 
 function netOf(events: { eventType: string; amountDeltaMinor: number }[]): number {
 	return events.reduce((sum, event) => {
-		if (event.eventType === 'pending' || event.eventType === 'reversed') {
+		if (
+			event.eventType === 'pending' ||
+			event.eventType === 'reversed' ||
+			event.eventType === 'reversal_credited'
+		) {
 			return sum + event.amountDeltaMinor;
 		}
 		return sum;

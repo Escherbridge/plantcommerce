@@ -9,6 +9,7 @@ import sellerEarningSql from '../../../../drizzle/0016_seller_earning.sql?raw';
 import payoutTransferSql from '../../../../drizzle/0017_payout_transfer.sql?raw';
 import affiliateBatchCommissionsSql from '../../../../drizzle/0018_affiliate_batch_commissions.sql?raw';
 import refundAllocationSql from '../../../../drizzle/0019_refund_allocation.sql?raw';
+import payoutPoliciesSql from '../../../../drizzle/0020_payout_policies.sql?raw';
 import { executableMigrationSql } from './additiveMigration';
 
 const migrations = [
@@ -21,7 +22,8 @@ const migrations = [
 	sellerEarningSql,
 	payoutTransferSql,
 	affiliateBatchCommissionsSql,
-	refundAllocationSql
+	refundAllocationSql,
+	payoutPoliciesSql
 ];
 
 let pending: Promise<void> | null = null;

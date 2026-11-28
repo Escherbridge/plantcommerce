@@ -812,6 +812,8 @@ export const checkoutDraft = pgTable(
 		discountMinor: bigint('discount_minor', { mode: 'number' }).notNull(),
 		totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
 		snapshotHash: text('snapshot_hash').notNull(),
+		/** Why the quoted commission is zero or reduced (self-referral); null when nothing was excluded. */
+		affiliateSkipReason: text('affiliate_skip_reason'),
 		customerEmail: text('customer_email'),
 		customerPhone: text('customer_phone'),
 		shippingAddress: text('shipping_address'),
@@ -1136,6 +1138,11 @@ export const refundAllocation = pgTable(
 		sourceKey: text('source_key').notNull(),
 		refundedMinor: bigint('refunded_minor', { mode: 'number' }).notNull(),
 		allocatedMinor: bigint('allocated_minor', { mode: 'number' }).notNull().default(0),
+		/** Parts of `allocatedMinor` that were shipping (recovered from the sellers who received it) and tax (store-carried). */
+		shippingAllocatedMinor: bigint('shipping_allocated_minor', { mode: 'number' })
+			.notNull()
+			.default(0),
+		taxAllocatedMinor: bigint('tax_allocated_minor', { mode: 'number' }).notNull().default(0),
 		feeMinor: bigint('fee_minor', { mode: 'number' }).notNull().default(0),
 		sellerPaysFee: boolean('seller_pays_fee').notNull().default(false),
 		status: text('status', { enum: ['needs_allocation', 'allocated', 'cancelled'] }).notNull(),
@@ -1569,7 +1576,7 @@ export const affiliateCommissionLedgerEvent = pgTable(
 			.notNull()
 			.references(() => affiliateCommissionLedger.id, { onDelete: 'restrict' }),
 		eventType: text('event_type', {
-			enum: ['pending', 'approved', 'reversed', 'payable', 'paid']
+			enum: ['pending', 'approved', 'reversed', 'reversal_credited', 'payable', 'paid']
 		}).notNull(),
 		amountDeltaMinor: bigint('amount_delta_minor', { mode: 'number' }).notNull(),
 		currency: varchar('currency', { length: 3 }).notNull(),
@@ -1577,7 +1584,14 @@ export const affiliateCommissionLedgerEvent = pgTable(
 		eventReference: text('event_reference').notNull(),
 		causationReference: text('causation_reference'),
 		reasonCode: text('reason_code', {
-			enum: ['initial_accrual', 'refund', 'chargeback', 'manual_adjustment', 'payout']
+			enum: [
+				'initial_accrual',
+				'refund',
+				'chargeback',
+				'manual_adjustment',
+				'payout',
+				'dispute_won'
+			]
 		}).notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
 	},
@@ -1602,7 +1616,7 @@ export const affiliateCommissionLedgerEvent = pgTable(
 		),
 		eventAmountShape: check(
 			'affiliate_commission_ledger_event_amount_shape_check',
-			sql`(${table.eventType} = 'pending' AND ${table.amountDeltaMinor} > 0) OR (${table.eventType} = 'reversed' AND ${table.amountDeltaMinor} < 0) OR (${table.eventType} IN ('approved', 'payable', 'paid') AND ${table.amountDeltaMinor} = 0)`
+			sql`(${table.eventType} = 'pending' AND ${table.amountDeltaMinor} > 0) OR (${table.eventType} = 'reversed' AND ${table.amountDeltaMinor} < 0) OR (${table.eventType} = 'reversal_credited' AND ${table.amountDeltaMinor} > 0) OR (${table.eventType} IN ('approved', 'payable', 'paid') AND ${table.amountDeltaMinor} = 0)`
 		),
 		currencyFormat: check(
 			'affiliate_commission_ledger_event_currency_check',
