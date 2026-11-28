@@ -4,6 +4,11 @@
 	// shared `cart` store so the header count stays in lockstep after edits.
 	import { onMount } from 'svelte';
 	import { cart } from '$lib/stores/cart';
+	import {
+		CHECKOUT_ENDPOINT,
+		buildCheckoutRequest,
+		newCheckoutAttemptKey
+	} from '$lib/commerce/checkoutRequest';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -63,6 +68,15 @@
 			};
 		})
 	);
+	let attemptKey: string | null = null;
+	let attemptCartSignature = '';
+	$effect(() => {
+		const signature = lines.map((line) => `${line.productId}x${line.quantity}`).join(',');
+		if (signature !== attemptCartSignature) {
+			attemptCartSignature = signature;
+			attemptKey = null;
+		}
+	});
 	const purchaseBlocked = $derived(lines.some((line) => line.comingSoon));
 
 	function increment(line: CartLine) {
@@ -83,11 +97,9 @@
 		checkoutState = 'loading';
 		checkoutMessage = '';
 		try {
-			const res = await fetch('/api/checkout', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				credentials: 'include'
-			});
+			// One key per cart attempt: a double click or retry resolves to the same session.
+			attemptKey ??= newCheckoutAttemptKey();
+			const res = await fetch(CHECKOUT_ENDPOINT, buildCheckoutRequest(attemptKey));
 
 			if (res.ok) {
 				const body = await res.json().catch(() => null);
