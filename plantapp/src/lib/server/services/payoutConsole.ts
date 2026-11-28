@@ -1,11 +1,12 @@
 import { describeStoredFailure } from '$lib/server/logRedaction';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { affiliateBalanceMinor } from './payoutJobs';
 import { listReservedDebt } from './refundCore';
+import { expireStaleMoneyEvents } from './refundApply';
 import { earningBalance } from './sellerLedgerBalance';
 import {
 	addBuckets,
@@ -45,6 +46,14 @@ export type PayoutConsole = {
 	pendingBatches: { id: string; totalMinor: number; currency: string; reason: string | null }[];
 	/** Credit owed to each affiliate (a netted reversal a won dispute undid), including below the payout minimum. */
 	affiliateCredits: { affiliateId: number; currency: string; creditMinor: number }[];
+	/** Refund/dispute events parked before their order existed that are stuck: waiting too long, expired, or failed to apply. */
+	moneyEventsNeedingAttention: {
+		id: string;
+		eventType: string;
+		status: string;
+		createdAt: Date;
+		failureReason: string | null;
+	}[];
 	/** Refunds and disputes the system assigned itself (no admin), newest first, so a wrong guess can be seen. */
 	autoResolved: {
 		allocationId: string;
@@ -76,6 +85,9 @@ function groupEvents<T extends { id: string; eventType: string; amountDeltaMinor
 	}
 	return grouped;
 }
+
+/** A parked event that is still waiting after this long is shown to the admin (its order normally follows in seconds). */
+const PARKED_EVENT_ALERT_AFTER_MS = 60 * 60 * 1000;
 
 export async function loadPayoutConsole(): Promise<PayoutConsole> {
 	const sellerRows = await db
@@ -190,6 +202,29 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		.where(eq(table.refundAllocation.resolvedBy, 'auto'))
 		.orderBy(desc(table.refundAllocation.resolvedAt))
 		.limit(50);
+	// Expiry is an alerting state, so mark it here too: the section below must not depend on another webhook arriving.
+	await expireStaleMoneyEvents(db, new Date());
+	const stuckBefore = new Date(Date.now() - PARKED_EVENT_ALERT_AFTER_MS);
+	const moneyEventsNeedingAttention = await db
+		.select({
+			id: table.pendingMoneyEvent.id,
+			eventType: table.pendingMoneyEvent.eventType,
+			status: table.pendingMoneyEvent.status,
+			createdAt: table.pendingMoneyEvent.createdAt,
+			failureReason: table.pendingMoneyEvent.failureReason
+		})
+		.from(table.pendingMoneyEvent)
+		.where(
+			or(
+				inArray(table.pendingMoneyEvent.status, ['expired', 'failed']),
+				and(
+					eq(table.pendingMoneyEvent.status, 'pending'),
+					lt(table.pendingMoneyEvent.createdAt, stuckBefore)
+				)
+			)
+		)
+		.orderBy(desc(table.pendingMoneyEvent.createdAt))
+		.limit(50);
 	const autoResolved = autoRows.map((row) => ({
 		allocationId: row.allocationId,
 		orderNumber: row.orderNumber,
@@ -278,6 +313,7 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			})),
 		affiliateCredits,
 		autoResolved,
+		moneyEventsNeedingAttention,
 		reconciliation
 	};
 }

@@ -471,7 +471,7 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			expect(batch.status).toBe('sending');
 			const [failed] =
 				await sql`SELECT kind, status, failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
-			expect(failed.status).toBe('failed');
+			expect(failed.status).toBe('pending');
 			expect(failed.failure_reason).toBe(STRUCTURED);
 			await expectNoStripeText();
 

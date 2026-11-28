@@ -2,7 +2,7 @@
 
 const SECRET_PATTERNS: RegExp[] = [
 	// No left boundary on purpose: a key glued to a word, `_` or `%3D` is still a key.
-	/(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}/g,
+	/(?:sk|rk|pk|ek)_(?:live|test)_[A-Za-z0-9]{16,}/g,
 	/whsec_[A-Za-z0-9+/=]{16,}/g,
 	/Bearer\s+[A-Za-z0-9._~+/=-]+/gi
 ];

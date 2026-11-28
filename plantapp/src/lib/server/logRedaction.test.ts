@@ -4,6 +4,7 @@ import { describeStoredFailure, encodeTransferFailure, redactSecrets } from './l
 // Keys are built at runtime so no secret-shaped literal sits in the repository.
 const liveKey = ['sk', 'live', 'A1b2C3d4E5f6G7h8I9j0'].join('_');
 const testKey = ['rk', 'test', 'Zy9Xw8Vu7Ts6Rq5Po4Nm'].join('_');
+const ephemeral = ['ek', 'live', 'Mn8Bv7Cx6Zl5Kj4Hg3Fd'].join('_');
 const webhook = ['whsec', 'AbCdEfGhIjKlMnOp1234+/=='].join('_');
 
 describe('redactSecrets', () => {
@@ -13,12 +14,13 @@ describe('redactSecrets', () => {
 		['glued to a word', `token${testKey}x`],
 		['after %3D', `api_key%3D${liveKey}`],
 		['inside JSON', JSON.stringify({ error: { message: `bad ${liveKey}` } })],
+		['an ephemeral key', `x${ephemeral}`],
 		['a webhook secret', `secret ${webhook}`],
 		['a bearer token', 'Authorization: Bearer abc.DEF-123_xyz']
 	])('removes a secret %s', (_label, text) => {
 		const out = redactSecrets(text);
 		expect(out).toContain('[redacted]');
-		for (const secret of [liveKey, testKey, webhook, 'abc.DEF-123_xyz']) {
+		for (const secret of [liveKey, testKey, ephemeral, webhook, 'abc.DEF-123_xyz']) {
 			expect(out).not.toContain(secret);
 		}
 	});

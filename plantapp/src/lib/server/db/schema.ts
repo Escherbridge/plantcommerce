@@ -1140,18 +1140,27 @@ export const pendingMoneyEvent = pgTable(
 		transferGroup: text('transfer_group'),
 		/** Only the fields moneyEventFacts reads; no customer data. */
 		object: jsonb('object').notNull(),
-		status: text('status', { enum: ['pending', 'applied', 'expired'] })
+		status: text('status', { enum: ['pending', 'applied', 'expired', 'failed'] })
 			.notNull()
 			.default('pending'),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 		expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
 		appliedAt: timestamp('applied_at', { withTimezone: true, mode: 'date' }),
-		appliedOrderId: integer('applied_order_id')
+		appliedOrderId: integer('applied_order_id'),
+		/** Structured, non-secret reason when applying the event failed (status `failed`). */
+		failureReason: text('failure_reason')
 	},
 	(table) => ({
-		chargeIdx: index('pending_money_event_charge_idx').on(table.chargeId),
-		intentIdx: index('pending_money_event_intent_idx').on(table.paymentIntentId),
-		groupIdx: index('pending_money_event_group_idx').on(table.transferGroup)
+		// Partial, exactly as drizzle/0021 creates them.
+		chargeIdx: index('pending_money_event_charge_idx')
+			.on(table.chargeId)
+			.where(sql`${table.status} = 'pending'`),
+		intentIdx: index('pending_money_event_intent_idx')
+			.on(table.paymentIntentId)
+			.where(sql`${table.status} = 'pending'`),
+		groupIdx: index('pending_money_event_group_idx')
+			.on(table.transferGroup)
+			.where(sql`${table.status} = 'pending'`)
 	})
 );
 

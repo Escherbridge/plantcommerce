@@ -112,6 +112,20 @@
 			</ul>
 		</div>
 	{/if}
+	{#if data.moneyEventsNeedingAttention.length > 0}
+		<div class="platform-card">
+			<h2>Refund or dispute events that were not applied</h2>
+			<ul>
+				{#each data.moneyEventsNeedingAttention as event (event.id)}
+					<li>
+						{event.eventType} ({event.id}), {event.status} since {event.createdAt}.
+						{#if event.failureReason}{event.failureReason}.{/if}
+						Check the charge in Stripe.
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	{#if data.autoResolved.length > 0}
 		<div class="platform-card">
 			<h2>Assigned automatically</h2>

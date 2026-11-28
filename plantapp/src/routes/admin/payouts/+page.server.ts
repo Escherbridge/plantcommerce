@@ -57,6 +57,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 			reason: describeBatchReason(row.reason),
 			amount: formatMinor(row.totalMinor)
 		})),
+		moneyEventsNeedingAttention: consoleData.moneyEventsNeedingAttention.map((row) => ({
+			id: row.id,
+			eventType: row.eventType,
+			status: row.status,
+			createdAt: row.createdAt.toISOString(),
+			failureReason: row.failureReason
+		})),
 		autoResolved: consoleData.autoResolved.map((row) => ({
 			allocationId: row.allocationId,
 			orderNumber: row.orderNumber,
@@ -177,7 +184,9 @@ export const actions: Actions = {
 			};
 		}
 		if (result.reason === 'float_blocked') {
-			return { summary: 'Approved, but nothing was sent: the platform balance is below the float.' };
+			return {
+				summary: 'Approved, but nothing was sent: the platform balance is below the float.'
+			};
 		}
 		if (!result.paid) return { summary: 'Batch recorded. No transfer was sent.' };
 		return { summary: 'Batch approved and a transfer was sent.' };

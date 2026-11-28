@@ -69,6 +69,14 @@ describe.skipIf(!databaseUrl)('refund flows on Postgres', { timeout: 30_000 }, (
 		expect(await orderStatus()).toBe('refunded');
 	});
 
+	it('a dispute closed before it was created leaves its hold closed, not open forever', async () => {
+		const won = { id: 'dp_1', charge: 'ch_1', amount: 10000, status: 'won' };
+		await apply('charge.dispute.closed', won, null);
+		await apply('charge.dispute.created', { ...won, status: 'needs_response' }, null);
+		const holds = await sql`SELECT status FROM order_balance_hold WHERE stripe_object_id = 'dp_1'`;
+		expect(holds).toEqual([{ status: 'closed' }]);
+	});
+
 	it('a replayed refund event, even concurrently, claws back once', async () => {
 		await Promise.all([
 			apply('charge.refunded', refunded(2500), null),

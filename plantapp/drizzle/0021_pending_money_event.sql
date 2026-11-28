@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS "public"."pending_money_event" (
 	"expires_at" timestamp with time zone NOT NULL,
 	"applied_at" timestamp with time zone,
 	"applied_order_id" integer,
-	CONSTRAINT "pending_money_event_status_check" CHECK ("status" IN ('pending', 'applied', 'expired'))
+	"failure_reason" text,
+	CONSTRAINT "pending_money_event_status_check" CHECK ("status" IN ('pending', 'applied', 'expired', 'failed'))
 );
 
 CREATE INDEX IF NOT EXISTS "pending_money_event_charge_idx"

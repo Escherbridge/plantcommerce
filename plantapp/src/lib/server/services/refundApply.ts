@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
+import { redactSecrets } from '$lib/server/logRedaction';
 import { env } from '$env/dynamic/private';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
@@ -121,13 +122,21 @@ async function isOursPendingOrder(links: MoneyEventLinks, now: Date): Promise<bo
 			.limit(1);
 		if (attempt) return true;
 	}
+	// A checkout in flight is an attempt whose order is not written yet. Attempts stay `paid` after fulfilment, so
+	// `paid` counts only while no order carries that draft; otherwise every foreign dispute would park.
 	const [inFlight] = await db
 		.select({ id: table.checkoutPaymentAttempt.id })
 		.from(table.checkoutPaymentAttempt)
 		.where(
 			and(
-				inArray(table.checkoutPaymentAttempt.status, ['checkout_created', 'paid']),
-				gt(table.checkoutPaymentAttempt.createdAt, new Date(now.getTime() - PARKED_EVENT_TTL_MS))
+				gt(table.checkoutPaymentAttempt.createdAt, new Date(now.getTime() - PARKED_EVENT_TTL_MS)),
+				or(
+					eq(table.checkoutPaymentAttempt.status, 'checkout_created'),
+					and(
+						eq(table.checkoutPaymentAttempt.status, 'paid'),
+						sql`NOT EXISTS (SELECT 1 FROM "order" o WHERE o.checkout_draft_id = ${table.checkoutPaymentAttempt.draftId})`
+					)
+				)
 			)
 		)
 		.limit(1);
@@ -137,6 +146,25 @@ async function isOursPendingOrder(links: MoneyEventLinks, now: Date): Promise<bo
 /** Take the parking lock for the rest of this transaction. The order-creating transaction takes it too. */
 export async function lockMoneyParking(tx: any): Promise<void> {
 	await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${MONEY_PARKING_LOCK}))`);
+}
+
+/**
+ * Mark parked events past their age limit `expired`. This is an alerting state, not a drop: a matching order
+ * still applies an expired row (see applyParkedMoneyEvents), and the console lists it until someone looks.
+ */
+export async function expireStaleMoneyEvents(client: any, now: Date): Promise<void> {
+	const expired = await client
+		.update(table.pendingMoneyEvent)
+		.set({ status: 'expired' })
+		.where(
+			and(eq(table.pendingMoneyEvent.status, 'pending'), lt(table.pendingMoneyEvent.expiresAt, now))
+		)
+		.returning({ id: table.pendingMoneyEvent.id });
+	for (const row of expired) {
+		console.error(
+			`[Refund] Parked money event ${row.id} expired without an order; review it in Stripe`
+		);
+	}
 }
 
 /**
@@ -155,25 +183,12 @@ async function parkMoneyEvent(
 		await lockMoneyParking(tx);
 		const arrived = await findOrderForMoneyEvent(tx, facts.chargeId as string, links);
 		if (arrived) return { kind: 'order' as const, id: arrived.id };
-		const expired = await tx
-			.update(table.pendingMoneyEvent)
-			.set({ status: 'expired' })
-			.where(
-				and(
-					eq(table.pendingMoneyEvent.status, 'pending'),
-					lt(table.pendingMoneyEvent.expiresAt, now)
-				)
-			)
-			.returning({ id: table.pendingMoneyEvent.id });
-		for (const row of expired) {
-			console.error(
-				`[Refund] Parked money event ${row.id} expired without an order; review it in Stripe`
-			);
-		}
+		await expireStaleMoneyEvents(tx, now);
 		await tx
 			.insert(table.pendingMoneyEvent)
 			.values({
-				id: eventId ?? `${type}:${facts.objectId}`,
+				// Without a Stripe event id (direct callers), a cumulative refund must not collapse into the previous one.
+				id: eventId ?? `${type}:${facts.objectId}:${facts.amountMinor}`,
 				eventType: type,
 				chargeId: facts.chargeId,
 				paymentIntentId: links.paymentIntentId,
@@ -203,34 +218,50 @@ export async function applyParkedMoneyEvents(
 		eq(table.pendingMoneyEvent.paymentIntentId, order.paymentIntentId),
 		eq(table.pendingMoneyEvent.transferGroup, order.transferGroup)
 	].filter((condition) => condition !== null);
+	// Exact ids make this safe at any age, so an `expired` row (alerting state only) is applied too.
 	const parked = await tx
 		.select()
 		.from(table.pendingMoneyEvent)
-		.where(
-			and(
-				eq(table.pendingMoneyEvent.status, 'pending'),
-				gt(table.pendingMoneyEvent.expiresAt, now),
-				or(...matches)
-			)
-		)
+		.where(and(inArray(table.pendingMoneyEvent.status, ['pending', 'expired']), or(...matches)))
 		.orderBy(asc(table.pendingMoneyEvent.seq))
 		.for('update');
 	const pendingReversals: PendingReversal[] = [];
 	for (const row of parked) {
 		const facts = moneyEventFacts(row.eventType, row.object);
-		if (facts?.chargeId) {
-			pendingReversals.push(...(await applyMoneyFactsToOrder(tx, order.id, facts, client, now)));
+		try {
+			// One savepoint per row: a row that cannot be applied must never roll back the order itself.
+			const reversals = await tx.transaction(async (savepoint: any) => {
+				const work = facts?.chargeId
+					? await applyMoneyFactsToOrder(savepoint, order.id, facts, client, now)
+					: [];
+				await savepoint
+					.update(table.pendingMoneyEvent)
+					.set({ status: 'applied', appliedAt: now, appliedOrderId: order.id })
+					.where(eq(table.pendingMoneyEvent.id, row.id));
+				return work;
+			});
+			pendingReversals.push(...reversals);
+		} catch (error) {
+			console.error(
+				`[Refund] Parked money event ${row.id} could not be applied to order ${order.id}; order kept`,
+				redactSecrets(String((error as Error)?.message ?? error))
+			);
+			await tx
+				.update(table.pendingMoneyEvent)
+				.set({
+					status: 'failed',
+					appliedOrderId: order.id,
+					failureReason: `apply_failed;error=${safeToken((error as Error)?.name)};pg_code=${safeToken((error as { code?: string })?.code)}`
+				})
+				.where(eq(table.pendingMoneyEvent.id, row.id));
 		}
-		await tx
-			.update(table.pendingMoneyEvent)
-			.set({
-				status: facts?.chargeId ? 'applied' : 'expired',
-				appliedAt: now,
-				appliedOrderId: order.id
-			})
-			.where(eq(table.pendingMoneyEvent.id, row.id));
 	}
+	await expireStaleMoneyEvents(tx, now);
 	return pendingReversals;
+}
+
+function safeToken(value: unknown): string {
+	return typeof value === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(value) ? value : 'unknown';
 }
 
 /**
@@ -284,10 +315,23 @@ export async function applyMoneyFactsToOrder(
 			.from(table.order)
 			.where(eq(table.order.id, orderId))
 			.for('update');
+		// Upsert, not update: if the close is processed before the dispute was created, the later open finds this
+		// closed row (opening is insert-or-nothing) and never leaves a hold that nothing will close.
 		await tx
-			.update(table.orderBalanceHold)
-			.set({ status: 'closed', closedAt: now })
-			.where(eq(table.orderBalanceHold.stripeObjectId, facts.objectId));
+			.insert(table.orderBalanceHold)
+			.values({
+				id: `hold:${facts.objectId}`,
+				orderId,
+				kind: facts.kind,
+				status: 'closed',
+				stripeObjectId: facts.objectId,
+				createdAt: now,
+				closedAt: now
+			})
+			.onConflictDoUpdate({
+				target: table.orderBalanceHold.id,
+				set: { status: 'closed', closedAt: now }
+			});
 		// A dispute that closed in our favour cancels what it left behind (a waiting allocation, or a clawback).
 		if (facts.kind === 'dispute') {
 			await cancelAllocationForDispute(tx, orderId, facts.objectId, now, client);

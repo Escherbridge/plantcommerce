@@ -5,7 +5,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // cookie set. Real Postgres; skipped without FLOW_TEST_DATABASE_URL.
 const databaseUrl = process.env.FLOW_TEST_DATABASE_URL;
 
-vi.mock('$app/environment', () => ({ dev: true, building: false, browser: false, version: 'test' }));
+vi.mock('$app/environment', () => ({
+	dev: true,
+	building: false,
+	browser: false,
+	version: 'test'
+}));
 vi.mock('$env/dynamic/private', () => ({
 	env: {
 		AFFILIATE_ATTRIBUTION_ENABLED: 'true',
@@ -83,15 +88,25 @@ describe.skipIf(!databaseUrl)('following an affiliate link', { timeout: 30_000 }
 		expect(cookieNames).toContain('aevani_affiliate_attribution');
 	});
 
+	it('a link to a product that is no longer active sends the visitor to the catalogue, not a 404', async () => {
+		await sql`UPDATE product SET is_active = false WHERE id = 1`;
+		await sql`INSERT INTO affiliate_link (affiliate_id, product_id, link_code, original_url, affiliate_url)
+			VALUES (${affiliateId}, 1, 'GONE1234', '/products/hydroponics/permaculture-starter-kit', '/aff/GONE1234')`;
+		expect((await follow('GONE1234')).location).toBe('/products');
+	});
+
 	it.each([
 		['seeded, slug only', '/products/permaculture-starter-kit'],
 		['seeded, with a ?ref query', '/products/permaculture-starter-kit?ref=OLD']
-	])('an old-style stored link (%s) still resolves to the real product page', async (_label, stored) => {
-		await sql`INSERT INTO affiliate_link (affiliate_id, product_id, link_code, original_url, affiliate_url)
+	])(
+		'an old-style stored link (%s) still resolves to the real product page',
+		async (_label, stored) => {
+			await sql`INSERT INTO affiliate_link (affiliate_id, product_id, link_code, original_url, affiliate_url)
 			VALUES (${affiliateId}, 1, 'OLDLINK1', ${stored}, ${stored})`;
-		const { location, cookieNames } = await follow('OLDLINK1');
-		expect(location).toBe('/products/hydroponics/permaculture-starter-kit');
-		expect((await openProductPage(location)).product.slug).toBe('permaculture-starter-kit');
-		expect(cookieNames).toContain('aevani_affiliate_attribution');
-	});
+			const { location, cookieNames } = await follow('OLDLINK1');
+			expect(location).toBe('/products/hydroponics/permaculture-starter-kit');
+			expect((await openProductPage(location)).product.slug).toBe('permaculture-starter-kit');
+			expect(cookieNames).toContain('aevani_affiliate_attribution');
+		}
+	);
 });

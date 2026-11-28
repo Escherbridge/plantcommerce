@@ -153,3 +153,12 @@ shown to admins as collectable is `nettableDebt` only.
 - **Money events before the order exists** (`refundApply.ts`). `applyMoneyEvent` parks an event in `pending_money_event` when the charge is ours but unwritten: a transfer group (the draft reference, present on refund Charges) decides exactly; a dispute carries only charge and PaymentIntent, so it counts as ours while a checkout is in flight and otherwise is ignored. Order creation (`stripeWebhook.fulfillPaidSession`) takes `lockMoneyParking` before inserting the order and applies the parked rows in arrival order in the same transaction, so an event cannot fall between "no order yet" and "order committed". Parked rows are applied once (`status = applied`) and expire after 48h. Upgrade path: fetch the PaymentIntent to read its transfer group for disputes, so foreign disputes are never parked.
 - **Failed transfers.** `payout_transfer.failure_reason` stores only structured fields (`transfer_failed;type=..;code=..;status=..;request_id=..`); the console shows a sentence derived from the code. Stripe's message goes to server logs only, through `logRedaction.redactSecrets` (no left boundary on key patterns).
 - **Order status.** A full `charge.refunded` sets `order.status = 'refunded'` (a lost dispute does not); hold release only reads shipped/delivered orders.
+
+### Review follow-ups (PR #75)
+
+- **Parked events apply per row in a savepoint.** A parked event that throws is marked `failed` with a structured reason and listed on /admin/payouts; the order, earnings and the other parked rows still commit. The drain matches on exact ids, so it applies `pending` and `expired` rows of any age; `expired` is only an alerting state (set lazily on park, on drain and on console load).
+- **"In flight" means no order yet.** `isOursPendingOrder` counts a `checkout_created` attempt, or a `paid` one with no order for its draft. A foreign dispute still parks while a checkout is open, never matches the later order (different ids), and ends `expired` in the console.
+- **Dispute holds are insert-or-nothing and close by upsert**, so a close processed before the open leaves the hold closed.
+- **Affiliate transfer failures** are `payout_transfer` rows with status `pending` and a `transfer_failed;...` reason (transient, retried); status `failed` is reserved for manual-review reasons.
+- **Terminal order statuses.** `OrderService.updateOrderStatus` refuses any change out of `refunded` or `cancelled`.
+

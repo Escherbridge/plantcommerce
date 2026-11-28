@@ -270,13 +270,19 @@ export class OrderService {
 			const now = new Date();
 			const [existing] = await tx
 				.select({
+					status: table.order.status,
 					shippedAt: table.order.shippedAt,
 					deliveredAt: table.order.deliveredAt
 				})
 				.from(table.order)
 				.where(eq(table.order.id, orderId))
-				.limit(1);
+				.limit(1)
+				.for('update');
 			if (!existing) throw new Error('Order was not found');
+			// A refunded or cancelled order is finished: moving it on would, for one, clear a commission it reversed.
+			if (existing.status === 'refunded' || existing.status === 'cancelled') {
+				throw new Error(`A ${existing.status} order cannot change status.`);
+			}
 			await tx
 				.update(table.order)
 				.set({

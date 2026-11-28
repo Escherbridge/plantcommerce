@@ -1001,7 +1001,8 @@ export async function payApprovedAffiliateBatch(
 					stripeAccountId: sentTo ?? account.stripeAccountId,
 					amountMinor,
 					currency: batch.currency,
-					status: 'failed',
+					// `pending` + a `transfer_failed;...` reason is the transient state; `failed` is reserved for manual review.
+					status: 'pending',
 					failureReason: encodeTransferFailure(error),
 					idempotencyKey,
 					createdAt: now,
