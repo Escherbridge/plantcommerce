@@ -1,0 +1,215 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A dispute or refund can reach us milliseconds after checkout.session.completed STARTED, before the order row
+// exists. Driven through the webhook handler on real Postgres; only Stripe is fake. Skipped without
+// FLOW_TEST_DATABASE_URL (see src/lib/server/AGENTS.md, "Payout flow tests").
+const databaseUrl = process.env.FLOW_TEST_DATABASE_URL;
+
+vi.mock('$app/environment', () => ({ dev: true, building: false, browser: false, version: 'test' }));
+vi.mock('$env/dynamic/private', () => ({
+	env: { AFFILIATE_LEDGER_ENABLED: 'true', AFFILIATE_COMMISSION_BPS: '500' }
+}));
+vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_BASE_URL: 'http://localhost:5173' } }));
+vi.mock('$lib/server/db', async () => {
+	const url = process.env.FLOW_TEST_DATABASE_URL;
+	if (!url) return { db: {}, sqlClient: null };
+	const { default: postgres } = await import('postgres');
+	const { drizzle } = await import('drizzle-orm/postgres-js');
+	const schema = await import('$lib/server/db/schema');
+	const sqlClient = postgres(url, { max: 10, onnotice: () => {} });
+	return { sqlClient, db: drizzle(sqlClient, { schema }) };
+});
+
+const sessions = new Map<string, Record<string, unknown>>();
+vi.mock('./stripeCheckout', () => ({
+	StripeCheckoutService: {
+		createCheckoutSession: async (params: {
+			draftReference: string;
+			currency: string;
+			expiresAt: Date;
+			lineItems: { unitPriceMinor: number; quantity: number }[];
+		}) => {
+			const session = {
+				id: 'cs_early_1',
+				mode: 'payment',
+				url: 'https://checkout.stripe.test/cs_early_1',
+				currency: params.currency,
+				expires_at: Math.floor(params.expiresAt.getTime() / 1000),
+				amount_total: params.lineItems.reduce(
+					(sum, item) => sum + item.unitPriceMinor * item.quantity,
+					0
+				),
+				metadata: { checkout_draft_reference: params.draftReference },
+				payment_status: 'unpaid'
+			};
+			sessions.set(session.id, session);
+			return session;
+		},
+		getCheckoutSession: async (id: string) => sessions.get(id),
+		expireCheckoutSession: async (id: string) => sessions.get(id)
+	},
+	buildCheckoutSessionCreateParams: () => ({})
+}));
+
+describe.skipIf(!databaseUrl)('money events that arrive before their order', { timeout: 60_000 }, () => {
+	let sql: Awaited<typeof import('$lib/server/db')>['sqlClient'];
+	let webhook: typeof import('./stripeWebhook').StripeWebhookService;
+
+	beforeEach(async () => {
+		vi.resetModules();
+		sessions.clear();
+		sql = (await import('$lib/server/db')).sqlClient;
+		webhook = (await import('./stripeWebhook')).StripeWebhookService;
+		await sql.unsafe(
+			`TRUNCATE "order", "user", seller, payout_account, seller_earning, seller_earning_event, order_balance_hold,
+			 payout_transfer, order_item, product, product_category, refund_allocation, refund_allocation_line, cart, cart_item,
+			 affiliate, affiliate_link, affiliate_commission_ledger, affiliate_commission_ledger_event, checkout_draft,
+			 checkout_draft_item, checkout_payment_attempt, checkout_inventory_reservation, stripe_webhook_event,
+			 pending_money_event CASCADE`
+		);
+	});
+
+	afterAll(async () => {
+		await sql?.end({ timeout: 2 });
+	});
+
+	/** A buyer's cart of one seller-owned product reached via an affiliate link, and a Checkout Session for it. */
+	async function startCheckout() {
+		for (const userId of ['buyer', 'aff', 'seller-user']) {
+			await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES (${userId}, ${userId}, ${userId + '@example.com'}, 'x')`;
+		}
+		const [affiliate] =
+			await sql`INSERT INTO affiliate (user_id, affiliate_code, status) VALUES ('aff', 'C1', 'active') RETURNING id`;
+		const [seller] =
+			await sql`INSERT INTO seller (user_id, display_name) VALUES ('seller-user', 's') RETURNING id`;
+		await sql`INSERT INTO product_category (id, name, slug) VALUES (1, 'Plants', 'plants')`;
+		await sql`INSERT INTO product (id, name, slug, sku, price, category_id, seller_id, track_inventory, stock_quantity, coming_soon)
+			VALUES (1, 'Fern', 'fern', 'fern', '100.00', 1, ${seller.id}, false, 5, false)`;
+		const [link] = await sql`INSERT INTO affiliate_link (affiliate_id, product_id, link_code, original_url, affiliate_url)
+			VALUES (${affiliate.id}, 1, 'L1', '/p', '/p?a=1') RETURNING id`;
+		const [cart] = await sql`INSERT INTO cart (user_id, affiliate_link_id) VALUES ('buyer', ${link.id}) RETURNING id`;
+		await sql`INSERT INTO cart_item (cart_id, product_id, quantity, unit_price) VALUES (${cart.id}, 1, 1, '100.00')`;
+		const { CheckoutPaymentService } = await import('./checkoutPayment');
+		await CheckoutPaymentService.createOrReuseSession({ kind: 'user', userId: 'buyer' });
+		const [draft] = await sql`SELECT reference FROM checkout_draft`;
+		const [attempt] = await sql`SELECT amount_minor::int AS amount FROM checkout_payment_attempt`;
+		return { reference: draft.reference as string, totalMinor: attempt.amount as number };
+	}
+
+	const send = (id: string, type: string, object: Record<string, unknown>) => {
+		const event = { id, type, data: { object } };
+		return webhook.processVerifiedEvent(event as never, Buffer.from(JSON.stringify(event)));
+	};
+
+	const payTheSession = (totalMinor: number) => {
+		sessions.set('cs_early_1', {
+			...sessions.get('cs_early_1'),
+			payment_status: 'paid',
+			amount_total: totalMinor,
+			payment_intent: { id: 'pi_early', latest_charge: 'ch_early' },
+			customer_details: {
+				email: 'buyer@example.com',
+				name: 'Buyer',
+				address: { line1: '1 Main St', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' }
+			}
+		});
+		return send('evt_completed', 'checkout.session.completed', { id: 'cs_early_1' });
+	};
+
+	const count = async (query: Promise<{ n: number }[]>) => (await query)[0].n;
+
+	it('a dispute lost before the order exists is applied once, when the order is created', async () => {
+		const { totalMinor } = await startCheckout();
+		const dispute = (status: string, extra: Record<string, unknown> = {}) => ({
+			id: 'dp_early',
+			charge: 'ch_early',
+			payment_intent: 'pi_early',
+			amount: totalMinor,
+			status,
+			reason: 'product_not_received',
+			...extra
+		});
+
+		// Stripe's dispute test card: created and closed-as-lost land before the paid session is fulfilled.
+		expect(await send('evt_dp_created', 'charge.dispute.created', dispute('needs_response'))).toBe('processed');
+		expect(
+			await send('evt_dp_lost', 'charge.dispute.closed', dispute('lost', { balance_transactions: [{ fee: 1500 }] }))
+		).toBe('processed');
+		expect(await count(sql`SELECT count(*)::int AS n FROM "order"`)).toBe(0);
+		expect(await count(sql`SELECT count(*)::int AS n FROM pending_money_event WHERE status = 'pending'`)).toBe(2);
+
+		expect(await payTheSession(totalMinor)).toBe('processed');
+
+		const reversed = await sql`SELECT amount_delta_minor::int AS amount FROM seller_earning_event WHERE event_type = 'reversed' AND reason_code = 'chargeback'`;
+		expect(reversed).toHaveLength(1);
+		expect(reversed[0].amount).toBeLessThan(0);
+		expect(
+			await count(sql`SELECT count(*)::int AS n FROM seller_earning_event WHERE event_type = 'debt' AND reason_code = 'dispute_fee'`)
+		).toBe(1);
+		expect(
+			await count(sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event WHERE event_type = 'reversed'`)
+		).toBe(1);
+		expect(await count(sql`SELECT count(*)::int AS n FROM order_balance_hold WHERE stripe_object_id = 'dp_early'`)).toBe(1);
+		expect(await count(sql`SELECT count(*)::int AS n FROM pending_money_event WHERE status = 'applied'`)).toBe(2);
+
+		// Replays: the same Stripe events, and a fresh event for the same dispute, change nothing.
+		expect(await send('evt_dp_lost', 'charge.dispute.closed', dispute('lost', { balance_transactions: [{ fee: 1500 }] }))).toBe(
+			'already_complete'
+		);
+		expect(await send('evt_dp_lost_again', 'charge.dispute.closed', dispute('lost', { balance_transactions: [{ fee: 1500 }] }))).toBe(
+			'processed'
+		);
+		expect(await count(sql`SELECT count(*)::int AS n FROM seller_earning_event WHERE event_type = 'reversed'`)).toBe(1);
+		expect(await count(sql`SELECT count(*)::int AS n FROM seller_earning_event WHERE reason_code = 'dispute_fee'`)).toBe(1);
+		expect(await count(sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event WHERE event_type = 'reversed'`)).toBe(1);
+	});
+
+	it('a full refund that arrives before the order exists is applied when the order is created', async () => {
+		const { reference, totalMinor } = await startCheckout();
+		// A Charge carries the draft reference as its transfer group: that is how it is recognised as ours.
+		expect(
+			await send('evt_refund', 'charge.refunded', {
+				id: 'ch_early',
+				payment_intent: 'pi_early',
+				transfer_group: reference,
+				amount_refunded: totalMinor
+			})
+		).toBe('processed');
+		expect(await count(sql`SELECT count(*)::int AS n FROM "order"`)).toBe(0);
+
+		await payTheSession(totalMinor);
+
+		expect(
+			await count(sql`SELECT count(*)::int AS n FROM seller_earning_event WHERE event_type = 'reversed' AND reason_code = 'refund'`)
+		).toBe(1);
+		expect(
+			await count(sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event WHERE event_type = 'reversed'`)
+		).toBe(1);
+		expect(await count(sql`SELECT count(*)::int AS n FROM pending_money_event WHERE status = 'applied'`)).toBe(1);
+	});
+
+	it('an event for a charge this system does not know is still ignored, and nothing is parked', async () => {
+		// No checkout in flight at all.
+		expect(
+			await send('evt_x1', 'charge.dispute.created', {
+				id: 'dp_x',
+				charge: 'ch_other',
+				payment_intent: 'pi_other',
+				amount: 1000,
+				status: 'needs_response'
+			})
+		).toBe('ignored');
+		// A checkout is in flight, but the charge names a different transfer group.
+		const { totalMinor } = await startCheckout();
+		expect(
+			await send('evt_x2', 'charge.refunded', {
+				id: 'ch_other',
+				payment_intent: 'pi_other',
+				transfer_group: 'some-other-store-draft',
+				amount_refunded: 1000
+			})
+		).toBe('ignored');
+		expect(await count(sql`SELECT count(*)::int AS n FROM pending_money_event`)).toBe(0);
+		expect(totalMinor).toBeGreaterThan(0);
+	});
+});

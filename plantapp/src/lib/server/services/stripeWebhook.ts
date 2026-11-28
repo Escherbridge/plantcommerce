@@ -13,7 +13,13 @@ import { AffiliateCommissionService } from './affiliateCommission';
 import { connectAccountSnapshot } from './connectAccountStatus';
 import { PayoutAccountService } from './payoutAccount';
 import { recordSellerEarnings } from './sellerEarningLedger';
-import { applyMoneyEvent, type ReversalClient } from './refundApply';
+import {
+	applyMoneyEvent,
+	applyParkedMoneyEvents,
+	lockMoneyParking,
+	type ReversalClient
+} from './refundApply';
+import { settleReservedDebt, type PendingReversal } from './refundCore';
 import { orderProviderChargeFields } from './stripeCharge';
 import { StripeCheckoutService } from './stripeCheckout';
 
@@ -159,9 +165,17 @@ export class StripeWebhookService {
 				eventType.startsWith('refund.') ||
 				eventType.startsWith('charge.dispute.')
 			) {
-				const outcome = await applyMoneyEvent(eventType, event.data.object, reversalClient);
-				await this.finishEvent(event.id, outcome);
-				return outcome === 'processed' ? 'processed' : 'ignored';
+				const outcome = await applyMoneyEvent(
+					eventType,
+					event.data.object,
+					reversalClient,
+					new Date(),
+					event.id
+				);
+				// A parked event is safe in pending_money_event; it is applied when its order is created.
+				const finished = outcome === 'ignored' ? 'ignored' : 'processed';
+				await this.finishEvent(event.id, finished);
+				return finished;
 			}
 			if (
 				event.type !== 'checkout.session.completed' &&
@@ -202,7 +216,7 @@ export class StripeWebhookService {
 				return 'ignored';
 			}
 
-			await this.fulfillPaidSession(event.id, session, payment);
+			await this.fulfillPaidSession(event.id, session, payment, reversalClient);
 			return 'processed';
 		} catch (error) {
 			await this.failEvent(event.id, error);
@@ -368,13 +382,15 @@ export class StripeWebhookService {
 	private static async fulfillPaidSession(
 		eventId: string,
 		session: Stripe.Checkout.Session,
-		payment: MatchedPayment
+		payment: MatchedPayment,
+		reversalClient: ReversalClient | null
 	): Promise<void> {
 		const intentId = paymentIntentId(session);
 		if (!intentId) {
 			throw new Error('Paid Checkout Session is missing a PaymentIntent ID');
 		}
 
+		const pendingReversals: PendingReversal[] = [];
 		await db.transaction(async (tx) => {
 			const [draft] = await tx
 				.select()
@@ -531,6 +547,9 @@ export class StripeWebhookService {
 				})
 				.where(eq(table.checkoutDraft.id, draft.id));
 
+			// Taken before the order exists and held to commit: a refund or dispute that arrives meanwhile is
+			// either parked before this point (applied below) or finds the committed order. See refundApply.ts.
+			await lockMoneyParking(tx);
 			const [order] = await tx
 				.insert(table.order)
 				.values({
@@ -586,6 +605,19 @@ export class StripeWebhookService {
 				})),
 				now
 			});
+			pendingReversals.push(
+				...(await applyParkedMoneyEvents(
+					tx,
+					{
+						id: order.id,
+						chargeId: chargeFields.stripeChargeId,
+						paymentIntentId: intentId,
+						transferGroup: chargeFields.transferGroup
+					},
+					reversalClient,
+					now
+				))
+			);
 
 			for (const reservation of reservations) {
 				const product = products.find(
@@ -615,6 +647,7 @@ export class StripeWebhookService {
 			await clearUnchangedSourceCart(tx, draft, now);
 			await this.finishLockedEvent(tx, storedEvent.id, 'processed');
 		});
+		for (const work of pendingReversals) await settleReservedDebt(reversalClient, work, new Date());
 	}
 
 	private static async expireSession(
