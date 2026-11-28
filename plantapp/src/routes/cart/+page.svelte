@@ -127,8 +127,9 @@
 		{#if !isEmpty}
 			<p class="cart-lead">
 				{totalItems}
-				{totalItems === 1 ? 'item' : 'items'} ready when you are. Review the details below, then head
-				to checkout.
+				{totalItems === 1 ? 'item' : 'items'} ready when you are.{data.checkoutAvailable
+					? ' Review the details below, then head to checkout.'
+					: ''}
 			</p>
 		{/if}
 	</header>
@@ -204,7 +205,9 @@
 						</div>
 						<div class="summary-row">
 							<dt>Shipping</dt>
-							<dd class="muted">Calculated at checkout</dd>
+							<dd class="muted">
+								{data.checkoutAvailable ? 'Calculated at checkout' : 'Not for sale yet'}
+							</dd>
 						</div>
 					</dl>
 

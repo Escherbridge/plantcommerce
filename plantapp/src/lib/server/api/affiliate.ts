@@ -13,6 +13,7 @@ import {
 	type AffiliateTrafficBand
 } from '$lib/affiliate/application';
 import { affiliateShareUrl } from '$lib/affiliate/linkCode';
+import { isAffiliateAttributionEnabled } from '../affiliateAttribution';
 
 const promotionMethodValues = affiliatePromotionMethods.map((method) => method.value) as [
 	AffiliatePromotionMethod,
@@ -52,6 +53,16 @@ function assertVerifiedAffiliateEmail(user: { emailVerified: boolean }) {
 		throw new TRPCError({
 			code: 'FORBIDDEN',
 			message: 'Verify your email before using the affiliate program.'
+		});
+	}
+}
+
+/** Same switch as /affiliate/join: a hidden form with an open mutation is not closed. */
+function assertAffiliateProgramOpen() {
+	if (!isAffiliateAttributionEnabled()) {
+		throw new TRPCError({
+			code: 'FORBIDDEN',
+			message: 'The referral program is not open. Applications are not being accepted.'
 		});
 	}
 }
@@ -108,6 +119,7 @@ export const affiliateRouter = router({
 			})
 		)
 		.mutation(async ({ ctx, input }) => {
+			assertAffiliateProgramOpen();
 			assertVerifiedAffiliateEmail(ctx.user);
 			try {
 				const affiliate = await AffiliateService.createAffiliate(ctx.user.id, input.customCode);
@@ -127,6 +139,7 @@ export const affiliateRouter = router({
 	 * Apply to become an affiliate (public-facing onboarding endpoint)
 	 */
 	submitApplication: protectedProcedure.input(applicationInput).mutation(async ({ ctx, input }) => {
+		assertAffiliateProgramOpen();
 		assertVerifiedAffiliateEmail(ctx.user);
 		try {
 			const result = await AffiliateService.createOrGetAffiliate(ctx.user.id, undefined, {
