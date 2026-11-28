@@ -387,9 +387,24 @@ export async function autoAllocateUnambiguous(
 		if (members.length < 2) continue;
 		if (members.reduce((sum, part) => sum + part, 0) === waitingMinor) combinationMatches = true;
 	}
+	// A tax or shipping amount that some set of remaining item lines also adds up to (two $6 plants vs $12 shipping)
+	// is ambiguous. Exact subset sums up to 12 lines; beyond that, only an amount below the cheapest line is safe.
+	const lineAmounts = liveLines.map((row) => row.remainingMinor);
+	const partMatch = matches.length === 1 && (matches[0].kind === 'tax' || matches[0].kind === 'shipping');
+	let itemSubsetMatches = false;
+	if (partMatch) {
+		if (lineAmounts.length > 12) {
+			itemSubsetMatches = waitingMinor >= Math.min(...lineAmounts);
+		} else {
+			const sums = new Set<number>([0]);
+			for (const amount of lineAmounts) for (const sum of [...sums]) sums.add(sum + amount);
+			sums.delete(0);
+			itemSubsetMatches = sums.has(waitingMinor);
+		}
+	}
 	const singleSeller = new Set(items.map((item) => item.sellerId ?? 0)).size <= 1;
 	let chosen: Candidate | null = null;
-	if (matches.length === 1 && !combinationMatches) chosen = matches[0];
+	if (matches.length === 1 && !combinationMatches && !itemSubsetMatches) chosen = matches[0];
 	else if (
 		matches.length === 0 &&
 		!combinationMatches &&

@@ -431,12 +431,24 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			if (
 				refundMinor === taxMinor ||
 				refundMinor === itemsMinor ||
-				refundMinor === taxMinor + shippingMinor ||
-				lines.some((line) => line.totalMinor === refundMinor)
+				refundMinor === taxMinor + shippingMinor
 			)
 				continue;
 			await applyMoneyEvent('charge.refunded', { id: 'ch_1', amount_refunded: refundMinor }, null);
 			const [need] = await allocation.listAllocationsNeedingAction();
+			// Intended behaviour: ALL the shipping, when that amount is also a set of item prices, could be those items,
+			// so it waits for an admin and nothing is debited yet.
+			const subsetSums = new Set<number>([0]);
+			for (const line of lines) for (const sum of [...subsetSums]) subsetSums.add(sum + line.totalMinor);
+			if (refundMinor === shippingMinor && subsetSums.has(refundMinor)) {
+				expect(need, `seed ${seed}: shipping that items could be waits`).toBeDefined();
+				for (const row of earnings) {
+					expect(ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor).toBe(0);
+				}
+				continue;
+			}
+			// An amount that is exactly one item line (but not the shipping) is assigned to that line: not this property.
+			if (refundMinor !== shippingMinor && lines.some((line) => line.totalMinor === refundMinor)) continue;
 			const houseHeld = shippingMinor - sellerShipping;
 			// Exactly the shipping charged is assigned at once; any other amount waits for the admin.
 			if (refundMinor === shippingMinor) expect(need, `seed ${seed}: all shipping is auto-assigned`).toBeUndefined();

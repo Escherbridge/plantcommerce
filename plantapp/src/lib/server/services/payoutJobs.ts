@@ -621,6 +621,13 @@ export async function runAffiliateBatch(
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtext(${`affiliate-batch:${total.affiliateId}:${total.currency}`}))`
 				);
+				// The same payout-account row lock the claimer takes, held before BOTH reads: a claim that is committing
+				// finishes first, so the balance and the credit planned elsewhere are read from one consistent state.
+				await tx
+					.select({ id: table.payoutAccount.id })
+					.from(table.payoutAccount)
+					.where(eq(table.payoutAccount.affiliateId, total.affiliateId))
+					.for('update');
 				// Credit owed to the affiliate (a netted reversal a won dispute undid), less what an open batch already plans.
 				const balanceMinor = await affiliateBalanceMinor(tx, total.affiliateId, total.currency);
 				const plannedElsewhere = await openPlannedCreditMinor(tx, total.affiliateId, total.currency);
@@ -1011,7 +1018,7 @@ export async function approveAffiliateBatch(
 ): Promise<{ paid: boolean; reason: string }> {
 	const approved = await db
 		.update(table.affiliatePayoutBatch)
-		.set({ status: 'approved', approvedAt: sql`now()` })
+		.set({ status: 'approved', approvedAt: sql`now()`, blockedReason: null, blockedAt: null })
 		.where(
 			and(
 				eq(table.affiliatePayoutBatch.id, batchId),

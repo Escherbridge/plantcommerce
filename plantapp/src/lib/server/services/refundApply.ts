@@ -143,15 +143,29 @@ export async function applyMoneyEvent(
 				sellerPaysFee: facts.sellerPaysFee,
 				now
 			});
-			// An amount that can only mean one thing (all the tax, all the shipping, all the items, or items on a
-			// single-seller order) is assigned now; only a genuinely ambiguous amount waits for an admin.
-			await autoAllocateUnambiguous(tx, {
-				orderId: order.id,
-				sourceKey: facts.cumulative ? refundSourceKey(facts.chargeId as string) : facts.objectId,
-				now,
-				client,
-				pendingReversals
-			});
+			// An amount that can only mean one thing is assigned now; only a genuinely ambiguous amount waits for an
+			// admin. The attempt runs in a savepoint: if it throws, only it is rolled back, the recorded need and its
+			// hold stay, and the webhook still commits (a deterministic failure must not block the refund forever).
+			const autoPending: PendingReversal[] = [];
+			try {
+				await tx.transaction(async (savepoint: any) => {
+					await autoAllocateUnambiguous(savepoint, {
+						orderId: order.id,
+						sourceKey: facts.cumulative
+							? refundSourceKey(facts.chargeId as string)
+							: facts.objectId,
+						now,
+						client,
+						pendingReversals: autoPending
+					});
+				});
+				pendingReversals.push(...autoPending);
+			} catch (error) {
+				console.error(
+					`[Refund] Auto-allocation failed for ${facts.objectId}; left for an admin`,
+					error
+				);
+			}
 			await closeEventHold();
 			return;
 		}

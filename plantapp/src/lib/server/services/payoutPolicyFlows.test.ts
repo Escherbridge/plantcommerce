@@ -239,6 +239,51 @@ describe.skipIf(!databaseUrl)('payout policy flows on Postgres', { timeout: 30_0
 			expect(await clawed(earnings[0].id)).toBe(0);
 		});
 
+		it('a shipping amount equal to one plant price waits, so it cannot be mis-assigned to shipping', async () => {
+			const { earnings } = await chargeOrder({
+				lines: [
+					{ seller: 1, totalMinor: 1200 },
+					{ seller: 2, totalMinor: 3000 }
+				],
+				shippingMinor: 1200
+			});
+			await apply('charge.refunded', refunded(1200), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 1200 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
+		it('a shipping amount that two plants add up to waits', async () => {
+			const { earnings } = await chargeOrder({
+				lines: [
+					{ seller: 1, totalMinor: 600 },
+					{ seller: 1, totalMinor: 600 },
+					{ seller: 2, totalMinor: 3000 }
+				],
+				shippingMinor: 1200
+			});
+			await apply('charge.refunded', refunded(1200), null);
+			expect(await allocation.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 1200 }]);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
+		it('if the automatic step throws, the need and its hold stay and the webhook still commits', async () => {
+			const { earnings } = await chargeOrder(twoSellers);
+			await sql`CREATE OR REPLACE FUNCTION fail_auto_allocation() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'forced'; END $$ LANGUAGE plpgsql`;
+			await sql`CREATE TRIGGER fail_auto_allocation BEFORE UPDATE ON refund_allocation FOR EACH ROW WHEN (NEW.status = 'allocated') EXECUTE FUNCTION fail_auto_allocation()`;
+			// The flow-test database runs with session_replication_role = replica, which skips ordinary triggers.
+			await sql`ALTER TABLE refund_allocation ENABLE ALWAYS TRIGGER fail_auto_allocation`;
+			try {
+				await expect(apply('charge.refunded', refunded(800), null)).resolves.toBe('processed');
+			} finally {
+				await sql`DROP TRIGGER fail_auto_allocation ON refund_allocation`;
+			}
+			const [row] = await sql`SELECT status, allocated_minor::int AS allocated FROM refund_allocation`;
+			expect(row).toEqual({ status: 'needs_allocation', allocated: 0 });
+			const [{ open }] = await sql`SELECT count(*)::int AS open FROM order_balance_hold WHERE status = 'open'`;
+			expect(open).toBe(1);
+			expect(await clawed(earnings[0].id)).toBe(0);
+		});
+
 		it('tax and shipping of the same amount make that amount ambiguous: it waits', async () => {
 			const { earnings } = await chargeOrder({ ...twoSellers, taxMinor: 1000 });
 			await apply('charge.refunded', refunded(1000), null);

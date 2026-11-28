@@ -569,6 +569,38 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				expect(await jobs.affiliateBalanceMinor(db, affiliate.id, 'usd')).toBe(-300);
 			});
 
+			it('the builder waits for the payout-account lock a committing claim holds, then plans from the state it left', async () => {
+				await seedCommission(0);
+				await owedCredit(2000);
+				await commissionOf(0, 60, true);
+				const [affiliate] = await sql`SELECT id FROM affiliate LIMIT 1`;
+				const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+				// A claim in flight: it holds the account lock and, before committing, uses up the credit.
+				const claim = sql.begin(async (tx) => {
+					await tx`SELECT id FROM payout_account WHERE affiliate_id = ${affiliate.id} FOR UPDATE`;
+					await tx`UPDATE affiliate_payout_batch SET debt_applied_minor = 0 WHERE id = 'old'`;
+					await pause(600);
+				});
+				await pause(150);
+				const built = jobs.runAffiliateBatch(gateEnv, null);
+				await pause(250);
+				expect(await sql`SELECT 1 FROM affiliate_payout_batch WHERE id <> 'old'`).toHaveLength(0);
+				await claim;
+				await built;
+				const [batch] = await sql`SELECT total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
+				expect(batch).toEqual({ total: 60, credit: 0 });
+			});
+
+			it('approving clears the stored block reason', async () => {
+				await seedCommission(1);
+				await jobs.runAffiliateBatch({ ...batchEnv, AFFILIATE_BATCH_APPROVAL_THRESHOLD_MINOR: '0' }, null);
+				await sql`UPDATE affiliate_payout_batch SET blocked_reason = 'credit_changed', blocked_at = now()`;
+				const [waiting] = await sql`SELECT id FROM affiliate_payout_batch`;
+				await jobs.approveAffiliateBatch(waiting.id, batchEnv, null);
+				const [row] = await sql`SELECT status, blocked_reason FROM affiliate_payout_batch`;
+				expect(row).toEqual({ status: 'approved', blocked_reason: null });
+			});
+
 			it('a credit that changed after approval sends nothing and goes back for approval', async () => {
 				await seedCommission(0);
 				await owedCredit(2000);

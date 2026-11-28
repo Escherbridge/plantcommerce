@@ -8,7 +8,7 @@ import {
 	runSellerTransfers
 } from '$lib/server/services/payoutJobs';
 import { affiliateBatchGate, sellerTransferGate } from '$lib/server/services/payoutExecution';
-import { loadPayoutConsole } from '$lib/server/services/payoutConsole';
+import { describeBatchReason, loadPayoutConsole } from '$lib/server/services/payoutConsole';
 import { dollarsToMinor, formatMinor } from '$lib/server/services/ledgerBuckets';
 import { runHoldRelease } from '$lib/server/services/sellerEarningLedger';
 import { allocateRefund } from '$lib/server/services/refundAllocation';
@@ -54,16 +54,24 @@ export const load: PageServerLoad = async ({ locals }) => {
 		})),
 		pendingBatches: consoleData.pendingBatches.map((row) => ({
 			...row,
+			reason: describeBatchReason(row.reason),
 			amount: formatMinor(row.totalMinor)
+		})),
+		autoResolved: consoleData.autoResolved.map((row) => ({
+			allocationId: row.allocationId,
+			orderNumber: row.orderNumber,
+			amount: formatMinor(row.amountMinor),
+			part: row.part
 		})),
 		affiliateCredits: consoleData.affiliateCredits.map((row) => ({
 			affiliateId: row.affiliateId,
+			currency: row.currency,
 			amount: formatMinor(row.creditMinor)
 		})),
 		blockedBatches: consoleData.blockedBatches.map((row) => ({
 			id: row.id,
 			amount: formatMinor(row.totalMinor),
-			reason: row.reason,
+			reason: describeBatchReason(row.reason),
 			blockedAt: row.blockedAt?.toISOString() ?? null
 		})),
 		reconciliationOk: consoleData.reconciliation.ok,
@@ -154,6 +162,15 @@ export const actions: Actions = {
 		}
 		const ready = affiliateBatchGate(env).action === 'pay';
 		const result = await approveAffiliateBatch(batchId, env, stripeIfReady(ready));
+		if (result.reason === 'needs_approval') {
+			return {
+				summary:
+					'The credit owed to this affiliate changed after the batch was prepared, so the approval was voided and nothing was sent. Review the new total and approve again.'
+			};
+		}
+		if (result.reason === 'float_blocked') {
+			return { summary: 'Approved, but nothing was sent: the platform balance is below the float.' };
+		}
 		if (!result.paid) return { summary: 'Batch recorded. No transfer was sent.' };
 		return { summary: 'Batch approved and a transfer was sent.' };
 	}
