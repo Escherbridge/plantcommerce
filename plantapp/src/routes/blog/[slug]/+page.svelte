@@ -138,15 +138,15 @@
 		>
 			<div class="space-y-1">
 				<p class="font-mono text-xs font-semibold tracking-widest text-secondary uppercase">
-					Equip your grow or open a shop
+					Catalogue preview and seller applications
 				</p>
 				<p class="text-sm text-base-content/80">
-					Browse growing systems by category, or sell tools and seeds with a flat 8% fee (card
-					processing included, zero listing or monthly fees).
+					The catalogue is a preview and nothing is for sale yet. Seller applications are open; the
+					planned fee is 8% of the item price.
 				</p>
 			</div>
 			<div class="flex shrink-0 flex-wrap gap-3">
-				<a class="btn btn-outline btn-sm" href="/products">Explore gear</a>
+				<a class="btn btn-outline btn-sm" href="/products">Preview the catalogue</a>
 				<a class="btn btn-sm btn-primary" href="/sell">Sell on Aevani</a>
 			</div>
 		</aside>
@@ -189,6 +189,12 @@
 <style>
 	.blog-date {
 		color: #5c665d;
+	}
+
+	/* Wide comparison tables scroll inside the column instead of the page. */
+	.prose :global(table) {
+		display: block;
+		overflow-x: auto;
 	}
 
 	/* Long bare URLs in essay lists must wrap inside the clipped page shell. */

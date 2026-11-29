@@ -20,6 +20,12 @@ const allowedTags = new Set([
 	'pre',
 	's',
 	'strong',
+	'table',
+	'tbody',
+	'td',
+	'th',
+	'thead',
+	'tr',
 	'u',
 	'ul'
 ]);
