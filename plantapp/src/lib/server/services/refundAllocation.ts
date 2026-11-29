@@ -302,6 +302,22 @@ export async function cancelAllocationForDispute(
 	await closeAllocationHold(tx, allocation.id, now);
 }
 
+const SUBSET_COMPONENT_CAP = 16;
+
+/** Subset-sum counting (bounded DP over reachable sums): ways to reach the target, capped at 2; over the component cap, 2 (ambiguous). */
+export function countSubsetWays(amounts: number[], target: number): number {
+	const parts = amounts.filter((amount) => amount > 0);
+	if (parts.length > SUBSET_COMPONENT_CAP) return 2;
+	const ways = new Map<number, number>([[0, 1]]);
+	for (const amount of parts) {
+		for (const [sum, count] of [...ways]) {
+			const next = sum + amount;
+			if (next <= target) ways.set(next, Math.min((ways.get(next) ?? 0) + count, 2));
+		}
+	}
+	return ways.get(target) ?? 0;
+}
+
 /**
  * Allocate a waiting REFUND without an admin only when its amount can only mean one thing: it equals exactly one
  * remaining part (tax, shipping, all items) or one remaining item line, and no combination of the remaining parts
@@ -387,24 +403,14 @@ export async function autoAllocateUnambiguous(
 		if (members.length < 2) continue;
 		if (members.reduce((sum, part) => sum + part, 0) === waitingMinor) combinationMatches = true;
 	}
-	// A tax or shipping amount that some set of remaining item lines also adds up to (two $6 plants vs $12 shipping)
-	// is ambiguous. Exact subset sums up to 12 lines; beyond that, only an amount below the cheapest line is safe.
+	// Any single match is only safe when it is the one way the amount can be made from tax, shipping and every live line.
 	const lineAmounts = liveLines.map((row) => row.remainingMinor);
-	const partMatch = matches.length === 1 && (matches[0].kind === 'tax' || matches[0].kind === 'shipping');
-	let itemSubsetMatches = false;
-	if (partMatch) {
-		if (lineAmounts.length > 12) {
-			itemSubsetMatches = waitingMinor >= Math.min(...lineAmounts);
-		} else {
-			const sums = new Set<number>([0]);
-			for (const amount of lineAmounts) for (const sum of [...sums]) sums.add(sum + amount);
-			sums.delete(0);
-			itemSubsetMatches = sums.has(waitingMinor);
-		}
-	}
+	const ambiguousSingleMatch =
+		matches.length === 1 &&
+		countSubsetWays([taxRemaining, shippingRemaining, ...lineAmounts], waitingMinor) !== 1;
 	const singleSeller = new Set(items.map((item) => item.sellerId ?? 0)).size <= 1;
 	let chosen: Candidate | null = null;
-	if (matches.length === 1 && !combinationMatches && !itemSubsetMatches) chosen = matches[0];
+	if (matches.length === 1 && !combinationMatches && !ambiguousSingleMatch) chosen = matches[0];
 	else if (
 		matches.length === 0 &&
 		!combinationMatches &&
