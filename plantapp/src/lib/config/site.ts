@@ -17,7 +17,6 @@ export const publicIndexablePaths = [
 	'/courses',
 	'/guides',
 	'/blog',
-	'/news',
 	'/faq',
 	'/products',
 	'/products/hydroponics',
@@ -50,7 +49,13 @@ export const publicOperatorLine = `${publicOperator.location}, ${publicOperator.
 
 const publicIndexablePrefixes = ['/guides/', '/blog/', '/courses/', '/products/'] as const;
 
-const unindexedPaths = new Set(['/products/mock-detail']);
+/** Pages that stay reachable but out of search: unsourced legacy posts, and /news until it has an item. */
+const unindexedPaths = new Set([
+	'/products/mock-detail',
+	'/blog/monoculture-to-polyculture',
+	'/guides/getting-started-companion-planting',
+	'/news'
+]);
 
 /** Paths that must stay out of the public crawl even when a prefix would match. */
 export const robotDisallowPaths = [

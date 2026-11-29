@@ -16,7 +16,6 @@ describe('public crawler discovery', () => {
 			'/courses',
 			'/guides',
 			'/blog',
-			'/news',
 			'/faq',
 			'/products',
 			'/products/hydroponics',
@@ -155,9 +154,16 @@ describe('public crawler discovery', () => {
 			'<loc>https://aevani.com/blog/introduction-to-aquaponics</loc>'
 		);
 		expect(published).not.toContain('<loc>https://aevani.com/blog/what-is-silvopasture</loc>');
-		expect(published).toContain(
-			'<loc>https://aevani.com/guides/getting-started-companion-planting</loc>'
-		);
+		expect(published).not.toContain('monoculture-to-polyculture');
+		expect(published).not.toContain('getting-started-companion-planting');
+		expect(published).not.toContain('<loc>https://aevani.com/news</loc>');
+		for (const hiddenPath of [
+			'/blog/monoculture-to-polyculture',
+			'/guides/getting-started-companion-planting',
+			'/news'
+		]) {
+			expect(isPublicIndexablePath(hiddenPath)).toBe(false);
+		}
 		expect(published).not.toContain('aquaponics-stocking-notes');
 		expect(published).toContain(
 			'<loc>https://aevani.com/products/aquaponics/tilapia-fingerlings-starter-pack</loc>'

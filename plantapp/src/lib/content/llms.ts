@@ -12,16 +12,8 @@ import { publishedGuideSectors } from './research';
 /** Published CMS pages that are not in the typed guide or essay arrays. */
 const legacyPages = [
 	{
-		path: '/guides/getting-started-companion-planting',
-		title: 'Getting Started with Companion Planting'
-	},
-	{
 		path: '/guides/understanding-soil-health',
 		title: 'Understanding Soil Health: The Foundation of Every Garden'
-	},
-	{
-		path: '/blog/monoculture-to-polyculture',
-		title: 'From Monoculture to Polyculture: Why Diversity Matters'
 	}
 ] as const;
 
