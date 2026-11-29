@@ -169,7 +169,6 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 				amount: number;
 				lost: boolean;
 				won: boolean;
-				feePaid: boolean;
 			}[] = [];
 			let disputeCounter = 0;
 
@@ -212,7 +211,7 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 					clawedTotal,
 					`seed ${seed} after ${label}: clawed back <= refunded share`
 				).toBeLessThanOrEqual(allowed);
-				const feeAllowed = disputes.filter((d) => d.lost && !d.won && d.feePaid).length * 1500;
+				const feeAllowed = disputes.filter((d) => d.lost && !d.won).length * 1500;
 				expect(feeTotal, `seed ${seed} after ${label}: fee debt <= fees owed`).toBeLessThanOrEqual(
 					feeAllowed
 				);
@@ -275,8 +274,7 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 					id: `dp_${disputeCounter}`,
 					amount: pick([1000, 2000, 3000, 4000]),
 					lost: true,
-					won: false,
-					feePaid: random() < 0.5
+					won: false
 				};
 				disputes.push(dispute);
 				await apply('charge.dispute.closed', {
@@ -284,7 +282,8 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 					charge: 'ch_1',
 					amount: dispute.amount,
 					status: 'lost',
-					reason: dispute.feePaid ? 'product_not_received' : 'fraudulent',
+					// Sellers own every lost dispute: the fee is owed whatever the reason.
+					reason: pick(['fraudulent', 'product_not_received', 'general']),
 					balance_transactions: [{ fee: 1500 }]
 				});
 				return dispute;
@@ -377,7 +376,8 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			for (let index = 0; index < sellerCount; index += 1) {
 				const userId = `u${index}`;
 				await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES (${userId}, ${userId}, ${userId + '@example.com'}, 'x')`;
-				const [seller] = await sql`INSERT INTO seller (user_id, display_name) VALUES (${userId}, ${userId}) RETURNING id`;
+				const [seller] =
+					await sql`INSERT INTO seller (user_id, display_name) VALUES (${userId}, ${userId}) RETURNING id`;
 				lines.push({ sellerId: seller.id as number, totalMinor: between(1, 50000) });
 			}
 			if (random() < 0.4) lines.push({ sellerId: null, totalMinor: between(1, 50000) });
@@ -385,7 +385,8 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			const taxMinor = between(0, 4000);
 			const itemsMinor = lines.reduce((sum, line) => sum + line.totalMinor, 0);
 			const decimal = (minor: number) => (minor / 100).toFixed(2);
-			const [order] = await sql`INSERT INTO "order" (order_number, total_amount, subtotal_amount, tax_amount, shipping_amount, customer_email, stripe_charge_id, transfer_group)
+			const [order] =
+				await sql`INSERT INTO "order" (order_number, total_amount, subtotal_amount, tax_amount, shipping_amount, customer_email, stripe_charge_id, transfer_group)
 				VALUES ('A-1', ${decimal(itemsMinor + taxMinor + shippingMinor)}, ${decimal(itemsMinor)}, ${decimal(taxMinor)}, ${decimal(shippingMinor)},
 				'c@example.com', 'ch_1', 'draft-1') RETURNING id`;
 			for (const [index, line] of lines.entries()) {
@@ -397,30 +398,47 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 					orderId: order.id,
 					currency: 'usd',
 					shippingMinor,
-					lines: lines.map((line) => ({ sellerId: line.sellerId, totalPriceMinor: line.totalMinor }))
+					lines: lines.map((line) => ({
+						sellerId: line.sellerId,
+						totalPriceMinor: line.totalMinor
+					}))
 				})
 			);
 
 			// Charged minus tax = seller nets + the store's share (fees, house lines, house shipping).
-			const earnings = await sql`SELECT id, line_total_minor::int AS line, shipping_passthrough_minor::int AS ship, fee_minor::int AS fee, net_minor::int AS net FROM seller_earning`;
-			const houseLines = lines.filter((line) => line.sellerId === null).reduce((sum, line) => sum + line.totalMinor, 0);
+			const earnings =
+				await sql`SELECT id, line_total_minor::int AS line, shipping_passthrough_minor::int AS ship, fee_minor::int AS fee, net_minor::int AS net FROM seller_earning`;
+			const houseLines = lines
+				.filter((line) => line.sellerId === null)
+				.reduce((sum, line) => sum + line.totalMinor, 0);
 			const sellerShipping = earnings.reduce((sum, row) => sum + row.ship, 0);
 			const storeShare =
-				earnings.reduce((sum, row) => sum + row.fee, 0) + houseLines + (shippingMinor - sellerShipping);
+				earnings.reduce((sum, row) => sum + row.fee, 0) +
+				houseLines +
+				(shippingMinor - sellerShipping);
 			expect(
 				earnings.reduce((sum, row) => sum + row.net, 0) + storeShare,
 				`seed ${seed}: seller nets + store share = charged - tax`
 			).toBe(itemsMinor + taxMinor + shippingMinor - taxMinor);
-			expect(sellerShipping, `seed ${seed}: sellers never receive more shipping than was charged`).toBeLessThanOrEqual(shippingMinor);
+			expect(
+				sellerShipping,
+				`seed ${seed}: sellers never receive more shipping than was charged`
+			).toBeLessThanOrEqual(shippingMinor);
 			// Independent oracle: each seller's part is the floor or ceil of S * w_i / W (W = every item on the order),
 			// and the house group's share is the rest, also floor or ceil of its own quota.
 			for (const row of earnings) {
 				const quota = (shippingMinor * row.line) / itemsMinor;
-				expect(row.ship, `seed ${seed}: ${row.id} shipping is floor or ceil of its pro rata quota`).toBeGreaterThanOrEqual(Math.floor(quota));
+				expect(
+					row.ship,
+					`seed ${seed}: ${row.id} shipping is floor or ceil of its pro rata quota`
+				).toBeGreaterThanOrEqual(Math.floor(quota));
 				expect(row.ship).toBeLessThanOrEqual(Math.ceil(quota));
 			}
 			const houseQuota = (shippingMinor * houseLines) / itemsMinor;
-			expect(shippingMinor - sellerShipping, `seed ${seed}: house share is its floor or ceil quota`).toBeGreaterThanOrEqual(Math.floor(houseQuota));
+			expect(
+				shippingMinor - sellerShipping,
+				`seed ${seed}: house share is its floor or ceil quota`
+			).toBeGreaterThanOrEqual(Math.floor(houseQuota));
 			expect(shippingMinor - sellerShipping).toBeLessThanOrEqual(Math.ceil(houseQuota));
 
 			// A random shipping-only refund, assigned by the admin, never takes more than each seller received.
@@ -439,19 +457,24 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			// Intended behaviour: ALL the shipping, when that amount is also a set of item prices, could be those items,
 			// so it waits for an admin and nothing is debited yet.
 			const subsetSums = new Set<number>([0]);
-			for (const line of lines) for (const sum of [...subsetSums]) subsetSums.add(sum + line.totalMinor);
+			for (const line of lines)
+				for (const sum of [...subsetSums]) subsetSums.add(sum + line.totalMinor);
 			if (refundMinor === shippingMinor && subsetSums.has(refundMinor)) {
 				expect(need, `seed ${seed}: shipping that items could be waits`).toBeDefined();
 				for (const row of earnings) {
-					expect(ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor).toBe(0);
+					expect(
+						ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor
+					).toBe(0);
 				}
 				continue;
 			}
 			// An amount that is exactly one item line (but not the shipping) is assigned to that line: not this property.
-			if (refundMinor !== shippingMinor && lines.some((line) => line.totalMinor === refundMinor)) continue;
+			if (refundMinor !== shippingMinor && lines.some((line) => line.totalMinor === refundMinor))
+				continue;
 			const houseHeld = shippingMinor - sellerShipping;
 			// Exactly the shipping charged is assigned at once; any other amount waits for the admin.
-			if (refundMinor === shippingMinor) expect(need, `seed ${seed}: all shipping is auto-assigned`).toBeUndefined();
+			if (refundMinor === shippingMinor)
+				expect(need, `seed ${seed}: all shipping is auto-assigned`).toBeUndefined();
 			else {
 				const result = await allocation.allocateRefund({
 					allocationId: need.allocationId,
@@ -464,13 +487,19 @@ describe.skipIf(!databaseUrl)('ledger property flows on Postgres', { timeout: 30
 			}
 			let sellersTook = 0;
 			for (const row of earnings) {
-				const taken = ledger.earningBalance(await ledger.loadEarningEvents(db, row.id)).clawedBackMinor;
-				expect(taken, `seed ${seed}: ${row.id} shipping debit <= shipping received`).toBeLessThanOrEqual(row.ship);
+				const taken = ledger.earningBalance(
+					await ledger.loadEarningEvents(db, row.id)
+				).clawedBackMinor;
+				expect(
+					taken,
+					`seed ${seed}: ${row.id} shipping debit <= shipping received`
+				).toBeLessThanOrEqual(row.ship);
 				sellersTook += taken;
 			}
-			expect(sellersTook, `seed ${seed}: debits + store-absorbed share = refunded shipping`).toBeGreaterThanOrEqual(
-				refundMinor - houseHeld
-			);
+			expect(
+				sellersTook,
+				`seed ${seed}: debits + store-absorbed share = refunded shipping`
+			).toBeGreaterThanOrEqual(refundMinor - houseHeld);
 			expect(sellersTook).toBeLessThanOrEqual(refundMinor);
 		}
 	});

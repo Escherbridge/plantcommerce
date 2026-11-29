@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	clawbackDelta,
-	disputeSellerPaysFee,
-	moneyEventFacts,
-	proportionalShare
-} from './refundClawback';
+import { clawbackDelta, moneyEventFacts, proportionalShare } from './refundClawback';
 
 describe('refund and dispute clawbacks', () => {
 	it('refunds the 8% in proportion and leaves the rest of the seller net', () => {
@@ -13,11 +8,25 @@ describe('refund and dispute clawbacks', () => {
 		expect(proportionalShare(9_200, 0, 10_000)).toBe(0);
 	});
 
-	it('passes a seller-fault dispute fee to the seller and absorbs fraud', () => {
-		expect(disputeSellerPaysFee('product_not_received')).toBe(true);
-		expect(disputeSellerPaysFee('product_unacceptable')).toBe(true);
-		expect(disputeSellerPaysFee('fraudulent')).toBe(false);
-		expect(disputeSellerPaysFee(null)).toBe(false);
+	it.each([
+		'fraudulent',
+		'product_not_received',
+		'product_unacceptable',
+		'general',
+		'duplicate',
+		'subscription_canceled',
+		undefined
+	])('a lost dispute (reason %s) passes both fees to the seller', (reason) => {
+		expect(
+			moneyEventFacts('charge.dispute.closed', {
+				id: 'dp_1',
+				charge: 'ch_1',
+				amount: 5000,
+				status: 'lost',
+				reason,
+				balance_transactions: [{ fee: 1500 }, { fee: 1500 }]
+			})
+		).toMatchObject({ action: 'reverse', feeMinor: 3000, sellerPaysFee: true });
 	});
 
 	it('reads a dispute without storing a reason narrative or a fee that was not provided', () => {

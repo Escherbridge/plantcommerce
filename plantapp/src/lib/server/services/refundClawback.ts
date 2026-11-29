@@ -1,5 +1,3 @@
-const SELLER_FAULT_REASONS = new Set(['product_not_received', 'product_unacceptable']);
-
 export function proportionalShare(
 	amountMinor: number,
 	refundedMinor: number,
@@ -28,10 +26,6 @@ export function clawbackDelta(input: {
 	const wanted = target - Math.max(input.alreadyForSourceMinor, 0);
 	const room = input.baseMinor - Math.max(input.alreadyAllMinor, 0);
 	return Math.max(Math.min(wanted, room), 0);
-}
-
-export function disputeSellerPaysFee(reason: string | null | undefined): boolean {
-	return typeof reason === 'string' && SELLER_FAULT_REASONS.has(reason);
 }
 
 export function disputeAction(status: string): 'open' | 'close' | 'reverse' {
@@ -86,22 +80,24 @@ export function moneyEventFacts(type: string, object: unknown): MoneyEventFacts 
 	// refund.* events are not read: charge.refunded carries the running total and is the single source.
 	if (type.startsWith('charge.dispute.')) {
 		const status = typeof body.status === 'string' ? body.status : '';
-		const reason = typeof body.reason === 'string' ? body.reason : null;
 		const transactions = Array.isArray(body.balance_transactions) ? body.balance_transactions : [];
 		const feeMinor = transactions.reduce((sum, entry) => {
 			const fee = record(entry)?.fee;
 			return sum + (typeof fee === 'number' ? fee : 0);
 		}, 0);
+		const action = type === 'charge.dispute.funds_reinstated' ? 'close' : disputeAction(status);
+		// Sellers own the dispute: on any lost dispute both Stripe fees fall on the seller, whatever the reason.
+		const sellerPaysFee = action === 'reverse';
 		return {
 			kind: 'dispute',
-			action: type === 'charge.dispute.funds_reinstated' ? 'close' : disputeAction(status),
+			action,
 			chargeId: chargeIdOf(body.charge),
 			objectId: body.id,
 			cumulative: false,
 			amountMinor: typeof body.amount === 'number' ? body.amount : 0,
 			reasonCode: 'chargeback',
-			feeMinor: disputeSellerPaysFee(reason) ? feeMinor : 0,
-			sellerPaysFee: disputeSellerPaysFee(reason)
+			feeMinor: sellerPaysFee ? feeMinor : 0,
+			sellerPaysFee
 		};
 	}
 	return null;
