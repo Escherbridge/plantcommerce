@@ -56,6 +56,8 @@ describe('public crawler discovery', () => {
 		expect(contentPaths).toContain('/blog/raised-beds-for-heavy-clay-and-hot-summers');
 		expect(contentPaths).toContain('/blog/pre-spring-grower-checklist');
 		expect(contentPaths).toContain('/blog/cycling-your-first-aquaponics-loop');
+		expect(contentPaths).toContain('/blog/fishless-cycling-week-by-week-log');
+		expect(contentPaths).toContain('/blog/dont-top-up-a-kratky-tub');
 		expect(contentPaths).toContain('/blog/fall-soil-test');
 		const fullXml = _renderPublicSitemap('https://aevani.com', [
 			..._publicSitemapRoutes,

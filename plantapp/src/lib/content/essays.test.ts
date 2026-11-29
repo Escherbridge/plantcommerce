@@ -19,7 +19,9 @@ describe('cornerstone essays', () => {
 			'dwc-vs-kratky-vs-nft',
 			'raised-beds-for-heavy-clay-and-hot-summers',
 			'pre-spring-grower-checklist',
-			'cycling-your-first-aquaponics-loop'
+			'cycling-your-first-aquaponics-loop',
+			'fishless-cycling-week-by-week-log',
+			'dont-top-up-a-kratky-tub'
 		]);
 		expect(essayRedirectTarget('nothing-for-sale-yet')).toBe(
 			'/blog/cooling-can-use-more-water-than-the-crop'

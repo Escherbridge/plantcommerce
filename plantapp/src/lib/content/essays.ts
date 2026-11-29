@@ -557,6 +557,199 @@ See detailed cycling tables and startup ratios in our [aquaponic biofilter cycli
 Aquaponics always balances three distinct preferences: fish stay comfortable near pH 6.5–8.5, nitrifiers prefer slightly above 7.0 and slow sharply below 6.0, and greens absorb micronutrients best around 6.0–6.5. Aiming right down the middle at **pH 6–7** keeps every partner productive without frantic swings, alongside continuous bubbling aeration (FAO targets **4–8 mg/L** dissolved oxygen). Respect stocking limits too—FAO's conservative small-scale ceiling sits around **20 kg of fish per 1,000 liters** of system volume paired with balanced grow beds.
 
 Compare media beds, floating rafts, and NFT channels in [aquaponic system types](/guides/aquaponic-system-types) and match species to real seasonal water temperatures in [aquaponic fish species](/guides/aquaponic-fish-species) and map greenhouse or shed utility zones on [PlantGeo](https://plantgeo.aevani.com/). The [aquaponics catalogue](/products/aquaponics) is a preview, and nothing is for sale yet. If you fabricate bell siphons, media frames, or solids filters, [applications to sell](/sell) are open.`
+	},
+	{
+		slug: 'fishless-cycling-week-by-week-log',
+		title: 'Fishless cycling, week by week: a printable log',
+		excerpt:
+			'If you have cycled an aquarium, you know the order. This page gives the aquaponic timeline from FAO, a rule for each reading, and a log to print.',
+		metaDescription:
+			"Print a fishless cycling log for an aquaponic loop: FAO's 3 to 5 week timeline, the 1 to 2 mg/L ammonia target, and the readings that clear plants and fish.",
+		publishedAt: '2026-11-29T00:00:00.000Z',
+		tags: ['aquaponics', 'water', 'biofilter', 'printable'],
+		sources: [
+			{
+				label:
+					'Somerville, Cohen, Pantanella, Stankus, and Lovatelli — Small-Scale Aquaponic Food Production (FAO Fisheries Technical Paper No. 589), chapters 2, 3, 5 and 8',
+				href: 'https://www.fao.org/4/i4021e/i4021e.pdf',
+				datePublished: '2014'
+			},
+			{
+				label: 'DeLong and Losordo — How to Start a Biofilter (SRAC Publication No. 4502)',
+				href: 'https://srac.msstate.edu/pdfs/Fact%20Sheets/4502%20How%20to%20Start%20a%20Biofilter.pdf',
+				datePublished: '2012-02'
+			},
+			{
+				label:
+					'Centers for Disease Control and Prevention — Ammonia, Chemical Emergencies (updated 10 June 2026)',
+				href: 'https://www.cdc.gov/chemical-emergencies/chemical-fact-sheets/ammonia.html',
+				datePublished: '2026-06-10'
+			}
+		],
+		body: `If you have cycled an aquarium, you already know the order: ammonia rises and falls, nitrite follows it, and nitrate shows up last. An aquaponic loop runs the same sequence. What changes is the finish line, the numbers you aim for, and what the nitrate is for. This page sets out the timeline, a rule for each reading, and a log to print.
+
+Aevani does not sell or ship live fish or live plants, and nothing on the site is for sale yet. This is a how-to for a system you build yourself.
+
+## Think of it as your filter, with a second job
+
+Think of the biofilter in an aquaponic loop as the filter on a tank you have already cycled. It is a comparison, and it holds for the chemistry. The FAO manual names two groups of bacteria: ammonia-oxidizing bacteria turn ammonia into nitrite, and nitrite-oxidizing bacteria turn nitrite into nitrate.
+
+It breaks in three places. First, nitrate is not waste here. FAO calls it a more accessible nutrient for plants, and the plants take it up. Second, the pH target is a compromise. FAO says nitrifying bacteria function adequately from pH 6 to 8.5 and work better higher, yet sets the aquaponic target at 6 to 7 so the fish and plants are served too, and says a larger biofilter can offset the lost bacterial efficiency. Third, the bacteria set the pace. FAO gives their slow growth, 10 to 15 hours to double in population, as the reason cycling takes weeks.
+
+A speedrunner keeps splits: a time at each stage, written down, so the slow stage is easy to find. The log below does the same job. That comparison breaks on speed. A speedrun rewards going fast, and a cycle rewards waiting.
+
+## What FAO says to expect
+
+These figures are from chapter 5 of FAO Technical Paper 589 unless another source is named.
+
+- Under normal circumstances cycling takes 3 to 5 weeks.
+- Within 5 to 7 days after the first ammonia, the ammonia-oxidizing bacteria start forming a colony and turn ammonia into nitrite.
+- After another 5 to 7 days nitrite starts to rise, which attracts the nitrite-oxidizing bacteria. Nitrite then falls as nitrate climbs. Added together, that puts the first nitrite rise at roughly 10 to 14 days after the first dose.
+- Cycling is finished when nitrate is steadily increasing, nitrite is 0 mg/L and ammonia is below 1 mg/L. In good conditions that takes about 25 to 40 days. In cool water it may take up to two months.
+- Bacteria do best at 17 to 34 °C. Below 17 °C they slow, and below 10 °C their productivity can drop by half or more (chapter 2).
+- Nitrification needs dissolved oxygen. FAO puts the best range at 4 to 8 mg/L and says nitrification does not occur below 2 mg/L.
+- Shade the biofilter and the fish tank from direct sunlight.
+- Sharing part of the biofilter from an established aquaponic system greatly decreases the time needed for cycling.
+
+## Before day 0
+
+Run the empty loop for 2 to 3 days with no problems before you start cycling (FAO, chapter 8). Check the tap water. Municipal water is often treated with chlorine or chloramines, which FAO says are toxic to fish, plants and bacteria. Storing the water lets chlorine dissipate, which can take upwards of 48 hours. Chloramines are more stable and do not off-gas as readily.
+
+For the ammonia, FAO's best source is finely ground fresh fish food, because the amount is easy to control. It also says household ammonia can be used if the product is 100 percent ammonia, with no detergents, colourants or heavy metals. SRAC specifies unscented household ammonia.
+
+Handle it with care. The CDC warns that household ammonia can release gas when mixed with certain other cleaning products, and lists chlorine bleach among the things ammonia reacts with. Do not mix it with bleach or any other cleaner. Read the label for ventilation and storage, and keep the bottle away from children and pets. In the US, Poison Help is 1-800-222-1222.
+
+## Rules for each reading
+
+FAO says to add ammonia slowly and consistently, and that a little too little is better than too much. It says to test at 2 to 3 day intervals and to record the levels on a graph. SRAC adds that samples should come from the same place at the same time each day.
+
+| Reading | What FAO says |
+|---|---|
+| Ammonia under 1 mg/L before the cycle has finished | The target while feeding the colony is 1 to 2 mg/L. Add slowly. |
+| Ammonia above 3 mg/L | Do a water exchange to dilute it, so it does not inhibit the bacteria. |
+| Nitrate steadily rising, nitrite 0 mg/L, ammonia below 1 mg/L | The cycle is finished. |
+| Ammonia and nitrite both below 1 mg/L | It is safe to start stocking fish. Stock slowly. |
+| Ammonia or nitrite above 1 mg/L after stocking | Be prepared to do water exchanges. A smaller second spike is not uncommon. |
+
+FAO also says plants can go in a little before the cycle ends, but expect nutrient deficiencies in them. FAO gives a target concentration, not a dose in millilitres for your system size. The test kit decides how much you add, and the log has a column for what you added.
+
+SRAC describes start-up for recirculating aquaculture, not aquaponics. It aims for 3 to 5 mg/L ammonia and pH 6.8 to 7.2. This log follows FAO's aquaponic numbers instead.
+
+## The log
+
+Print this page and fill in one row at each test. Rows are 3 days apart, which fits FAO's 2 to 3 day testing rhythm.
+
+| Week | Day | Date | Temp °C | pH | Ammonia mg/L | Nitrite mg/L | Nitrate mg/L | Added, exchanged, notes |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | First ammonia |
+| 1 | 3 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 1 | 6 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 2 | 9 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 2 | 12 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 3 | 15 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 3 | 18 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 4 | 21 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 4 | 24 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 4 | 27 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 5 | 30 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 5 | 33 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 6 | 36 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 6 | 39 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 7 | 42 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 7 | 45 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 7 | 48 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 8 | 51 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 8 | 54 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 9 | 57 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+| 9 | 60 | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; | &nbsp; |
+
+## If the log stalls
+
+FAO says poor nitrification is usually due to a change in water temperature, dissolved oxygen or pH. Those are the columns to read back first. FAO also says complete cycling in cool water may take up to two months, so a slow log in cool water may still be on course.
+
+## After the cycle
+
+Plants can go in first and fish last. Before you buy fish, ask your state's fish and wildlife or agriculture agency about the species you plan to keep.
+
+The earlier post on [cycling your first aquaponics loop](/blog/cycling-your-first-aquaponics-loop) covers the same start-up in prose, and the [aquaponic biofilter cycling guide](/guides/aquaponic-biofilter-cycling) lists the FAO passages in full. Map where the tank, bed and pump go on [PlantGeo](https://plantgeo.aevani.com/). The [aquaponics catalogue](/products/aquaponics) is a preview, and nothing is for sale yet. If you fabricate bell siphons, media frames or solids filters, [applications to sell](/sell) are open.`
+	},
+	{
+		slug: 'dont-top-up-a-kratky-tub',
+		title: "Don't top up a Kratky tub",
+		excerpt:
+			'The water level in a Kratky tub is meant to fall. The roots that grow into the gap breathe there, and raising the level drowns them. Here is the rule, the one exception, and a size check.',
+		metaDescription:
+			"A Kratky tub's falling water level is part of the method: roots in the air gap breathe there. The Hawaiʻi rule, its one exception, and a quick size check.",
+		publishedAt: '2026-11-29T00:00:00.000Z',
+		tags: ['hydroponics', 'Kratky', 'beginner guides'],
+		sources: [
+			{
+				label:
+					'Kratky, B.A. — A Suspended Net-Pot, Non-Circulating Hydroponic Method for Commercial Production of Leafy, Romaine, and Semi-Head Lettuce (UH-CTAHR VC-1)',
+				href: 'https://www3.ctahr.hawaii.edu/oc/freepubs/pdf/VC-1.pdf',
+				datePublished: '2010-09'
+			},
+			{
+				label:
+					'Kratky, B.A. — Three non-circulating hydroponic methods for growing lettuce (Acta Horticulturae 843:65-72)',
+				href: 'https://www3.ctahr.hawaii.edu/hawaii/downloads/Three_Non-circulating_Hydroponic_Methods_for_Growing_Lettuce.pdf',
+				datePublished: '2009'
+			},
+			{
+				label:
+					'National Center for Home Food Preservation — Sauerkraut (adapted from USDA Agriculture Information Bulletin No. 539, revised 2015)',
+				href: 'https://nchfp.uga.edu/how/ferment/recipes/sauerkraut/'
+			},
+			{
+				label:
+					'National Center for Home Food Preservation — Suitable Containers, Covers, and Weights for Fermenting Food',
+				href: 'https://nchfp.uga.edu/how/ferment/general-information-on-fermenting/suitable-containers-covers-and-weights-for-fermenting-food/'
+			}
+		],
+		body: `Picture a tub of lettuce in its fourth week. The water sits well below the net pots, and the gap between the lid and the surface looks like a leak or a mistake. The reflex is to fill it back up. For this method that is the wrong move, and the University of Hawaiʻi publications that define it say why.
+
+## The rule, and the one exception
+
+In B.A. Kratky's method the tub is filled nearly to the top once, at transplanting, and the lower half inch or so of each net pot sits in the solution. Within a few weeks the level drops below the net pots. Roots in the solution keep taking up water and nutrients. Roots in the humid air between the lid and the surface become "oxygen roots" and take up air.
+
+Both Kratky publications state the rule in the same words: the nutrient solution level "may remain the same or be lowered, but it should not be raised, because submerging the oxygen roots will cause the plant to 'drown.'" Rain can raise it too. VC-1 says rainfall entering an unsheltered tank raises the liquid level, and plants wilt and may die. It says the tanks must be sheltered from rainfall, and that outdoor growing is recommended only for dry locations.
+
+The exception is small and it is in the same publication. If it looks as though the tank will run out before harvest, VC-1 says to add about half an inch to one inch of water or half-strength nutrient solution. If that happens all year long, it suggests deeper tanks. That is a one-off top-up of an inch, not a refill. Otherwise the crop is harvested before the solution is exhausted, and the tank is then cleaned and refilled with fresh solution.
+
+## Think of it as the space at the top of a crock
+
+Think of the gap in a Kratky tub like the empty space at the top of a fermenting crock. The National Center for Home Food Preservation's sauerkraut method asks for a container deep enough that its rim is at least 4 or 5 inches above the cabbage. That space is part of the recipe. It is left on purpose, and the useful instinct is to leave it alone.
+
+The comparison breaks in three places. First, timing. A crock's space is set when you pack it. A Kratky gap opens over weeks as the plants drink. Second, direction. The same source says cabbage and cucumbers must be kept 1 to 2 inches under brine while they ferment. In a ferment the food stays under the liquid. In a Kratky tub the oxygen roots must stay above it. Third, purpose. The sauerkraut page does not say what the space is for. Kratky does say what the gap is for: roots there take up air. Use the crock to remember to leave the gap alone, and use Kratky's papers for the reason.
+
+## Will the volume last until harvest?
+
+The published figures let you check whether a tub holds enough for the crop. They come from lettuce grown in Hilo, Hawaii, so treat them as a starting point for your own room.
+
+| What | Figure | Source |
+|---|---|---|
+| Fill per plant, model system | 4 to 8 liters of nutrient solution | Kratky 2009 |
+| Typical use per plant, for 150 to 250 g heads | 3 to 6 liters | Kratky 2009 |
+| One 200 g lettuce, bottle method | About 3 to 4 liters | Kratky 2009 |
+| Level drop in a bottle by harvest | Typically 15 to 25 cm | Kratky 2009 |
+| Time to harvest, leaf and semi-head lettuce | About 6 to 7 weeks from seeding | Kratky 2009 |
+| Group sizes in the same paper | 3 or 4 plants in a 20 liter lidded bucket; 6 to 8 in a storage container or ice chest | Kratky 2009 |
+| Limit of the method | Crops needing less than 2 gallons of water per plant for the whole season | VC-1 |
+| Crops VC-1 lists | Leafy, romaine and semi-head lettuces, cilantro, green onions, kai choy, pak choi, watercress | VC-1 |
+
+Two gallons is about 7.6 liters. Kratky also says the container should be covered or darkened to discourage algae growth.
+
+## A check to run today
+
+1. Divide the liters in your tub at the fill line by the number of plants. If the result is under 3 liters, the typical use above says it will probably run short before harvest. A result from 4 to 8 matches the model system.
+2. Check the crop against the VC-1 list. A crop outside that list, or one that needs more than 2 gallons per plant, is outside what the method was written for.
+3. Draw a pen line at the fill level on day 0. If the water ever sits above the line, something added water.
+4. If the level is dropping below the line, leave it. That is the method working.
+5. If the tub is running dry well before harvest, add about half an inch to an inch of water or half-strength solution, once. For the next crop, use a deeper tub or fewer plants.
+
+An example: a lidded tub that holds 12 liters at the fill line, planted with 3 lettuces, gives 4 liters per plant. That sits at the bottom of the model range of 4 to 8 liters. Plant 6 lettuces in the same tub and each gets 2 liters, which is below the typical use. The arithmetic is the whole check: fewer plants or a bigger tub, not a top-up.
+
+For where Kratky sits next to aerated deep water culture and nutrient film, read [DWC vs. Kratky vs. NFT](/blog/dwc-vs-kratky-vs-nft). The [Kratky method guide](/guides/kratky-method) lists the published limits. Plan the room on [PlantGeo](https://plantgeo.aevani.com/). The [hydroponics catalogue](/products/hydroponics) is a preview, and nothing is for sale yet. If you build light-tight tubs or lids, [applications to sell](/sell) are open.`
 	}
 ];
 
