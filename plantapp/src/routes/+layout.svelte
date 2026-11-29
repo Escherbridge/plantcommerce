@@ -174,7 +174,6 @@
 			children: [
 				{ label: 'Guides', href: '/guides' },
 				{ label: 'Blog', href: '/blog' },
-				{ label: 'News', href: '/news' },
 				{ label: 'FAQs', href: '/faq' }
 			]
 		},
@@ -204,7 +203,6 @@
 		learn: [
 			{ label: 'Guides', href: '/guides' },
 			{ label: 'Field notes', href: '/blog' },
-			{ label: 'News', href: '/news' },
 			{ label: 'FAQs', href: '/faq' }
 		],
 		company: [

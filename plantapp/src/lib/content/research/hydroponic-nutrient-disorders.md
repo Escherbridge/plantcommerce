@@ -18,7 +18,7 @@ lastReviewed: 2026-11-10
 
 # Hydroponic nutrient disorders: check pH and EC first
 
-A deficiency name is often a skipped meter reading. Official nutrition pages already describe the common deficiency patterns, and they also already say pH and EC problems can look like a missing nutrient. This page starts with a meter, not with a color chart we did not open, and not with a single element from a forum post. Official patterns come second, quoted, and they still are not a lab test.
+A deficiency name is often a skipped meter reading. Official nutrition pages already describe the common deficiency patterns, and they also already say pH and EC problems can look like a missing nutrient. Start with a meter, not with a color chart or a single element someone suggested online. Official patterns come second, quoted, and they still are not a lab test.
 
 ## Meter first
 

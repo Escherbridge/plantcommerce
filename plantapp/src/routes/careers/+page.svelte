@@ -13,10 +13,7 @@
 				Careers
 			</p>
 			<h1 class="font-display text-4xl tracking-tight uppercase md:text-5xl">No open roles</h1>
-			<p class="text-lg text-base-content/70">
-				Aevani is not hiring right now. Earlier versions of this page listed roles and benefits that
-				were not real.
-			</p>
+			<p class="text-lg text-base-content/70">Aevani is not hiring right now.</p>
 			<a href="/contact" class="font-display btn tracking-wider uppercase btn-primary"
 				>Contact Aevani</a
 			>

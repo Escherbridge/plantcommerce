@@ -36,7 +36,7 @@ export const lmsCourseDefs: LmsCourseDef[] = [
 		title: 'Hydroponics Field Guide',
 		slug: 'hydroponics-field-guide',
 		description:
-			'Grow your first soil-free crop with confidence — systems, nutrients, pH, and and troubleshooting.',
+			'Grow your first soil-free crop with confidence — systems, nutrients, pH, and troubleshooting.',
 		difficulty: 'beginner',
 		durationEstimate: 120,
 		isFeatured: true,

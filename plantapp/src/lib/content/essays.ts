@@ -544,11 +544,11 @@ Instead of risking live fish to feed new biofilter media, circulate aerated wate
 - **Weeks 2–4:** Watch daily ammonia fall while **nitrite** spikes vivid purple—proof colony one has settled onto your media.
 - **Weeks 4–5, or later in cool water:** Wait until a fresh test dose converts all the way down to **zero ammonia and zero nitrite** within 24 hours, showing measurable **nitrate** instead. Only then transplant greens and introduce hardy fish slowly.
 
-Handle household ammonia with care. Use unscented, additive-free ammonia in a ventilated space, never mix it with bleach or other cleaners, and keep it away from children and pets.
+Use pure ammonia with no detergents, colorants or other additives (FAO). Follow the product label's handling instructions.
 
 ## Before you buy fish
 
-Keeping and raising fish can require a state permit, and some species are restricted in some states. Check with your state fish and wildlife or agriculture department before you stock. Aevani does not sell or ship live animals.
+Keeping and raising fish can require a permit, and some species are restricted in some places. Check with your local or state fish and wildlife authority before you stock. Aevani does not sell or ship live animals.
 
 See detailed cycling tables and startup ratios in our [aquaponic biofilter cycling guide](/guides/aquaponic-biofilter-cycling) and [small-scale aquaponics overview](/guides/small-scale-aquaponics).
 

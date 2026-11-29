@@ -49,7 +49,7 @@ Layout choice still matters, and so does species. See [aquaponic system types](/
 - Do not add fish first to make ammonia. The ammonia spike that follows can be toxic to them.
 - Do not apply SRAC's 3–5 mg/L RAS start-up dose to an aquaponic tank. FAO's target here is 1–2 mg/litre.
 - Do not call the cycle done when nitrate appears. Wait until ammonia and nitrite have fallen.
-- Do not use scented or detergent ammonia. Handle household ammonia in a ventilated space, never mix it with bleach or other cleaners, and keep it away from children and pets.
+- Do not use scented or detergent ammonia. Use pure ammonia with no detergents, colorants or other additives (FAO). Follow the product label's handling instructions.
 - Test more than once. A single reading does not show the cycle.
 - Do not stock a full load on the first safe day. FAO says to start slowly and expect a smaller second spike.
 

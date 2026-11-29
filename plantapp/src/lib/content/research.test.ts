@@ -482,6 +482,10 @@ describe('guide copy carries no drafting notes', () => {
 			expect(visible, slug).not.toMatch(
 				/ready to set up or tune your bench|apply at \[sell on aevani\]/i
 			);
+			const paragraphs = visible.trim().split(/\n\s*\n/);
+			const last = paragraphs[paragraphs.length - 1].trim();
+			expect(visible, slug).not.toMatch(/\S {2,}\S/);
+			expect(last, slug).toMatch(/[.!?”"*)]$/);
 			const lead = visible.split('\n').find((line) => /^[A-Z“"*]/.test(line) && line.length > 120)!;
 			expect(lead.trimEnd(), slug).toMatch(/[.!?”"*)]$/);
 		}

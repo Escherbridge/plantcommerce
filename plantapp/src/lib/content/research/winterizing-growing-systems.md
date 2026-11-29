@@ -74,7 +74,7 @@ No official page reviewed here gave a drain-and-store procedure for a nutrient-f
 
 Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
-The useful next step is to vent the structure on a bright late-winter day, drain the irrigation, and bring the clay inside  or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
+The useful next step is to vent the structure on a bright late-winter day, drain the irrigation, and bring the clay inside, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

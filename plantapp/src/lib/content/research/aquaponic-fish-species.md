@@ -45,12 +45,12 @@ Layout and start-up sit on [aquaponic system types](/guides/aquaponic-system-typ
 - Do not choose tilapia only because it is the common choice. Check it against your water temperature first; the cold-water column starts at 10 °C.
 - Do not treat the 18–30 °C compromise as if it included trout.
 - Keep fish biomass within FAO's tank limits, whatever a warm-water chart suggests.
-- Never release leftover fish into a local waterway (FAO).
+- Never release leftover fish into a local waterway. FAO warns against releasing exotic species.
 - Remember that trout need tighter ammonia, nitrite, and dissolved-oxygen levels.
 
 ## Before you buy fish
 
-Keeping and raising fish can require a state permit, and some species are restricted in some states. Check with your state fish and wildlife or agriculture department before you stock. Aevani does not sell or ship live animals.
+Keeping and raising fish can require a permit, and some species are restricted in some places. Check with your local or state fish and wildlife authority before you stock. Aevani does not sell or ship live animals.
 
 ## What to do with the usual questions
 

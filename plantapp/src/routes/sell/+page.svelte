@@ -116,6 +116,9 @@
 					or stock orchard and raised-bed hardware, tell us what you grow or make below. We follow
 					up directly by email.
 				</p>
+				<p class="max-w-2xl text-base text-base-content/70">
+					Checkout and seller payouts are not open yet.
+				</p>
 				<div class="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
 					<div class="rounded-xl border border-base-300 bg-base-200/50 p-3">
 						<p class="font-display text-xl font-bold">8% flat</p>
