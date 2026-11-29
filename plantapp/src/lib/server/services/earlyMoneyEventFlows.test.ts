@@ -82,7 +82,7 @@ describe.skipIf(!databaseUrl)(
 		});
 
 		/** A buyer's cart of one seller-owned product reached via an affiliate link, and a Checkout Session for it. */
-		async function startCheckout() {
+		async function startCheckout(options: { guest?: boolean } = {}) {
 			for (const userId of ['buyer', 'aff', 'seller-user']) {
 				await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES (${userId}, ${userId}, ${userId + '@example.com'}, 'x')`;
 			}
@@ -96,11 +96,16 @@ describe.skipIf(!databaseUrl)(
 			const [link] =
 				await sql`INSERT INTO affiliate_link (affiliate_id, product_id, link_code, original_url, affiliate_url)
 			VALUES (${affiliate.id}, 1, 'L1', '/p', '/p?a=1') RETURNING id`;
-			const [cart] =
-				await sql`INSERT INTO cart (user_id, affiliate_link_id) VALUES ('buyer', ${link.id}) RETURNING id`;
+			const [cart] = options.guest
+				? await sql`INSERT INTO cart (session_id, affiliate_link_id) VALUES ('guest-session', ${link.id}) RETURNING id`
+				: await sql`INSERT INTO cart (user_id, affiliate_link_id) VALUES ('buyer', ${link.id}) RETURNING id`;
 			await sql`INSERT INTO cart_item (cart_id, product_id, quantity, unit_price) VALUES (${cart.id}, 1, 1, '100.00')`;
 			const { CheckoutPaymentService } = await import('./checkoutPayment');
-			await CheckoutPaymentService.createOrReuseSession({ kind: 'user', userId: 'buyer' });
+			await CheckoutPaymentService.createOrReuseSession(
+				options.guest
+					? { kind: 'guest', guestCartSessionId: 'guest-session' }
+					: { kind: 'user', userId: 'buyer' }
+			);
 			const [draft] = await sql`SELECT reference FROM checkout_draft`;
 			const [attempt] = await sql`SELECT amount_minor::int AS amount FROM checkout_payment_attempt`;
 			return { reference: draft.reference as string, totalMinor: attempt.amount as number };
@@ -111,14 +116,14 @@ describe.skipIf(!databaseUrl)(
 			return webhook.processVerifiedEvent(event as never, Buffer.from(JSON.stringify(event)));
 		};
 
-		const payTheSession = (totalMinor: number) => {
+		const payTheSession = (totalMinor: number, email = 'buyer@example.com') => {
 			sessions.set('cs_early_1', {
 				...sessions.get('cs_early_1'),
 				payment_status: 'paid',
 				amount_total: totalMinor,
 				payment_intent: { id: 'pi_early', latest_charge: 'ch_early' },
 				customer_details: {
-					email: 'buyer@example.com',
+					email,
 					name: 'Buyer',
 					address: {
 						line1: '1 Main St',
@@ -221,6 +226,42 @@ describe.skipIf(!databaseUrl)(
 					sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event WHERE event_type = 'reversed'`
 				)
 			).toBe(1);
+		});
+
+		it.each([
+			['a stranger', 'someone@else.com', true],
+			['the affiliate, any capitals', 'Aff@Example.com', false],
+			['the affiliate with a +tag', 'aff+shop@example.com', false]
+		])('a guest checkout by %s %s an affiliate commission', async (_who, email, paid) => {
+			const { totalMinor } = await startCheckout({ guest: true });
+			await payTheSession(totalMinor, email);
+
+			expect(await count(sql`SELECT count(*)::int AS n FROM "order"`)).toBe(1);
+			expect(
+				await count(sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event`)
+			).toBe(paid ? 1 : 0);
+			const [order] = await sql`SELECT affiliate_commission::text AS commission FROM "order"`;
+			expect(Number(order.commission) > 0).toBe(paid);
+		});
+
+		it('a Stripe retry of one event id rendered differently is a replay: 2xx, applied once', async () => {
+			const { totalMinor } = await startCheckout();
+			await payTheSession(totalMinor);
+			const refund = { id: 'ch_early', payment_intent: 'pi_early', amount_refunded: totalMinor };
+			expect(await send('evt_refund_once', 'charge.refunded', refund)).toBe('processed');
+			const reversals = () =>
+				count(
+					sql`SELECT count(*)::int AS n FROM seller_earning_event WHERE event_type = 'reversed' AND reason_code = 'refund'`
+				);
+			expect(await reversals()).toBe(1);
+
+			const rerendered = { ...refund, api_version_only_field: { shape: 'changed' } };
+			expect(await send('evt_refund_once', 'charge.refunded', rerendered)).toBe('already_complete');
+			expect(await reversals()).toBe(1);
+			// The same id under a different event type is not a replay.
+			await expect(send('evt_refund_once', 'charge.dispute.closed', rerendered)).rejects.toThrow(
+				/different event type/
+			);
 		});
 
 		it('a full refund that arrives before the order exists is applied when the order is created', async () => {
