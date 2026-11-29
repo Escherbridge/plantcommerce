@@ -21,17 +21,20 @@ Every post, guide, newsletter and social caption must pass these before publishi
 
 ## 3. Product claims match the live state
 Check before every publish. As of 2026-11-29:
+- Verify the live site on publish day; `.env.example` shows only the default, not production.
 - Checkout is OFF (`SECURE_CHECKOUT_ENABLED` off). Nothing is for sale (`plantapp/src/lib/content/prelaunchPolicy.ts`).
 - The catalogue is a preview of example listings. Aevani does not sell or ship live animals or live plants (`plantapp/src/lib/catalog/placeholderListing.ts`).
 - Seller payouts are unproven end to end. The affiliate programme is not open.
-- Posts about buying, payouts, returns or the affiliate programme are GATED until the matching feature is live and proven. Seller-fee explainers may run now if written in the future tense and marked pre-launch.
+- ALLOWED now: seller-side templates (listing, returns, warranty checklists) and seller-fee explainers, written in the future tense with a visible pre-launch note ("Checkout and payouts are not live yet").
+- GATED until live and proven: buyer-facing buying and returns posts, any payout-timing post, and anything describing the affiliate programme.
 
 ## 4. Fee facts (exact wording)
+Per the current draft agreement (template, pending counsel). Before any post states a payout figure, reconcile `VENDOR-AGREEMENT.md` 1.7 (Payment Processor fees deducted from Payout) with 4.1 (card processing included in the 8%).
 - Seller fee: 8% of the item price only. Card processing included; no listing, monthly or ad fees (`VENDOR-AGREEMENT.md` 4.1).
 - Shipping passes 100% to the seller; the fee is never charged on shipping or tax (1.4, 4.2).
 - Refunds (including refunded shipping), reversals and chargebacks come out of the seller's payout (4.2, 4.5).
-- Worked examples use one stated basis, e.g. "$35 item + $5 shipping: fee $2.80; seller receives $37.20 before any refund" (review H2).
-- Affiliate (brief values, configuration only): 2.5% commission, 60-day attribution, $50 minimum, 14-day hold after delivery. `AFFILIATE-AGREEMENT.md` currently says no rate, window or minimum is set (3.1, 4.1, 5.4). Do not publish these numbers until the published agreement states them.
+- Worked examples use one stated basis, e.g. "$35 item + $5 shipping: fee $2.80; seller receives $37.20 before any refund and before processor fees on refunds (4.5)".
+- Affiliate: the owner decided on 2026-11-28 on 2.5% commission, 60-day attribution, $50 payout minimum and a 14-day hold after delivery, and these are set as variables on the live service. The repo's code leaves them unset by default, test fixtures use other values, `AFFILIATE-AGREEMENT.md` 1.6, 1.9, 3.1, 4.1 and 5.4 state no rate, window or minimum, and `conductor/product.md:32` ("30-day") is stale. Publish none of these numbers until the published agreement states them.
 - Never write "you keep 92%" or any present-tense payout statement.
 
 ## 5. Sources
@@ -58,7 +61,7 @@ Check before every publish. As of 2026-11-29:
 - [ ] Fee wording matches §4 exactly; one basis per worked example.
 - [ ] Every external link fetched today, returns 200, and supports the sentence that cites it.
 - [ ] Food-safety, fish-legality and chemical-rate lines have a primary source and jurisdiction.
-- [ ] Search the text for: "invent", "labeled", "this page", "not opened", "we tested", "you keep", "guaranteed", "no exceptions". Zero hits.
+- [ ] Search the text for: "invent", "labeled", "not opened", "we tested", "you keep", "guaranteed", "no exceptions", "always", "every". Each hit of "always" or "every" is sourced or rewritten; zero hits for the rest.
 - [ ] Every CTA clicked; it lands on a working page that does what the CTA says.
 - [ ] Title under 60 characters for the document title; meta description under 160.
 - [ ] A second person (or a review agent in a separate context) has read it against this list; verdict recorded in the PR.

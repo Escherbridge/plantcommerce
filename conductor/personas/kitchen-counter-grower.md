@@ -23,12 +23,18 @@ Get a first harvest without a failure that makes them quit; know what to buy and
 - **Hypothesis:** meal-prep calendars; reading nutrition labels; dish-washing routines (cleaning schedules).
 
 ## Vocabulary
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 Uses: "easy", "low maintenance", "how often", "is it safe to eat", "smells off", "slimy". Does not yet use: EC, DLI, dissolved oxygen. Translate these the first time, every time.
 
 ## Fears and distrust
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 Fears: mould, slime, bugs in the kitchen, electricity near water, wasting money on a gadget. Distrusts: "set and forget", yield promises, influencer unboxings, anything that hides the running costs (lights, nutrients).
 
 ## What would make them share a post
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 A one-page printable they can stick on the fridge; a "first four weeks" timeline that matched what happened; a post that saved them from a mistake (for example, filling a Kratky tub to the brim).
 
 ## Product facts that matter

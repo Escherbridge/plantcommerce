@@ -23,12 +23,18 @@ Find accurate, citable material for lessons; recommend equipment without comprom
 - **School admin (hypothesis):** purchase orders, approved-vendor lists, fiscal-year budgets.
 
 ## Vocabulary
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 "Standards-aligned", "hands-on", "lab", "rubric", "PO", "disclosure". Wants sources a student could cite.
 
 ## Fears and distrust
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 Fears: looking like a salesperson to parents; recommending something unsafe for students; being associated with false claims. Distrusts: income talk, "passive income", hype.
 
 ## What would make them share a post
+*Hypothesis: not yet evidenced by the repo; test it.*
+
 A printable log or worksheet usable in class; a sourced explainer with clear citations; a plain disclosure template.
 
 ## Product facts that matter
