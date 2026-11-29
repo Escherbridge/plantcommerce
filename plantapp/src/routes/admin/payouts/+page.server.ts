@@ -3,9 +3,12 @@ import type { Actions, PageServerLoad } from './$types';
 import { getStripeClient } from '$lib/server/stripe';
 import { requireAdminUser } from '$lib/server/adminGuard';
 import {
+	absorbOldSellerDebt,
 	approveAffiliateBatch,
+	approveSellerTransfers,
+	previewSellerTransfers,
 	runAffiliateBatch,
-	runSellerTransfers
+	sellerDebtAbsorbDays
 } from '$lib/server/services/payoutJobs';
 import { affiliateBatchGate, sellerTransferGate } from '$lib/server/services/payoutExecution';
 import { describeBatchReason, loadPayoutConsole } from '$lib/server/services/payoutConsole';
@@ -27,7 +30,14 @@ function stripeIfReady(ready: boolean) {
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdminUser(locals.user);
 	const consoleData = await loadPayoutConsole();
+	const sellerTransfers = await previewSellerTransfers();
 	return {
+		sellerTransfers: {
+			count: sellerTransfers.count,
+			totalMinor: sellerTransfers.totalMinor,
+			total: formatMinor(sellerTransfers.totalMinor)
+		},
+		absorbDays: sellerDebtAbsorbDays(env),
 		summary: null as string | null,
 		pending: formatMinor(consoleData.buckets.pendingMinor),
 		held: formatMinor(consoleData.buckets.heldMinor),
@@ -105,12 +115,36 @@ export const actions: Actions = {
 			summary: `Hold check finished. Orders marked delivered: ${result.delivered}. Earnings released: ${result.released}.`
 		};
 	},
-	transfers: async ({ locals }) => {
-		requireAdminUser(locals.user);
+	// The total the admin was shown rides along; a changed total voids the approval (see approveSellerTransfers).
+	transfers: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const expectedTotalMinor = Number((await request.formData()).get('expectedTotalMinor'));
+		if (!Number.isSafeInteger(expectedTotalMinor) || expectedTotalMinor < 0) {
+			return fail(400, { summary: 'Reload the page and approve the total shown.' });
+		}
 		const ready = sellerTransferGate(env) === 'ready';
-		const result = await runSellerTransfers(env, stripeIfReady(ready));
+		const result = await approveSellerTransfers(env, stripeIfReady(ready), {
+			approvedBy: actor.id,
+			expectedTotalMinor
+		});
+		if (result.reason === 'needs_approval') {
+			return {
+				summary:
+					'The total changed since this page loaded, so nothing was sent. Review the new total and approve again.'
+			};
+		}
+		if (result.reason === 'float_blocked') {
+			return { summary: 'Nothing was sent: the platform balance is below the float.' };
+		}
 		if (result.skipped) return { summary: 'Seller transfers did not run.' };
 		return { summary: `Seller transfers created: ${result.transferred}.` };
+	},
+	absorbDebt: async ({ locals }) => {
+		requireAdminUser(locals.user);
+		const result = await absorbOldSellerDebt(env);
+		return {
+			summary: `Debt written off: ${formatMinor(result.absorbedMinor)} across ${result.sellers} seller${result.sellers === 1 ? '' : 's'}.`
+		};
 	},
 	batch: async ({ locals }) => {
 		requireAdminUser(locals.user);
@@ -170,13 +204,19 @@ export const actions: Actions = {
 		return { summary: 'Refund assigned. The sellers on those lines were adjusted.' };
 	},
 	approve: async ({ request, locals }) => {
-		requireAdminUser(locals.user);
+		const actor = requireAdminUser(locals.user);
 		const batchId = (await request.formData()).get('batchId');
 		if (typeof batchId !== 'string' || batchId.length === 0) {
 			return { summary: 'No batch was selected.' };
 		}
 		const ready = affiliateBatchGate(env).action === 'pay';
-		const result = await approveAffiliateBatch(batchId, env, stripeIfReady(ready));
+		const result = await approveAffiliateBatch(
+			batchId,
+			env,
+			stripeIfReady(ready),
+			new Date(),
+			actor.id
+		);
 		if (result.reason === 'needs_approval') {
 			return {
 				summary:

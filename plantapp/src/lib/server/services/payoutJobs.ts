@@ -3,7 +3,12 @@ import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { AffiliateCommissionService } from './affiliateCommission';
-import { earningBalance, loadEarningEvents, sellerNettableDebtMinor } from './sellerLedgerBalance';
+import {
+	earningBalance,
+	loadEarningEvents,
+	sellerNettableDebtMinor,
+	type StoredLedgerEvent
+} from './sellerLedgerBalance';
 import {
 	affiliateBatchGate,
 	payableBalance,
@@ -226,10 +231,13 @@ async function resumablePayMinor(
 	return { maxPayMinor: earning.netMinor - reversedMinor - debtSettledMinor, debtSettledMinor };
 }
 
+export type SellerTransferApproval = { approvedBy: string };
+
 /** Pay released seller earnings. Claim-then-send: a pending row under the idempotency key exists before Stripe is called. */
 export async function runSellerTransfers(
 	source: Record<string, string | undefined>,
-	client: TransferClient | null
+	client: TransferClient | null,
+	approval: SellerTransferApproval | null = null
 ): Promise<{ skipped: boolean; reason: string; transferred: number }> {
 	const gate = sellerTransferGate(source);
 	if (gate !== 'ready') return { skipped: true, reason: gate, transferred: 0 };
@@ -385,6 +393,8 @@ export async function runSellerTransfers(
 				failureReason: plan.permanent ? 'not_payable' : null,
 				idempotencyKey,
 				sourceTransaction: stripeChargeId,
+				approvedBy: approval?.approvedBy ?? null,
+				approvedAt: approval ? sql`now()` : null,
 				createdAt: sql`now()`,
 				updatedAt: sql`now()`
 			});
@@ -729,37 +739,49 @@ export async function payApprovedAffiliateBatch(
 		.limit(1);
 	if (!payout) return 'not_approved';
 
-	const events = await db
-		.select({
-			commissionId: table.affiliateCommissionLedgerEvent.commissionId,
-			eventType: table.affiliateCommissionLedgerEvent.eventType,
-			amountDeltaMinor: table.affiliateCommissionLedgerEvent.amountDeltaMinor,
-			payoutId: table.affiliateCommissionLedgerEvent.payoutId
-		})
-		.from(table.affiliateCommissionLedgerEvent)
-		.innerJoin(
-			table.affiliateCommissionLedger,
-			eq(table.affiliateCommissionLedgerEvent.commissionId, table.affiliateCommissionLedger.id)
-		)
-		.where(eq(table.affiliateCommissionLedger.affiliateId, payout.affiliateId));
-	const claimed = new Set(
-		events
-			.filter((event) => event.eventType === 'payable' && event.payoutId === payout.id)
-			.map((event) => event.commissionId)
-	);
-	const dueIds: string[] = [];
-	// Every claimed commission gets a line, including ones whose net fell to zero or below after the claim.
-	const batchLines: { commissionId: string; sentMinor: number }[] = [];
-	let dueMinor = 0;
-	for (const commissionId of claimed) {
-		const own = events.filter((event) => event.commissionId === commissionId);
-		if (own.some((event) => event.eventType === 'paid')) continue;
-		const net = own.reduce((sum, event) => sum + event.amountDeltaMinor, 0);
-		batchLines.push({ commissionId, sentMinor: Math.max(net, 0) });
-		if (net <= 0) continue;
-		dueIds.push(commissionId);
-		dueMinor += net;
-	}
+	// Read through `executor` so the claim can re-read under the payout-account lock (a refund may land in between).
+	const loadDue = async (executor: any) => {
+		const events: {
+			commissionId: string;
+			eventType: string;
+			amountDeltaMinor: number;
+			payoutId: string | null;
+		}[] = await executor
+			.select({
+				commissionId: table.affiliateCommissionLedgerEvent.commissionId,
+				eventType: table.affiliateCommissionLedgerEvent.eventType,
+				amountDeltaMinor: table.affiliateCommissionLedgerEvent.amountDeltaMinor,
+				payoutId: table.affiliateCommissionLedgerEvent.payoutId
+			})
+			.from(table.affiliateCommissionLedgerEvent)
+			.innerJoin(
+				table.affiliateCommissionLedger,
+				eq(table.affiliateCommissionLedgerEvent.commissionId, table.affiliateCommissionLedger.id)
+			)
+			.where(eq(table.affiliateCommissionLedger.affiliateId, payout.affiliateId));
+		const claimedIds = new Set(
+			events
+				.filter((event) => event.eventType === 'payable' && event.payoutId === payout.id)
+				.map((event) => event.commissionId)
+		);
+		const dueIds: string[] = [];
+		// Every claimed commission gets a line, including ones whose net fell to zero or below after the claim.
+		const batchLines: { commissionId: string; sentMinor: number }[] = [];
+		let dueMinor = 0;
+		for (const commissionId of claimedIds) {
+			const own = events.filter((event) => event.commissionId === commissionId);
+			if (own.some((event) => event.eventType === 'paid')) continue;
+			const net = own.reduce((sum, event) => sum + event.amountDeltaMinor, 0);
+			batchLines.push({ commissionId, sentMinor: Math.max(net, 0) });
+			if (net <= 0) continue;
+			dueIds.push(commissionId);
+			dueMinor += net;
+		}
+		return { dueIds, batchLines, dueMinor };
+	};
+	const initial = await loadDue(db);
+	let dueIds = initial.dueIds;
+	const dueMinor = initial.dueMinor;
 
 	const [account] = await db
 		.select({
@@ -822,8 +844,14 @@ export async function payApprovedAffiliateBatch(
 				.from(table.payoutAccount)
 				.where(eq(table.payoutAccount.affiliateId, payout.affiliateId))
 				.for('update');
+			// The lines and the due total are re-read under the lock: what is sent is what is owed now.
+			const fresh = await loadDue(tx);
+			const lockedDueCappedMinor = Math.min(
+				fresh.dueMinor,
+				batch.totalMinor - batch.creditPlannedMinor
+			);
 			const balanceMinor = await affiliateBalanceMinor(tx, payout.affiliateId, batch.currency);
-			const debtAppliedMinor = Math.min(Math.max(balanceMinor, 0), dueCappedMinor);
+			const debtAppliedMinor = Math.min(Math.max(balanceMinor, 0), lockedDueCappedMinor);
 			// A negative balance is owed to the affiliate. The batch carries exactly the credit that was approved with it;
 			// if what is available to it changed since, it goes back to approval instead of sending a different number.
 			const availableCreditMinor = Math.max(
@@ -836,7 +864,7 @@ export async function payApprovedAffiliateBatch(
 					.update(table.affiliatePayoutBatch)
 					.set({
 						status: 'pending_approval',
-						totalMinor: dueCappedMinor + availableCreditMinor,
+						totalMinor: lockedDueCappedMinor + availableCreditMinor,
 						creditPlannedMinor: availableCreditMinor,
 						approvedAt: null,
 						blockedReason: 'credit_changed',
@@ -853,19 +881,19 @@ export async function payApprovedAffiliateBatch(
 			const creditAppliedMinor = batch.creditPlannedMinor;
 			// Fix what each commission contributes before any money moves; debt is measured against these rows.
 			const lineRows =
-				batchLines.length === 0
+				fresh.batchLines.length === 0
 					? []
 					: await tx
 							.insert(table.affiliatePayoutBatchLine)
-							.values(batchLines.map((line) => ({ batchId, ...line })))
+							.values(fresh.batchLines.map((line) => ({ batchId, ...line })))
 							.onConflictDoNothing()
 							.returning({ commissionId: table.affiliatePayoutBatchLine.commissionId });
-			if (batchLines.length > 0 && lineRows.length === 0) return null;
+			if (fresh.batchLines.length > 0 && lineRows.length === 0) return null;
 			const rows = await tx
 				.update(table.affiliatePayoutBatch)
 				.set({
 					status: 'sending',
-					sendAmountMinor: dueCappedMinor - debtAppliedMinor + creditAppliedMinor,
+					sendAmountMinor: lockedDueCappedMinor - debtAppliedMinor + creditAppliedMinor,
 					debtAppliedMinor,
 					creditAppliedMinor,
 					blockedReason: null,
@@ -882,11 +910,15 @@ export async function payApprovedAffiliateBatch(
 				.returning({ id: table.affiliatePayoutBatch.id });
 			return rows.length === 0
 				? null
-				: { amountMinor: dueCappedMinor - debtAppliedMinor + creditAppliedMinor };
+				: {
+						amountMinor: lockedDueCappedMinor - debtAppliedMinor + creditAppliedMinor,
+						dueIds: fresh.dueIds
+					};
 		});
 		if (claimed === 'reapprove') return 'needs_approval';
 		if (!claimed) return 'not_approved';
 		amountMinor = claimed.amountMinor;
+		dueIds = claimed.dueIds;
 		if (amountMinor <= 0) {
 			// The affiliate's debt absorbed this whole batch: close the commissions, send nothing.
 			await db.transaction(async (tx) => {
@@ -1061,11 +1093,18 @@ export async function approveAffiliateBatch(
 	batchId: string,
 	source: Record<string, string | undefined>,
 	client: AffiliateTransferClient | null,
-	now = new Date()
+	now = new Date(),
+	approvedBy: string | null = null
 ): Promise<{ paid: boolean; reason: string }> {
 	const approved = await db
 		.update(table.affiliatePayoutBatch)
-		.set({ status: 'approved', approvedAt: sql`now()`, blockedReason: null, blockedAt: null })
+		.set({
+			status: 'approved',
+			approvedAt: sql`now()`,
+			approvedBy,
+			blockedReason: null,
+			blockedAt: null
+		})
 		.where(
 			and(
 				eq(table.affiliatePayoutBatch.id, batchId),
@@ -1079,4 +1118,265 @@ export async function approveAffiliateBatch(
 	}
 	const outcome = await payApprovedAffiliateBatch(client, batchId, now, source);
 	return { paid: outcome === 'paid', reason: outcome };
+}
+
+type SellerTransferPreview = {
+	count: number;
+	totalMinor: number;
+	byCurrency: { currency: string; totalMinor: number }[];
+};
+
+/**
+ * What a seller-transfer run would try to pay: released earnings with no transfer row yet, an active destination, a
+ * charge to draw from and no open refund or dispute hold. The total is each earning's net (before debt netting), so it
+ * is an upper bound of what is sent; the admin approves exactly this number.
+ */
+export async function previewSellerTransfers(): Promise<SellerTransferPreview> {
+	const released: {
+		earningId: string;
+		sellerId: number;
+		netMinor: number;
+		currency: string;
+		orderId: number;
+	}[] = await db
+		.select({
+			earningId: table.sellerEarning.id,
+			sellerId: table.sellerEarning.sellerId,
+			netMinor: table.sellerEarning.netMinor,
+			currency: table.sellerEarning.currency,
+			orderId: table.sellerEarning.orderId
+		})
+		.from(table.sellerEarningEvent)
+		.innerJoin(table.sellerEarning, eq(table.sellerEarningEvent.earningId, table.sellerEarning.id))
+		.where(eq(table.sellerEarningEvent.eventType, 'released'));
+	const preview: SellerTransferPreview = { count: 0, totalMinor: 0, byCurrency: [] };
+	if (released.length === 0) return preview;
+	const sent = new Set(
+		(
+			await db
+				.select({ key: table.payoutTransfer.idempotencyKey })
+				.from(table.payoutTransfer)
+				.where(
+					inArray(
+						table.payoutTransfer.idempotencyKey,
+						released.map((row) => `seller-transfer:${row.earningId}`)
+					)
+				)
+		).map((row) => row.key)
+	);
+	const accounts = await db
+		.select({
+			sellerId: table.payoutAccount.sellerId,
+			stripeAccountId: table.payoutAccount.stripeAccountId,
+			transfersActive: table.payoutAccount.transfersActive
+		})
+		.from(table.payoutAccount)
+		.where(
+			inArray(
+				table.payoutAccount.sellerId,
+				released.map((row) => row.sellerId)
+			)
+		);
+	const payable = new Set(
+		accounts.filter((row) => row.stripeAccountId && row.transfersActive).map((row) => row.sellerId)
+	);
+	const orderIds = [...new Set(released.map((row) => row.orderId))];
+	const charged = new Set(
+		(
+			await db
+				.select({ id: table.order.id, chargeId: table.order.stripeChargeId })
+				.from(table.order)
+				.where(inArray(table.order.id, orderIds))
+		)
+			.filter((row) => row.chargeId)
+			.map((row) => row.id)
+	);
+	const held = new Set(
+		(
+			await db
+				.select({ orderId: table.orderBalanceHold.orderId })
+				.from(table.orderBalanceHold)
+				.where(
+					and(
+						inArray(table.orderBalanceHold.orderId, orderIds),
+						eq(table.orderBalanceHold.status, 'open')
+					)
+				)
+		).map((row) => row.orderId)
+	);
+	const totals = new Map<string, number>();
+	for (const row of released) {
+		if (sent.has(`seller-transfer:${row.earningId}`) || held.has(row.orderId)) continue;
+		if (!payable.has(row.sellerId) || !charged.has(row.orderId)) continue;
+		preview.count += 1;
+		preview.totalMinor += row.netMinor;
+		totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.netMinor);
+	}
+	preview.byCurrency = [...totals].map(([currency, totalMinor]) => ({ currency, totalMinor }));
+	return preview;
+}
+
+/**
+ * Seller transfers go through the same gates as an affiliate batch: an admin approves the exact total they were shown
+ * (a changed total voids the approval, nothing is sent), and the Stripe AVAILABLE balance must cover it above the float
+ * (`affiliateFloatAllows`, `AFFILIATE_PAYOUT_FLOAT_MINOR`). The approver is stored on every transfer row it creates.
+ */
+export async function approveSellerTransfers(
+	source: Record<string, string | undefined>,
+	client: AffiliateTransferClient | null,
+	input: { approvedBy: string; expectedTotalMinor: number }
+): Promise<{ skipped: boolean; reason: string; transferred: number }> {
+	const gate = sellerTransferGate(source);
+	if (gate !== 'ready') return { skipped: true, reason: gate, transferred: 0 };
+	if (!client) return { skipped: true, reason: 'no_client', transferred: 0 };
+	const preview = await previewSellerTransfers();
+	if (preview.totalMinor !== input.expectedTotalMinor) {
+		return { skipped: true, reason: 'needs_approval', transferred: 0 };
+	}
+	if (preview.count === 0) return { skipped: false, reason: 'nothing_due', transferred: 0 };
+	const floatMinor = readOptionalMinor(source, 'AFFILIATE_PAYOUT_FLOAT_MINOR');
+	if (floatMinor === null) return { skipped: true, reason: 'float_blocked', transferred: 0 };
+	for (const part of preview.byCurrency) {
+		const allowed = await affiliateFloatAllows(client, {
+			currency: part.currency,
+			sendMinor: part.totalMinor,
+			floatMinor
+		});
+		if (!allowed) return { skipped: true, reason: 'float_blocked', transferred: 0 };
+	}
+	return runSellerTransfers(source, client, { approvedBy: input.approvedBy });
+}
+
+/** Days after which seller debt is absorbed by the store; unset or invalid means the owner's 180. */
+export function sellerDebtAbsorbDays(source: Record<string, string | undefined>): number {
+	const days = Number(source.PAYOUT_SELLER_DEBT_ABSORB_DAYS);
+	return Number.isInteger(days) && days > 0 ? days : 180;
+}
+
+type DatedEvent = StoredLedgerEvent & { createdAt: Date };
+
+/**
+ * Write off seller debt older than the absorb window. Per seller and currency, under the earning row locks, the debt
+ * that is both still owed and made of events older than the cutoff is cancelled by negative `debt` events with reason
+ * `debt_absorbed`, spread over the earnings that carry it. A seller with released earnings still waiting to be paid is
+ * skipped (the next transfer nets that debt). Idempotent: earlier absorptions count as old, so a rerun finds nothing.
+ */
+export async function absorbOldSellerDebt(
+	source: Record<string, string | undefined>,
+	now = new Date()
+): Promise<{ absorbedMinor: number; sellers: number }> {
+	const cutoff = new Date(now.getTime() - sellerDebtAbsorbDays(source) * 24 * 60 * 60 * 1000);
+	const groups: { sellerId: number; currency: string }[] = await db
+		.selectDistinct({
+			sellerId: table.sellerEarning.sellerId,
+			currency: table.sellerEarningEvent.currency
+		})
+		.from(table.sellerEarningEvent)
+		.innerJoin(table.sellerEarning, eq(table.sellerEarningEvent.earningId, table.sellerEarning.id))
+		.where(
+			and(
+				eq(table.sellerEarningEvent.eventType, 'debt'),
+				sql`${table.sellerEarningEvent.createdAt} < ${cutoff.toISOString()}::timestamptz`
+			)
+		);
+	let absorbedMinor = 0;
+	let sellers = 0;
+	for (const group of groups) {
+		const absorbed = await db.transaction(async (tx) => {
+			const earnings = await tx
+				.select({ id: table.sellerEarning.id })
+				.from(table.sellerEarning)
+				.where(
+					and(
+						eq(table.sellerEarning.sellerId, group.sellerId),
+						eq(table.sellerEarning.currency, group.currency)
+					)
+				)
+				.orderBy(table.sellerEarning.id)
+				.for('update');
+			const byEarning = new Map<string, DatedEvent[]>();
+			const awaitingPayment: string[] = [];
+			for (const earning of earnings) {
+				const rows: DatedEvent[] = await tx
+					.select({
+						earningId: table.sellerEarningEvent.earningId,
+						eventType: table.sellerEarningEvent.eventType,
+						amountDeltaMinor: table.sellerEarningEvent.amountDeltaMinor,
+						reasonCode: table.sellerEarningEvent.reasonCode,
+						eventReference: table.sellerEarningEvent.eventReference,
+						creditsReference: table.sellerEarningEvent.creditsReference,
+						stripeReversalId: table.sellerEarningEvent.stripeReversalId,
+						createdAt: table.sellerEarningEvent.createdAt
+					})
+					.from(table.sellerEarningEvent)
+					.where(eq(table.sellerEarningEvent.earningId, earning.id));
+				byEarning.set(earning.id, rows);
+				if (rows.some((row) => row.eventType === 'released')) awaitingPayment.push(earning.id);
+			}
+			if (awaitingPayment.length > 0) {
+				const sent = await tx
+					.select({ key: table.payoutTransfer.idempotencyKey })
+					.from(table.payoutTransfer)
+					.where(
+						inArray(
+							table.payoutTransfer.idempotencyKey,
+							awaitingPayment.map((id) => `seller-transfer:${id}`)
+						)
+					);
+				const [account] = await tx
+					.select({ id: table.payoutAccount.id })
+					.from(table.payoutAccount)
+					.where(
+						and(
+							eq(table.payoutAccount.sellerId, group.sellerId),
+							eq(table.payoutAccount.transfersActive, true)
+						)
+					)
+					.limit(1);
+				// A payable seller's next transfer nets this debt; one who cannot be paid is exactly who is written off.
+				if (account && sent.length < awaitingPayment.length) return 0;
+			}
+			const lists = [...byEarning.values()];
+			const owedMinor = lists.reduce(
+				(sum, list) => sum + earningBalance(list).nettableDebtMinor,
+				0
+			);
+			// Old = created before the cutoff, plus every earlier absorption (so absorbed debt is never counted twice).
+			const oldOwedMinor = lists.reduce(
+				(sum, list) =>
+					sum +
+					earningBalance(
+						list.filter((event) => event.createdAt < cutoff || event.reasonCode === 'debt_absorbed')
+					).nettableDebtMinor,
+				0
+			);
+			let remaining = Math.min(owedMinor, oldOwedMinor);
+			if (remaining <= 0) return 0;
+			const total = remaining;
+			for (const earning of earnings) {
+				if (remaining <= 0) break;
+				const list = byEarning.get(earning.id) ?? [];
+				const take = Math.min(remaining, Math.max(earningBalance(list).nettableDebtMinor, 0));
+				if (take <= 0) continue;
+				const earlier = list.filter((event) => event.reasonCode === 'debt_absorbed').length;
+				await tx.insert(table.sellerEarningEvent).values({
+					id: crypto.randomUUID(),
+					earningId: earning.id,
+					eventType: 'debt',
+					amountDeltaMinor: -take,
+					currency: group.currency,
+					eventReference: `seller-earning:${earning.id}:debt-absorbed:${earlier + 1}`,
+					reasonCode: 'debt_absorbed',
+					createdAt: now
+				});
+				remaining -= take;
+			}
+			return total - remaining;
+		});
+		if (absorbed > 0) {
+			absorbedMinor += absorbed;
+			sellers += 1;
+		}
+	}
+	return { absorbedMinor, sellers };
 }
