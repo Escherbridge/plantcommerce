@@ -40,7 +40,7 @@ export const relatedGuideNotes = [
 	}
 ] as const;
 
-export const writingSitemapPaths = ['/news', '/feed.xml'] as const;
+export const writingSitemapPaths = ['/feed.xml'] as const;
 
 export function relatedEssays(slug: string): CornerstoneEssay[] {
 	return cornerstoneEssays.filter((essay) => essay.slug !== slug);

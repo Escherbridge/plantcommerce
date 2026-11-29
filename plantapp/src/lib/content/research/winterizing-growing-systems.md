@@ -20,7 +20,7 @@ lastReviewed: 2026-11-10
 
 A hoop house can burn a crop and freeze a pipe in the same week. Official cold-climate pages already say a tunnel can overheat on a March day and still damage a crop on a cold night, that irrigation lines need to be drained or blown out, and that porous clay pots belong indoors — and they stop there. Frozen pipes and cracked clay are solvable winter hazards—drain outdoor lines early, and never substitute household antifreeze in an edible hydroponic reservoir.
 
-## The structure, labeled USU and Penn State
+## The structure (USU and Penn State)
 
 Bridgette Black and Dan Drost, Utah State University, “Temperature Management in High Tunnels and Greenhouses in the Intermountain West,” April 2010, already used in the [ventilation and heat](/guides/greenhouse-ventilation-heat) guide: unheated structures can get dangerously hot on a clear late-winter day if they are not vented. In a Northern Utah high tunnel, “temperatures have exceeded 120°F on a sunny day in early March when high and low tunnels were not properly ventilated.” Close up for night-time heat, and vent when the sun is high.
 
@@ -40,7 +40,11 @@ No official page reviewed here gave a drain-and-store procedure for a nutrient-f
 
 ## Common mistakes
 
-Leaving a tunnel closed on a sunny late-winter day is the first (USU). Heating a mid-January crop that does not have enough light is the second (Penn State). Not draining irrigation is the third (USU). Leaving porous clay outside is the fourth (Ohio). Inventing a nutrient-tank antifreeze, or a “just leave the DWC running under a dropcloth” protocol, is the fifth.
+- Do not leave a tunnel closed on a sunny late-winter day (USU).
+- Do not heat a mid-January crop that lacks enough light (Penn State).
+- Drain irrigation before freezing weather (USU).
+- Do not leave porous clay outside (Ohio).
+- The official pages give no nutrient-tank antifreeze or dropcloth protocol.
 
 ## What to do with the usual questions
 
@@ -58,10 +62,6 @@ Leaving a tunnel closed on a sunny late-winter day is the first (USU). Heating a
 4. Demboski, Karen; Annette Swanberg; and Jane C. Martin. *Container Vegetable Gardening.* Ohio State University Extension HYG-1647-2000. https://lucas.osu.edu/sites/lucas/files/imce/LocalFood/1647.pdf
 5. USDA Agricultural Research Service, 2023 Plant Hardiness Zone Map, via [Frost dates, hardiness zones, and planting calendars](/guides/frost-dates-hardiness). https://planthardiness.ars.usda.gov/
 
-## A situation like this
-
-A sealed hoop house on a 60-degree March afternoon, then a night in the 20s, drip lines still full of water, terracotta left on the step. Official pages already named each failure.
-
 ## Also in this section
 
 - [Greenhouse and high-tunnel ventilation and heat](/guides/greenhouse-ventilation-heat) — the USU early-March 120°F example as a daily job, not only a winter footnote.
@@ -72,9 +72,9 @@ A sealed hoop house on a 60-degree March afternoon, then a night in the 20s, dri
 - [Hydroponics in the Intermountain West](/guides/hydroponics-intermountain) — heat, winter nights, and source water around a closed loop.
 - [Drip irrigation for raised beds and high tunnels](/guides/soil-drip-irrigation) — the soil-drip system that still has to be drained before a freeze.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
-The useful next step is to vent the structure on a bright late-winter day, drain the irrigation, and bring the clay inside — and not to invent a tank recipe the official pages did not give — or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
+The useful next step is to vent the structure on a bright late-winter day, drain the irrigation, and bring the clay inside, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

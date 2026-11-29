@@ -327,10 +327,6 @@
 							</p>
 						</div>
 					</div>
-					<p class="text-sm leading-relaxed font-light text-base-content/60">
-						Expert in sustainable agriculture with years of hands-on experience sharing practical
-						knowledge with learners worldwide.
-					</p>
 				</div>
 			</div>
 		</div>

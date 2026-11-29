@@ -340,10 +340,7 @@
 		<!-- 4. By the numbers -->
 		{#if p.stats.length > 0}
 			<section class="block">
-				<SectionHeader
-					eyebrow="By the numbers"
-					title={p.comingSoon ? 'Listed specifications' : 'Field-tested performance'}
-				/>
+				<SectionHeader eyebrow="By the numbers" title="Listed specifications" />
 				<div class="stats-grid">
 					{#each p.stats as stat (stat.label)}
 						<StatTile value={stat.value} label={stat.label} />

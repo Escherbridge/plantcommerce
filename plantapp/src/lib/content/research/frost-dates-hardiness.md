@@ -20,7 +20,7 @@ lastReviewed: 2026-11-10
 
 A half-zone is a winter-extreme average, not a permission slip for tomatoes. Official pages already split the tools: the USDA map is about winter survival of perennials; a planting calendar is about average frost dates and soil warmth, and those dates are local. Pair your winter hardiness zone with local extension frost dates before moving tender crops outside.
 
-## What the 2023 map is, labeled USDA
+## What the 2023 map is (USDA)
 
 The USDA Agricultural Research Service 2023 Plant Hardiness Zone Map, and the official “How to Use the Maps” explainer: the map “is based on the average annual extreme minimum winter temperature, displayed as 10-degree F zones ranging from zone 1 (coldest) to zone 13 (warmest). Each zone is divided into half zones designated as ‘a’ and ‘b’… 5-degree F increments.” “Zones in this edition of the USDA PHZM are based on 1991-2020 weather data. This does not represent the coldest it has ever been or ever will be in an area, but it simply is the average lowest winter temperatures for a given location for this 30-year span (1991-2020).” Growing a plant “at the extreme range of the coldest zone where they are adapted means that they could experience a year with a rare, extreme cold snap.” The how-to page also notes microclimates: heat islands, frost pockets in small hills and valleys, a sheltered or exposed yard. Use the official interactive map rather than inventing a zone for a reader’s address.
 
@@ -28,15 +28,18 @@ USDA ARS news release, “USDA Unveils Updated Plant Hardiness Zone Map” (2023
 
 Boise-area half-zones and climate normals already live on the [Intermountain hydroponics](/guides/hydroponics-intermountain) guide: ZIP 83702 is zone 7a (0 to 5°F average annual extreme minimum) and ZIP 83716 is zone 6b (−5 to 0°F), on the 2023 map, plus official NOAA normals for Boise Air Terminal.
 
-## Planting dates, labeled USU, and kept local
+## Planting dates (USU), kept local
 
 Utah State University Extension, “Utah Vegetable Planting Date Calculator,” using *Suggested Vegetable Planting Dates for Utah* (Olsen, revised 2025): “Dates are approximate and based on average frost dates for each location. Adjust for your garden’s microclimate and elevation. Fall planting dates are general estimates and are not location-specific.” “Utah planting dates can vary by two or three months because of elevation and local climate.” “Utah does not have one statewide last frost date.” Cool-season vegetables may go in before the last frost; “warm-season vegetables such as tomatoes, peppers, cucumbers and squash should generally be planted after frost danger has passed and the soil has warmed.” “Treat the date as a practical target rather than a guarantee.” USU's calculator shows clearly how strongly elevation shifts planting schedules across the Intermountain region. Because spring frost timing shifts dramatically across valley floors and foothills, check your local county extension frost table before setting warm-season starts outside.
 
-USU also says dates are approximate; delay if a freeze is forecast, the soil is cold or wet, or your microclimate is harsher. Cool-season crops are the ones official planting guides put before last frost; tomatoes generally after. Season-extension tools that can move a date, without inventing a new one, are on the [row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames) guide. Shutting a structure down, or keeping it from cooking on a March afternoon, is on the [winterizing](/guides/winterizing-growing-systems) page.
+USU also says dates are approximate; delay if a freeze is forecast, the soil is cold or wet, or your microclimate is harsher. Cool-season crops are the ones official planting guides put before last frost; tomatoes generally after. Season-extension tools that can move a date are on the [row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames) guide. Shutting a structure down, or keeping it from cooking on a March afternoon, is on the [winterizing](/guides/winterizing-growing-systems) page.
 
 ## Common mistakes
 
-Using a hardiness zone as a last-frost date is the first. Treating the zone as the coldest it can get is the second (USDA: it is an average extreme). Copying a Utah city date onto a different elevation or across the state line is the third. Inventing University of Idaho frost tables is the fourth. Writing a climate-politics paragraph around the 2023 map update is the fifth.
+- A hardiness zone is not a last-frost date.
+- The zone is not the coldest it can get. USDA describes it as an average extreme.
+- Do not copy a Utah city date onto a different elevation or across the state line.
+- Check frost dates against local sources.
 
 ## What to do with the usual questions
 
@@ -54,18 +57,14 @@ Using a hardiness zone as a last-frost date is the first. Treating the zone as t
 4. Utah State University Extension. “Utah Vegetable Planting Date Calculator,” using *Suggested Vegetable Planting Dates for Utah* (Olsen, revised 2025). https://extension.usu.edu/yardandgarden/utah-planting-date-calculator
 5. Boise-area half-zones and NOAA normals, already sourced on [Hydroponics in the Intermountain West](/guides/hydroponics-intermountain).
 
-## A situation like this
-
-A “zone 7” tomato planted in April because the map felt warmer, then a late frost. USDA already said the map is not a frost calendar.
-
 ## Also in this section
 
 - [Hydroponics in the Intermountain West](/guides/hydroponics-intermountain) — official Boise-area half-zones and climate normals, already cited.
-- [Row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames) — smaller tools that can move a planting window, without inventing a date.
+- [Row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames) — smaller tools that can move a planting window, without claiming a date.
 - [Winterizing high tunnels, irrigation, and containers](/guides/winterizing-growing-systems) — what official pages say about cold nights, and what they do not say about a hydroponic tank.
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — a structure that still has a frost and heat job.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to look up the 2023 USDA map for perennial hardiness, and a local frost calendar for annual vegetables, and to keep those two tools apart, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

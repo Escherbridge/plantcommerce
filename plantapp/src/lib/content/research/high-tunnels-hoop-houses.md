@@ -46,7 +46,11 @@ Penn State also publishes tomato cost-of-production budgets for a 25-by-128-foot
 
 ## Common mistakes
 
-Treating a high tunnel as a set-it-and-forget-it greenhouse is the first one. Penn State wants temperatures checked several times a day, and more pest scouting, not less. Leaving the sides down on a sunny shoulder-season day is the USU 120°F March example. Assuming an NRCS practice payment without reading current, local rules is how a definition gets mistaken for a check. Skipping ventilation in the name of warmth, then fighting leaf mold and powdery mildew, is the disease version of the same habit. Leaving early row covers on when flowers need pollinators is the last one Penn State already flagged.
+- A high tunnel is not a set-it-and-forget-it greenhouse. Penn State wants temperatures checked several times a day, and more pest scouting, not less.
+- Do not leave the sides down on a sunny shoulder-season day. USU recorded temperatures above 120°F in one March tunnel.
+- Read current, local NRCS rules before assuming a practice payment.
+- Do not skip ventilation for warmth. You will fight leaf mold and powdery mildew.
+- Take early row covers off when flowers need pollinators (Penn State).
 
 ## What to do with the usual questions
 
@@ -64,10 +68,6 @@ Treating a high tunnel as a set-it-and-forget-it greenhouse is the first one. Pe
 4. Black, Brent, and Dan Drost. “Temperature Management in High Tunnels.” Utah State University Extension, Horticulture/HighTunnels/2010-04, April 2010. https://extension.usu.edu/smallfarms/files/Greenhouses_Temp.Mgmt.pdf — related USU vegetable-guide page: https://extension.usu.edu/vegetableguide/production/high-tunnels/
 5. University of Minnesota Extension, “Soil health and nutrient management in high tunnels,” reviewed 2026. https://extension.umn.edu/agriculture/specialty-crops/soil-health-and-nutrient-management-in-high-tunnels — used as a pointer; unopened manual figures are not quoted.
 
-## A situation like this
-
-A first March weekend, sides still down because the calendar says early spring, and the tunnel climbs toward the USU-style 120°F surprise. The crop did not need a better kit. It needed the sides moved.
-
 ## Also in this section
 
 - [Integrated pest management in greenhouses and tunnels](/guides/greenhouse-ipm) — scouting, sanitation, and clean transplants, before a spray.
@@ -81,7 +81,7 @@ A first March weekend, sides still down because the calendar says early spring, 
 - [Winterizing high tunnels, irrigation, and containers](/guides/winterizing-growing-systems) — vent on a bright March day, and drain the lines before they freeze.
 - [Drip irrigation for raised beds and high tunnels](/guides/soil-drip-irrigation) — tape under the plastic, scheduled from a moisture reading, not from a guess.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to go look at the temperature inside the structure, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact). For a current payment question on the NRCS high-tunnel practice, ask a local NRCS office rather than this page.
 

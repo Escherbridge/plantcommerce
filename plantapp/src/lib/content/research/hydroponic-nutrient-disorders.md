@@ -18,7 +18,7 @@ lastReviewed: 2026-11-10
 
 # Hydroponic nutrient disorders: check pH and EC first
 
-A deficiency name is often a skipped meter reading. Official nutrition pages already describe the common deficiency patterns, and they also already say pH and EC problems can look like a missing nutrient. This page starts with a meter, not with a color chart we did not open, and not with a single element from a forum post. Official patterns come second, quoted, and they still are not a lab test.
+A deficiency name is often a skipped meter reading. Official nutrition pages already describe the common deficiency patterns, and they also already say pH and EC problems can look like a missing nutrient. Start with a meter, not with a color chart or a single element someone suggested online. Official patterns come second, quoted, and they still are not a lab test.
 
 ## Meter first
 
@@ -26,9 +26,7 @@ Penn State Extension’s hydroponics nutrition article (updated 2 February 2026,
 
 Florida's nutrient-disorder guide (George Hochmuth; original December 1990, revised June 2025) tells growers to “maintain pH at 5.5 to 6.5” in the media discussion and not to over-lime peat in trough culture. The form of nitrogen also moves pH: “As NH₄ is absorbed, the plant releases H⁺ ions… and therefore, the pH drops. As NO₃ is absorbed, the pH increases.”
 
-Penn State Extension, “Hydroponic Nutrient Solution Recipes and Formulations” (updated 18 March 2024, Elsa Sánchez and Francesco Di Gioia), explains that a recipe has to be adjusted for nutrients already in the source water. The opened example is of the form 210 ppm potassium in the target minus 30 ppm already in the water, so 180 ppm is added. That is the principle, labeled Penn State 2024, not a full recipe table and not a fertilizer brand.
-
-## Mobile versus immobile, labeled UF (revised June 2025)
+## Mobile versus immobile (UF, revised June 2025)
 
 The patterns below are UF’s greenhouse-vegetable descriptions, not a homemade photo key and not a backyard tank law to apply without a lab.
 
@@ -47,7 +45,11 @@ Crop-specific solution ranges still sit in [choosing crops for a hydroponic syst
 
 ## Common mistakes
 
-Naming a deficiency from a leaf photo without reading pH and EC is the first. Treating lettuce tipburn as only a fertilizer miss is the second (Kentucky: air movement). Adding one element that pushes another out of range, without a source-water-adjusted recipe, is the third. Inventing or scraping a color-diagnostic chart that the official pages did not publish as a stand-alone key is the fourth. Applying UF dry-weight tissue ranges as if they were a tank-ppm target is the fifth.
+- Read pH and EC before naming a deficiency from a leaf photo.
+- Lettuce tipburn is not only a fertilizer miss (Kentucky: air movement).
+- Adding one element can push another out of range. Test your source water first.
+- The official pages do not publish a stand-alone color-diagnostic key.
+- UF's dry-weight tissue ranges are not a tank-ppm target.
 
 ## What to do with the usual questions
 
@@ -55,18 +57,13 @@ Naming a deficiency from a leaf photo without reading pH and EC is the first. Tr
 
 **Is it nitrogen or sulfur?** UF: they can look similar; nitrogen shows on lower leaves, sulfur on upper leaves, and sulfur deficiency is “not very common” in that greenhouse-vegetable context.
 
-**Can I just add calcium?** Not as the first move. Check pH, EC, and airflow (Kentucky, for lettuce). Adjust the recipe for source-water calcium already present (Penn State).
+**Can I just add calcium?** Not as the first move. Check pH, EC, and airflow (Kentucky, for lettuce). Test your source water for calcium before adding more.
 
 ## Sources
 
 1. Sánchez, Elsa. “Hydroponics Systems and Principles Of Plant Nutrition: Essential Nutrients, Function, Deficiency, and Excess.” Penn State Extension, updated 2 February 2026. https://extension.psu.edu/hydroponics-systems-and-principles-of-plant-nutrition-essential-nutrients-function-deficiency-and-excess
 2. Hochmuth, George. UF/IFAS HS787 / CV265, Florida Greenhouse Vegetable Production Handbook, Vol. 3. Original December 1990; revised June 2025. https://ask.ifas.ufl.edu/publication/CV265/pdf
 3. Sharma et al. University of Kentucky CCD-CP-63, 2025. https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf
-4. Sánchez, Elsa, and Francesco Di Gioia. “Hydroponic Nutrient Solution Recipes and Formulations.” Penn State Extension, updated 18 March 2024. https://extension.psu.edu/hydroponic-nutrient-solution-recipes-and-formulations
-
-## A situation like this
-
-Pale new leaves, pH sitting high, a bottle of “cal-mag” added twice, then worse. The meter was the first official step.
 
 ## Also in this section
 
@@ -75,7 +72,7 @@ Pale new leaves, pH sitting high, a bottle of “cal-mag” added twice, then wo
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — official crop EC and pH rows, which still assume a test.
 - [Troubleshooting hydroponic root rot, algae, and pH drift](/guides/hydroponic-troubleshooting-root-rot) — when the problem is in the roots, not only in a missing element.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to read pH and EC before naming a deficiency, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

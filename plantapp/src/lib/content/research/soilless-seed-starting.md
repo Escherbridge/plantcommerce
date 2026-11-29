@@ -45,11 +45,15 @@ University of Hawaiʻi–CTAHR's Kratky guide (September 2010) starts seedlings 
 
 Penn State Extension, “High Tunnel Production” (updated 13 March 2023), and University of Kentucky Cooperative Extension's greenhouse and high-tunnel IPM guide (ID-235, revised October 2018) both say to inspect every incoming transplant. Penn State: inspect all transplants before planting and remove plants with aphids, whiteflies, thrips, lesions, or weeds in the trays. UKY: inspect new plants coming into structures; a 2-week plant-free period before a new crop is part of that guide’s sanitation list. Dirty trays are an IPM problem, not only a germination problem. Details live in the [greenhouse and high-tunnel IPM](/guides/greenhouse-ipm) guide.
 
-The opened official soilless lettuce programs use bonded plugs or rockwool, not a washed field mix.
+The official soilless lettuce programs use bonded plugs or rockwool, not a washed field mix.
 
 ## Common mistakes
 
-Averaging Cornell’s 1,200 µS/cm-above-source and Kentucky’s 1.0 mS/cm into one invented nursery EC is the first. Leaving a humidity dome on after emergence is the second. Two seeds left in one plug is the third (both official lettuce programs start at one, and Cornell removes doubles). Walking uninspected garden-center plants into a closed loop or tunnel is the fourth. Letting rockwool dry, or never pre-charging it, is the fifth.
+- Cornell's 1,200 µS/cm-above-source and Kentucky's 1.0 mS/cm are different targets. Do not average them.
+- Take the humidity dome off after emergence.
+- Do not leave two seeds in one plug (both official lettuce programs start at one, and Cornell removes doubles).
+- Inspect garden-center plants before bringing them into a closed loop or tunnel.
+- Do not let rockwool dry out, and pre-charge it.
 
 ## What to do with the usual questions
 
@@ -57,7 +61,7 @@ Averaging Cornell’s 1,200 µS/cm-above-source and Kentucky’s 1.0 mS/cm into 
 
 **Do I need a humidity dome?** Cornell uses covers for Days 0–1 and removes them on Day 2. Kentucky: a dome is optional for high humidity and comes off about two days after seeding, once seeds have emerged.
 
-**Can I start in potting soil and wash the roots?** The opened official soilless lettuce programs use bonded plugs or rockwool. No wash protocol is given there.
+**Can I start in potting soil and wash the roots?** The official soilless lettuce programs use bonded plugs or rockwool. No wash protocol is given there.
 
 ## Sources
 
@@ -68,21 +72,17 @@ Averaging Cornell’s 1,200 µS/cm-above-source and Kentucky’s 1.0 mS/cm into 
 5. Bessin, Ric; John Obrycki; Emily Pfeufer; Rachel Rudolph; Shawn Wright; and Cheryl Kaiser, ed. *An IPM Scouting Guide for Common Problems of High Tunnel and Greenhouse Vegetable Crops in Kentucky.* University of Kentucky Cooperative Extension ID-235, revised October 2018. https://greenhousehort.mgcafe.uky.edu/sites/greenhousehort.ca.uky.edu/files/2022-03/Integrated%20Pest%20Management%20Scouting%20Guide%20for%20Common%20Problems%20of%20High%20Tunnel%20and%20Greenhouse%20Vegetable%20Crops%20in%20Kentucky.pdf
 6. UF/IFAS, “Production Systems,” Florida Greenhouse Vegetable Production Handbook, Vol. 3, HS785 / CV263. Revised September 2018. https://ask.ifas.ufl.edu/publication/CV263/pdf
 
-## A situation like this
-
-A bargain tray of “ready” lettuce, already aphid-speckled, set straight into an NFT gutter. Official sanitation pages already predicted the rest.
-
 ## Also in this section
 
-- [Ebb-and-flow (flood-and-drain) hydroponics](/guides/ebb-and-flow) — Cornell’s nursery flood schedule, labeled as a seedling bench.
+- [Ebb-and-flow (flood-and-drain) hydroponics](/guides/ebb-and-flow) — Cornell’s nursery flood schedule, a seedling bench.
 - [The Kratky method: non-circulating hydroponics](/guides/kratky-method) — the 1–3 week net-pot nursery before the tank.
 - [Nutrient film technique: slope, flow, and channel length](/guides/nutrient-film-technique) — rockwool or foam cubes, and covering the channel.
 - [Integrated pest management in greenhouses and tunnels](/guides/greenhouse-ipm) — inspect what you carry in the door.
 - [Troubleshooting hydroponic root rot, algae, and pH drift](/guides/hydroponic-troubleshooting-root-rot) — why a dirty plug becomes a water-quality problem.
 - [Soilless hydroponic media](/guides/hydroponic-media) — what the roots sit in after the plug stage.
-- [Daily light integral for indoor and greenhouse greens](/guides/indoor-lighting-dli) — nursery PAR is instantaneous; DLI is the day’s total, with lettuce bands labeled and not averaged.
+- [Daily light integral for indoor and greenhouse greens](/guides/indoor-lighting-dli) — nursery PAR is instantaneous; DLI is the day’s total, with lettuce bands listed by source, not averaged.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to start one seed per plug, take the dome off after emergence, and inspect the tray before it enters the system, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

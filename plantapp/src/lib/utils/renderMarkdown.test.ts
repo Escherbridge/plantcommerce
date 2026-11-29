@@ -155,3 +155,22 @@ Pests specialize.
 		expect(sectorBranch).not.toContain('renderMarkdownBody');
 	});
 });
+
+describe('tables', () => {
+	it('renders a markdown pipe table as a real table with header and body cells', () => {
+		const html = renderMarkdownBody('| Plan | Fee |\n|---|---|\n| Flat | 8% |\n| Stacked | 15% |');
+		expect(html).toBe(
+			'<table><thead><tr><th>Plan</th><th>Fee</th></tr></thead><tbody>' +
+				'<tr><td>Flat</td><td>8%</td></tr><tr><td>Stacked</td><td>15%</td></tr></tbody></table>'
+		);
+	});
+
+	it('publishes the seller-fee comparison as a table, as the blog page renders it', () => {
+		const essay = cornerstoneEssays.find((item) => item.slug === 'the-fee-that-didnt-move');
+		const html = renderMarkdownBody(cornerstoneEssayHtml(essay!.body), { dropLeadingH1: true });
+		expect(html).toContain('<table><thead><tr><th>Platform</th>');
+		expect(html.match(/<tr>/g)).toHaveLength(5);
+		expect(html).toContain('<td>$37.20</td>');
+		expect(html).not.toMatch(/<p>Platform /);
+	});
+});

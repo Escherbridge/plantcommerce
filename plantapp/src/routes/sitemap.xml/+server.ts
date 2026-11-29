@@ -21,9 +21,7 @@ const lastmodByPath = new Map<string, string>(
 
 /** Published CMS slugs from the editorial seed. FAQ entries stay on /faq. */
 const publishedEditorialPaths = [
-	'/guides/getting-started-companion-planting',
 	'/guides/understanding-soil-health',
-	'/blog/monoculture-to-polyculture',
 	...cornerstoneEssays.map((essay) => `/blog/${essay.slug}`)
 ] as const;
 

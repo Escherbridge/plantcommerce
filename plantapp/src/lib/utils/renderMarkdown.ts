@@ -62,9 +62,13 @@ function renderList(token: Tokens.List): string {
 }
 
 function renderTable(token: Tokens.Table): string {
-	return [token.header, ...token.rows]
-		.map((row) => `<p>${row.map((cell) => renderInlines(cell.tokens)).join(' ')}</p>`)
+	const head = token.header.map((cell) => `<th>${renderInlines(cell.tokens)}</th>`).join('');
+	const body = token.rows
+		.map(
+			(row) => `<tr>${row.map((cell) => `<td>${renderInlines(cell.tokens)}</td>`).join('')}</tr>`
+		)
 		.join('');
+	return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function renderInlines(tokens: Token[] | undefined): string {

@@ -20,8 +20,6 @@ lastReviewed: 2026-11-10
 
 A tunnel or greenhouse has its own pest complex, and official high-tunnel guides already say so. IPM here starts with scouting, sanitation, and clean transplants, not with a default spray. Penn State already said a tunnel is not the field. The first tool is a walk with a hand lens, not a bottle. Daily walk-throughs with a hand lens catch mites, aphids, and whiteflies days earlier than weekly spray calendars.
 
-Print both official scouting cadences rather than flattening them into one invented schedule.
-
 Penn State Extension, “High Tunnel Production” (updated 13 March 2023): pest management in a high tunnel “is different from growing the same crop in the open field. The complex of pests differs because of the controlled environment.” “To obtain long-term control… high-tunnel growers need to use an integrated pest management (IPM) approach.” “Monitoring to identify which insects, weeds, or diseases are present is the key.” “Daily scouting of plants and insect traps will provide you with the data you need.” “Pesticides should be used only when monitoring indicates they are absolutely needed.”
 
 Penn State scouting article, “High Tunnel Vegetable Crops: Designing a Scouting Plan,” updated 25 October 2017: scouting is “the cornerstone for successful integrated pest management (IPM).” Suggested starting frequency: “scout each tunnel once a week,” then adapt. Sticky cards: start with “1 sticky card per 100 feet of row” and adapt; yellow cards are attractive to most insects, blue to thrips. “Important not [to] rely only on sticky cards,” because aphids may not show there. Plant inspections: “scout 1 plant in each 20 feet long section of row, which equals 5 plants in a 100 feet long row, for spring and summer crops including tomato, pepper, eggplant, and cucumber.” For leafy greens: “2 plants in each 20 feet long section… or 10 in a 100 feet long row.” Scout every cultivar.
@@ -43,13 +41,18 @@ University of Kentucky's greenhouse and high-tunnel IPM guide (ID-235): “only 
 
 ## Common mistakes
 
-Treating tunnel pests as identical to field pests, or as identical to a sealed greenhouse, is the first. Relying only on sticky cards, and missing aphids, is the second. Scouting the main cultivar and skipping the odd corner planting is the third. Spraying on a calendar, or with a product not labeled for greenhouse use, is the fourth. Carrying weeds and insects in on transplants, then wondering why IPM “doesn’t work,” is the fifth. Leaving bumblebees in the house during a pollinator-toxic application is the last, and UKY already wrote the storage step.
+- Tunnel pests are not identical to field pests, or to those of a sealed greenhouse.
+- Do not rely only on sticky cards. They can miss aphids.
+- Scout the odd corner planting as well as the main cultivar.
+- Do not spray on a calendar, or with a product not labeled for greenhouse use.
+- Inspect transplants. Weeds and insects arrive on them.
+- Remove bumblebees before a pollinator-toxic application. The University of Kentucky guide gives the storage step.
 
 ## What to do with the usual questions
 
 **What are the common greenhouse pests and diseases?** Official starting lists: aphids, thrips, spider mites, and whiteflies on transplant inspection (Penn State names the first three as primary tunnel arthropods); powdery mildew and tomato leaf mold; plus water-culture root diseases in soilless systems. Identification first.
 
-**How often should I scout?** Penn State production guide: daily scouting of plants and traps. Penn State scouting article: start once a week, then adapt. Print both sources; tighten the schedule from what you see, rather than inventing a hybrid cadence here.
+**How often should I scout?** Penn State production guide: daily scouting of plants and traps. Penn State scouting article: start once a week, then adapt. Start from the cadence that fits your structure, and tighten it from what you see.
 
 **Do I need beneficial insects?** Official pages treat biological control as one IPM tool, used when the pest is identified and densities are still low (UKY). It “will not completely eliminate the pest(s).”
 
@@ -60,10 +63,6 @@ Treating tunnel pests as identical to field pests, or as identical to a sealed g
 3. Bessin, Ric; John Obrycki; Emily Pfeufer; Rachel Rudolph; Shawn Wright; and Cheryl Kaiser, ed. *An IPM Scouting Guide for Common Problems of High Tunnel and Greenhouse Vegetable Crops in Kentucky.* University of Kentucky Cooperative Extension ID-235, revised October 2018. https://greenhousehort.mgcafe.uky.edu/sites/greenhousehort.ca.uky.edu/files/2022-03/Integrated%20Pest%20Management%20Scouting%20Guide%20for%20Common%20Problems%20of%20High%20Tunnel%20and%20Greenhouse%20Vegetable%20Crops%20in%20Kentucky.pdf
 4. Sharma et al., “Hydroponic Lettuce Production in Controlled Environments.” University of Kentucky CCD-CP-63, 2025. Used here as a pointer to hydroponic lettuce diseases already treated in the troubleshooting sibling. https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf
 
-## A situation like this
-
-A tray of “fine-looking” transplants brings in aphids, the crop is never scouted, and a sticky card goes up after the damage. The first useful walk would have been before the trays came in the door.
-
 ## Also in this section
 
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — the structure, and why air movement is already part of the job.
@@ -73,7 +72,7 @@ A tray of “fine-looking” transplants brings in aphids, the crop is never sco
 - [Pollinating tomatoes in greenhouses and high tunnels](/guides/greenhouse-pollination) — close and remove a hive before a pollinator-toxic insecticide.
 - [Integrated pest management in outdoor beds and containers](/guides/outdoor-bed-ipm) — the same idea outdoors, with a different official pest complex, and without this page’s sticky-card densities.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to walk the crop, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

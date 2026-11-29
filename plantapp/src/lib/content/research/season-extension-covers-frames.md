@@ -42,7 +42,10 @@ Stay with agricultural, UV-stabilized coverings. Construction-grade film is a po
 
 ## Common mistakes
 
-Buying a fabric and never planning a vent or a removal time is the first. Stacking low tunnels inside a high tunnel and treating the stack as extra insurance is the USU lesson. Leaving bloom-time covers on is the Penn State lesson. Using construction plastic instead of an agricultural, UV-stabilized covering is the materials mistake. Titling the work as generic “season extension” when people actually look up cold frames and row covers is how the toolkit gets lost in jargon.
+- Plan a vent and a removal time before buying a fabric.
+- Stacking low tunnels inside a high tunnel is not extra insurance (USU).
+- Take bloom-time covers off (Penn State).
+- Use an agricultural, UV-stabilized covering, not construction plastic.
 
 ## What to do with the usual questions
 
@@ -58,10 +61,6 @@ Buying a fabric and never planning a vent or a removal time is the first. Stacki
 2. Ford, Thomas; Lynn Kime; Jayson K. Harper; and Stephen Bogash. “High Tunnel Production.” Penn State Extension. Updated 13 March 2023. https://extension.psu.edu/high-tunnel-production
 3. Black, Brent, and Dan Drost. “Temperature Management in High Tunnels.” Utah State University Extension, Horticulture/HighTunnels/2010-04, April 2010. https://extension.usu.edu/smallfarms/files/Greenhouses_Temp.Mgmt.pdf
 
-## A situation like this
-
-A low tunnel is left buttoned up inside a hoop on a clear March morning, because two layers felt like insurance. The USU number is what the stacked covers were already capable of.
-
 ## Also in this section
 
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — the larger structure, when you are ready for it.
@@ -71,7 +70,7 @@ A low tunnel is left buttoned up inside a hoop on a clear March morning, because
 - [Frost dates, hardiness zones, and planting calendars](/guides/frost-dates-hardiness) — a cover can move a window; a hardiness zone is not a last-frost date.
 - [Integrated pest management in outdoor beds and containers](/guides/outdoor-bed-ipm) — a row cover is also a physical barrier in an outdoor IPM triangle.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to decide when the cover comes off, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

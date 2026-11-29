@@ -18,9 +18,9 @@ lastReviewed: 2026-11-10
 
 # Choosing crops for a hydroponic system
 
-A tomato is not a lettuce with patience. Official pages already sorted the pairing: leafy, short-rooted crops in films, rafts, and non-circulating Kratky; long-season fruiting crops in drip-fed media. EC and pH then come from a labeled table, not from a blended house average and not from a wish to grow everything in one channel. This page is a crop-to-system guide, not a seed catalog.
+A tomato is not a lettuce with patience. Official pages already sorted the pairing: leafy, short-rooted crops in films, rafts, and non-circulating Kratky; long-season fruiting crops in drip-fed media. EC and pH then come from a published table, not from a blended house average and not from a wish to grow everything in one channel. This page is a crop-to-system guide, not a seed catalog.
 
-Oklahoma State's hydroponics crop table, “Optimum range of electrical conductivity (EC) and pH values for hydroponic crops,” lists crop-specific bands in mS/cm (equivalent to dS/m). The edible subset below is OSU’s table, not a universal law, and it is not flattened against other official ranges. The same fact sheet’s general solution discussion often sits around pH 5–6 (commonly 5.5). That general band and the tomato row (pH 6.0–6.5) do not need to be forced into one invented “ideal.” Units are mS/cm. One millisiemens per centimeter equals 1,000 microsiemens per centimeter.
+Oklahoma State's hydroponics crop table, “Optimum range of electrical conductivity (EC) and pH values for hydroponic crops,” lists crop-specific bands in mS/cm (equivalent to dS/m). The edible subset below is OSU’s table, not a universal law, and it is not flattened against other official ranges. The same fact sheet’s general solution discussion often sits around pH 5–6 (commonly 5.5). That general band and the tomato row (pH 6.0–6.5) do not need to be forced into one “ideal.” Units are mS/cm. One millisiemens per centimeter equals 1,000 microsiemens per centimeter.
 
 | Crop | EC (mS/cm) | pH |
 | --- | --- | --- |
@@ -48,7 +48,11 @@ Official pages do not forbid mixed plantings. They repeatedly pair short-rooted 
 
 ## Common mistakes
 
-Forcing tomatoes into a system sized for lettuce is the first (UF’s PVC history; Kratky’s gallon cap). Averaging OSU’s crop rows into one invented “ideal EC” is the second. Treating the 2010-era Florida ranking as a national or Intermountain recommendation is the third. Ignoring that lettuce and tomato pH rows in the same official table do not match is the fourth. Skipping a source-water test before chasing a table number is the fifth.
+- Do not force tomatoes into a system sized for lettuce (UF's PVC history; Kratky's gallon cap).
+- Do not average OSU's crop rows into one EC target.
+- The 2010-era Florida ranking is not a national or Intermountain recommendation.
+- Lettuce and tomato pH rows in the same official table do not match. Use the row for your crop.
+- Test your source water before chasing a table number.
 
 ## What to do with the usual questions
 
@@ -67,10 +71,6 @@ Forcing tomatoes into a system sized for lettuce is the first (UF’s PVC histor
 5. Sharma et al. University of Kentucky CCD-CP-63, 2025. https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf
 6. Nelson II, Mykl; Gail Langellotto; and Lloyd Nackley. “Hydro hints: Nutrient film technique.” Oregon State University Extension EM 9457, May 2025. https://extension.oregonstate.edu/catalog/pub/em-9457-hydro-hints-nutrient-film-technique
 
-## A situation like this
-
-Tomatoes and butterhead in the same narrow PVC run, one EC, a mid-season root mat. UF already wrote the ending.
-
 ## Also in this section
 
 - [Choosing a first hydroponic system](/guides/choosing-hydroponic-system) — which failure mode each layout carries.
@@ -81,9 +81,9 @@ Tomatoes and butterhead in the same narrow PVC run, one EC, a mid-season root ma
 - [Drip and Dutch-bucket hydroponics](/guides/drip-dutch-bucket) — the official home for long-season fruiting crops.
 - [Hydroponic nutrient disorders: check pH and EC first](/guides/hydroponic-nutrient-disorders) — patterns come after the meter, not instead of the table.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
-The useful next step is to match the crop to the root space you actually have, and to a labeled row in a published table, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
+The useful next step is to match the crop to the root space you actually have, and to a row in a published table, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

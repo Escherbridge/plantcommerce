@@ -133,4 +133,13 @@ describe('sanitizeRichText', () => {
 		expect(result).not.toContain('</iframe>');
 		expect(result).toContain('&lt;iframe');
 	});
+
+	it('renders attribute-free table tags and escapes table tags that carry attributes', () => {
+		expect(sanitizeRichText('<table onclick=1><tr style="x"><td>a</td></tr></table>')).toBe(
+			'&lt;table onclick=1&gt;&lt;tr style=&quot;x&quot;&gt;<td>a</td>&lt;/tr&gt;&lt;/table&gt;'
+		);
+		expect(sanitizeRichText('<table><tbody><tr><th>h</th><td>a</td></tr></tbody></table>')).toBe(
+			'<table><tbody><tr><th>h</th><td>a</td></tr></tbody></table>'
+		);
+	});
 });

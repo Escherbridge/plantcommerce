@@ -20,11 +20,11 @@ lastReviewed: 2026-11-10
 
 A roof is a catchment, not a filter. Official rainwater-harvesting bulletins already describe a roof-to-tank system, and they already say to keep that water on the soil — not on the edible leaf — and to size storage from rainfall and demand, not from a pretty barrel. Roof water is not automatically clean water, and a cistern size is a water budget, not a number this page will invent for Boise. This is a catchment-and-use guide for outdoor irrigation, not a hydroponic recipe. What to test in irrigation water still lives on the [source-water testing](/guides/source-water-testing) page.
 
-## The system, labeled Purdue 2024
+## The system (Purdue 2024)
 
 Purdue Extension / Illinois-Indiana Sea Grant's irrigation-water fact sheet, *Rainwater Harvesting for Homes and Community Gardens*, October 2024, Sara Winnike McMillan (Iowa State) and Kara Salazar (Purdue): rainwater harvesting “collects rainfall from a rooftop or other structure to be stored and used later for irrigation or other beneficial uses.” Six components: catchment, conveyance (gutters, filters), storage, treatment (opaque or covered tanks to limit algae; first-flush diversion), overflow, and distribution. “Rain barrels typically hold 55 gallons, but cisterns come in a range of sizes.” “The optimal size is best approximated by performing a water budget.” Official supply estimate, labeled Purdue 2024: “Harvested rainwater (gallons) = catchment area (ft²) × rainfall depth (inches) × 0.62 (conversion factor) × 0.85 (collection efficiency)” because “evaporative loss and inefficiencies can reduce total volume by up to 15%.” That formula is a method, not a Boise cistern size. A reader can plug in a local rainfall depth from a cited climate source; First-flush diverters “are designed to capture approximately 10 gallons for every 1,000 square feet of catchment surface.” Avoid catchment surfaces that can leach problems: the publication flags untreated metal such as galvanized roof (zinc), treated wood, and lead-based paint; “asphalt shingles are suitable if these are in good condition.” Food-safety practices: minimize contamination of collected water, and use “watering approaches to reduce contact with edible portions of the plant,” including not using harvested water to wash produce, and maximizing time between irrigation and harvest. Inspect gutters; use screens; label non-potable water. Fifty-five gallons is a typical barrel, not “enough for the garden.”
 
-## Using it on food, labeled Rutgers and Purdue
+## Using it on food (Rutgers and Purdue)
 
 Rutgers Cooperative Extension's rainwater guide, “Rain Barrels Part IV: Testing and Applying Harvested Water to Irrigate a Vegetable Garden,” Michele Bakacs, Michael Haberland, and Steve Yergeau. The live page footer is Copyright © 2026 Rutgers; the study described in the fact sheet is Haberland, Bakacs & Yergeau, 2013. Those results are a New Jersey rain-barrel study, not Intermountain roof chemistry. In that study, heavy metals were “well below federal irrigation standards for reclaimed water”; PAHs were not detected; “the majority of water samples” were below recommended irrigation guidelines for *E. coli*, while *E. coli* was present in 66% of samples against New Jersey drinking-water standards, and 9% of samples exceeded the federal irrigation single-sample *E. coli* limit (a table on the fact sheet). Practical application, labeled Rutgers: apply harvested water “to the soil, possibly through drip irrigation,” not “directly on the plant”; “water should be applied in the morning only”; do not harvest immediately after watering. Drip in a soil bed is the subject of the [soil drip irrigation](/guides/soil-drip-irrigation) guide.
 
@@ -34,7 +34,12 @@ USDA NRCS High Tunnel System 325 Overview (March 2015) lists associated practice
 
 ## Common mistakes
 
-Inventing a cistern size, or treating 55 gallons as “enough for the garden,” is the first. Spraying barrel water on edible leaves is the second (Rutgers, Purdue). Washing harvest with harvested water is the third (Purdue). An unscreened, translucent tank is the fourth. Turning the page into a bleach recipe, or ignoring Rutgers’ FDA-label caveat, is the fifth. Quoting NRCS payment rates is the sixth.
+- Do not assume 55 gallons is enough for the garden. Size storage from your roof and your use.
+- Do not spray barrel water on edible leaves (Rutgers, Purdue).
+- Do not wash harvest with harvested water (Purdue).
+- Use a screened, opaque tank.
+- Rutgers notes that household bleach is not labeled by the FDA for water treatment. This page gives no bleach recipe.
+- NRCS payment rates change; check current ones.
 
 ## What to do with the usual questions
 
@@ -42,7 +47,7 @@ Inventing a cistern size, or treating 55 gallons as “enough for the garden,”
 
 **Can I use it in hydroponics?** This page is outdoor irrigation. Source-water testing still applies.
 
-**Do I need to bleach the barrel?** Rutgers describes a method and notes that household bleach is not FDA-labeled for water treatment. That is not this page’s instruction.
+**Do I need to bleach the barrel?** Rutgers describes a method and notes that household bleach is not FDA-labeled for water treatment. This guide gives no bleach recipe.
 
 ## Sources
 
@@ -51,10 +56,6 @@ Inventing a cistern size, or treating 55 gallons as “enough for the garden,”
 3. Testing pH, EC, alkalinity, and named ions: [Testing source water for hydroponics and high tunnels](/guides/source-water-testing).
 4. USDA NRCS, High Tunnel System (Code 325) Overview, March 2015 — associated practice names only, no payment rates. https://nrcs-prod.azureedge.us/sites/default/files/2022-09/High_Tunnel_System_325_Overview.pdf
 
-## A situation like this
-
-An open, sunlit barrel under a flaking painted roof, a watering can over the lettuce at noon, then a same-day harvest. Official pages already advised against most of that.
-
 ## Also in this section
 
 - [Testing source water for hydroponics and high tunnels](/guides/source-water-testing) — pH, EC, and alkalinity, whether the source is a well, a municipal line, or a roof.
@@ -62,7 +63,7 @@ An open, sunlit barrel under a flaking painted roof, a watering can over the let
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — the NRCS high-tunnel practice, and why rain does not leach a tunnel unless the plastic comes off.
 - [Food safety in hydroponics and aquaponics](/guides/soilless-food-safety) — a different water-contact problem, in a recirculating loop.
 
-Outfitting your beds or drip lines? Browse [starter kits and bed hardware](/products?category=kits-collections) and [seeds and soil supplies](/products?category=seeds-supplies), or lay out your yard on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to size storage from a water budget, keep roof water on the soil, and not wash salad with the barrel, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

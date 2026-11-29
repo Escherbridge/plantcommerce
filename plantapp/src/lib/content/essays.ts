@@ -204,7 +204,7 @@ If the beds are already frozen or under snow, wait. Sample in early spring once 
 				datePublished: '2010-04'
 			}
 		],
-		body: `If you plan a greenhouse around what the crop drinks, August will empty your cistern twice as fast as your math says it should.
+		body: `If you plan a greenhouse around what the crop drinks, cooling water can be the bigger draw in a dry climate. In one Tucson trial it was.
 
 In a Tucson, Arizona trial inside a single-span polyethylene greenhouse growing hydroponic tomatoes from March to October 2006, Sabeh, Giacomelli, and Kubota measured two separate water budgets side by side in *Transactions of the ASABE* (2011). Across those eight months, the plants themselves took 780 L/m² of irrigation water. The pad-and-fan evaporative cooling system took 1,450 L/m²—nearly double the crop's own consumption.
 
@@ -216,15 +216,15 @@ A semi-arid trial in Tucson is not an exact stand-in for every backyard or Inter
 - **Read your hardiness map for winter lows, not spring tunnels.** On the 2023 USDA Plant Hardiness Zone Map (1991–2020 30-year averages), central Boise sits in zone 7a (0 to 5°F) and nearby foothills sit in zone 6b (−5 to 0°F). That guides overwintering perennials, not early spring hoop-house venting—unvented tunnels already overheat on bright March afternoons, as Utah State University Extension documents.
 - **Test raw water before mixing fertilizer recipes.** CEAC emphasizes checking source-water pH, electrical conductivity (EC), and dissolved salts up front so evaporation does not steadily concentrate carbonates inside recirculating reservoirs.
 
-When you set up a closed hydroponic shed or seasonal hoop house in a dry climate, total water—including cooling water—alongside airflow, light, and raw-water quality are the constraints that make or break a season. Read the full regional walkthrough in [hydroponics in the Intermountain West](/guides/hydroponics-intermountain), explore [hydroponic systems and meters](/products/hydroponics), or map sun and water across your site on [PlantGeo](https://plantgeo.aevani.com/). Build or sell cooling valves, shade hardware, or hydroponic kits? Apply at [Sell on Aevani](/sell) for a flat 8% commission with card processing included and zero listing, monthly, or ad fees.`
+When you set up a closed hydroponic shed or seasonal hoop house in a dry climate, total water—including cooling water—alongside airflow, light, and raw-water quality are the constraints that make or break a season. Read the full regional walkthrough in [hydroponics in the Intermountain West](/guides/hydroponics-intermountain), or map sun and water across your site on [PlantGeo](https://plantgeo.aevani.com/). The [hydroponics catalogue](/products/hydroponics) is a preview, and nothing is for sale yet. If you make cooling valves, shade hardware, or hydroponic kits, [applications to sell](/sell) are open.`
 	},
 	{
 		slug: 'a-flat-eight-percent',
 		title: 'The seller fee is a flat 8%',
 		excerpt:
-			'Independent seed houses, nurseries, and growing-tool makers pay one flat 8% commission on completed Aevani sales—with card processing included and zero listing, monthly, or ad fees.',
+			'Independent seed houses, nurseries, and growing-tool makers are asked to pay one flat 8% commission on the item price of completed Aevani sales, with card processing included and no listing, monthly, or ad fees. Checkout is not open yet.',
 		metaDescription:
-			'Sellers on Aevani pay a flat 8% commission on each completed sale, with card processing included and zero listing, monthly, or ad fees.',
+			'Aevani plans a flat 8% commission on the item price of each completed sale, with card processing included and no listing, monthly, or ad fees. Checkout is not open yet.',
 		publishedAt: '2026-11-09T00:00:00.000Z',
 		tags: ['Aevani', 'seller fees', 'marketplace'],
 		sources: [
@@ -232,33 +232,34 @@ When you set up a closed hydroponic shed or seasonal hoop house in a dry climate
 			{ label: 'Aevani growing guides', href: 'https://aevani.com/guides' },
 			{ label: 'PlantGeo site planner', href: 'https://plantgeo.aevani.com' }
 		],
-		body: `Marketplace fees have a way of arriving in pieces. There is a base commission, then a payment processing cut, then a per-item listing charge, then a monthly subscription just to keep your catalog online, and finally a promoted-listing tax if you want anyone to find your shop in search. By the time a small nursery, seed saver, or toolmaker finishes doing the math at year-end, the headline percentage on the brochure rarely matches what stayed in the farm account.
+		body: `Aevani is not open for sales yet. Checkout and seller payouts are not live, and nothing on the site is for sale. Seller applications are open, and these are the terms sellers are being asked to accept.
 
-The honest alternative is a single number—and a short, stubborn list of what is never stacked on top of it:
+The fee is one number, plus a short list of what is not stacked on top of it:
 
-- **8% flat commission on completed sales**
-- **Card processing included** (absorbed by Aevani, never tacked on at settlement)
+- **8% flat commission on completed sales**, charged on the item price only
+- **Card processing included** (absorbed by Aevani, not added at settlement)
 - **$0 listing fees**
 - **$0 monthly subscription fees**
 - **$0 ad fees**
 
-If you list a $50 heirloom seed box or a $180 broadfork on Aevani, you keep 92% before your own shipping costs. You do not have to mark packet prices up to feed an internal ad auction, and quiet winter months between growing seasons never burn cash in monthly storefront rent.
+Shipping is not part of the fee. Whatever a seller charges for shipping passes to the seller in full. For example, a $50 heirloom seed box would carry a fee of $4.00, and a $180 broadfork a fee of $14.40, before any refunds. Refunds, reversals, and chargebacks reduce a payout, and the seller is responsible for them.
 
 ## Why sellers own shipping, returns, and warranties
 
-Growing supplies do not behave like phone cases. Bare-root perennials, live starts, bulk compost amendments, heirloom seed packets, and welded Dutch-bucket frames each have completely different weight breaks, temperature sensitivity, and return realities. Rather than forcing specialty growers into a one-size-fits-all site template, each seller publishes their own shipping windows, carrier terms, return policies, and hardware warranties directly on every listing so buyers know what to expect before checkout.
+Growing supplies do not behave like phone cases. Bare-root perennials, live starts, bulk compost amendments, heirloom seed packets, and welded Dutch-bucket frames each have different weight breaks, temperature sensitivity, and return realities. Rather than forcing specialty growers into a one-size-fits-all site template, each seller will publish their own shipping windows, carrier terms, return policies, and hardware warranties on their listings so buyers know what to expect before checkout.
 
-## Built beside PlantGeo—always for real growers and makers
+## Built beside PlantGeo
 
 While growers read free [field guides](/guides) and sketch beds, greenhouses, and windbreaks on [PlantGeo](https://plantgeo.aevani.com/), independent sellers remain the center of Aevani. Whether you breed regional seeds, forge hand tools, assemble solar drip kits, or fabricate aquaponic and hydroponic hardware, our [seller application](/sell) takes just a few minutes. Tell us what you grow or build, and we follow up directly by email.`
 	},
 	{
 		slug: 'the-fee-that-didnt-move',
-		title: "The fee that didn't move: what a small grower actually pays to sell online",
+		title: 'What a small grower pays to sell online: Etsy, eBay, and Aevani',
+		seoTitle: 'Etsy, eBay, and Aevani fees on one seed order — Aevani',
 		excerpt:
-			"Etsy's headline seller fees didn't change in 2026. On a $40 seed order, listing, processing, and sometimes an ad line still show up. Here is the arithmetic, including Aevani's flat 8%.",
+			"On a $40 seed order, $35 of items plus $5 shipping, Etsy and eBay fees add up from several lines. Here is the arithmetic, including Aevani's planned flat 8% on item price.",
 		metaDescription:
-			"Etsy's headline seller fees didn't change in 2026. On a $40 seed order, listing, processing, and sometimes an ad line still show up. Here is the arithmetic.",
+			"What a $40 seed order costs a small seller on Etsy, eBay, and Aevani, from each platform's published fees. Aevani's 8% applies to item price only; checkout is not open yet.",
 		publishedAt: '2026-11-10T00:00:00.000Z',
 		tags: ['Aevani', 'seller fees', 'marketplace'],
 		sources: [
@@ -274,10 +275,6 @@ While growers read free [field guides](/guides) and sketch beds, greenhouses, an
 				label: 'eBay Seller Center: seller fees',
 				href: 'https://www.ebay.com/sellercenter/selling/start-selling-on-ebay/seller-fees'
 			},
-			{
-				label: 'Growtsy, Etsy changes changelog (Oct. 5 and June 22 dates)',
-				href: 'https://www.growtsy.com/etsy-changes'
-			},
 			{ label: 'Sell on Aevani', href: 'https://aevani.com/sell' }
 		],
 		related: [
@@ -292,36 +289,36 @@ While growers read free [field guides](/guides) and sketch beds, greenhouses, an
 			},
 			{ label: 'Sell on Aevani', href: '/sell' }
 		],
-		body: `A $40 order of seed packets, shipping included, no sales tax, from a U.S. seller with a U.S. bank account. That is a small, ordinary sale. What the seller keeps is not the headline rate someone checked in the spring. It is the total of every line that still prints on the statement.
+		body: `Take an order of seed packets: $35 of items plus $5 shipping, $40 in all, no sales tax, from a U.S. seller with a U.S. bank account. That is a small, ordinary sale. What the seller keeps is not the headline rate. It is the total of every line that prints on the statement.
 
-Etsy's headline seller fees did not change in 2026 for a U.S. shop. Growtsy's changelog, which compared the February 13 and October 5 versions of the fees policy, is the source for that October 5 revision date. Etsy's own legal fees page blocked a fetch for this piece, so the date is treated as secondary. The number people watch held still. The other lines did what they always do.
+The figures below come from each platform's own fee pages, read on 10 November 2026. Fees change, so check the current page before you rely on them.
 
-## What Etsy actually charges
+## What Etsy charges
 
-Etsy's help page on fees and taxes, opened 10 November 2026, still lists a $0.20 listing fee, paid "regardless of resulting sales." A listing expires after four months, and auto-renew is another $0.20. The transaction fee is 6.5% of the total order amount, including shipping and gift wrap. Offsite Ads, if the order came from one, are 15% of the order total when the shop made under $10,000 on Etsy in the past 365 days, or 12% at or above that, and never more than $100 per order.
+Etsy's help page on fees and taxes lists a $0.20 listing fee, paid "regardless of resulting sales." A listing expires after four months, and auto-renew is another $0.20. The transaction fee is 6.5% of the total order amount, including shipping and gift wrap. Offsite Ads, if the order came from one, are 15% of the order total when the shop made under $10,000 on Etsy in the past 365 days, or 12% at or above that, and never more than $100 per order.
 
-Payment processing, for a U.S. seller, is 3% + $0.25 USD, taken from the total sale price including shipping and any sales tax, and charged "in addition to the 6.5% transaction fee," according to Etsy's processing-fees help page. A one-time shop set-up fee also applies, and the cost "varies by location." This page does not invent a U.S. dollar figure for that set-up fee.
-
-The 2026 changes that did land were at the edges. Regulatory Operating Fees changed in seven non-U.S. markets on June 22, 2026, a date taken from Growtsy's changelog. An Etsy Community announcement on that change appeared in search results; the announcement itself was not opened for this piece. None of those apply to U.S. sellers.
+Payment processing, for a U.S. seller, is 3% + $0.25 USD, taken from the total sale price including shipping and any sales tax, and charged in addition to the 6.5% transaction fee, according to Etsy's processing-fees help page. A one-time, non-refundable shop set-up fee also applies, and Etsy says the cost varies by location.
 
 ## What eBay charges, without a Store subscription
 
-eBay's Seller Center fees page, also opened 10 November 2026, is free to list for most casual sellers, then $0.35 per listing after 250 in a month. In most categories the final value fee is 13.6% of the total sale — item, shipping, sales tax, and other fees — up to $7,500, plus $0.30 per order at $10 or less, or $0.40 above. Promoted Listings and optional upgrades cost extra.
+eBay's Seller Center fees page says it is free to list for most casual sellers, then $0.35 per listing after 250 in a month. In most categories the final value fee is 13.6% of the total sale, which includes the item, shipping, sales tax, and other fees, up to $7,500, plus $0.30 per order at $10 or less, or $0.40 above. Promoted Listings and optional listing upgrades cost extra.
 
 ## One $40 order, four outcomes
 
-The table below is our arithmetic from each platform's published fees, 10 November 2026, rounded to the cent. It is not a platform statement, and it is not a savings guarantee.
+The table below is our arithmetic from each platform's published fees, rounded to the cent, for $35 of items plus $5 shipping. It is not a platform statement, and it is not a savings guarantee. "Seller keeps" is before shipping labels, refunds, chargebacks, and ads you pay for.
 
 | Platform | What gets charged | Fees | Seller keeps |
 |---|---|---|---|
 | Etsy, no Offsite Ad | $0.20 listing + 6.5% ($2.60) + 3% + $0.25 ($1.45) | $4.25 (10.6%) | $35.75 |
 | Etsy, order came from an Offsite Ad (shop under $10k) | the above + 15% ($6.00) | $10.25 (25.6%) | $29.75 |
 | eBay, most categories | 13.6% ($5.44) + $0.40 | $5.84 (14.6%) | $34.16 |
-| Aevani | 8% ($3.20), processing included | $3.20 (8%) | $36.80 |
+| Aevani (planned) | 8% of the $35 item price ($2.80), processing included; the $5 shipping passes to the seller | $2.80 (7.0%) | $37.20 |
 
-A few limits belong next to those numbers. The Etsy listing fee is per listing, not per order, so a multi-item listing that sells many times spreads the $0.20 out — but each extra quantity sold is another $0.20. Sales tax raises the base for Etsy processing and for the eBay fee. Shipping labels and ads are extra everywhere.
+A few limits belong next to those numbers. The Etsy listing fee is per listing, not per order, so a multi-item listing that sells many times spreads the $0.20 out, but each extra quantity sold is another $0.20. Sales tax raises the base for Etsy processing and for the eBay fee. Shipping labels and ads are extra everywhere.
 
-Selling on Aevani is one line: a flat 8% on each sale, with card processing included and absorbed by Aevani, and no listing, monthly, or ad fees. That is the whole published rate. Etsy and eBay bring a buyer audience that Aevani does not have yet. That is the honest trade, and it is the part of the comparison that a headline rate will not tell you.
+Aevani's fee is different in kind. It is a flat 8% of the item price only. Shipping is not part of the fee, and it passes to the seller in full. Card processing is included and absorbed by Aevani, with no listing, monthly, or ad fees. Refunds, reversals, and chargebacks reduce the seller's payout, and under the seller agreement the seller is responsible for them, including any associated payment-processor fees. Checkout and seller payouts are not open yet, so read the Aevani row as the planned terms, not as a record of payouts.
+
+Etsy and eBay bring a buyer audience that Aevani does not have yet. That is the honest trade, and it is the part of the comparison that a headline rate will not tell you.
 
 This is not a claim that Etsy or eBay are a bad deal. They are large markets with real buyers. The useful critique is of a fee bill with many lines, not of the companies. It is also not a pitch to buyers. If you grow or make tools that belong here, [applications to sell](https://aevani.com/sell) are open.`
 	},
@@ -330,7 +327,7 @@ This is not a claim that Etsy or eBay are a bad deal. They are large markets wit
 		title: 'DWC vs. Kratky vs. NFT: Which First Hydroponic Setup Fits Your Kitchen or Spare Room?',
 		seoTitle: 'DWC vs. Kratky vs. NFT for a first setup — Aevani',
 		excerpt:
-			'Compare passive Kratky tubs, bubbling Deep Water Culture, and Nutrient Film channels side by side so you buy hardware once and keep roots bright white.',
+			'Compare passive Kratky tubs, bubbling Deep Water Culture, and Nutrient Film channels side by side so you pick the right hardware the first time.',
 		metaDescription:
 			'Hands-on comparison of Kratky, Deep Water Culture (DWC), and Nutrient Film Technique (NFT) hydroponics for home growers—oxygen, summer heat, crop choice, and gear.',
 		publishedAt: '2026-10-18T00:00:00.000Z',
@@ -360,27 +357,27 @@ Here is how the three classic starter systems actually behave once you put water
 
 In B.A. Kratky's non-circulating method at the University of Hawaiʻi (CTAHR VC-1), you fill a light-tight tub once, seat net pots so seedling roots barely kiss the solution, and leave it undisturbed. As lettuce drinks, the water level falls naturally—leaving upper roots suspended in damp air where they pull in oxygen without an aquarium pump.
 
-Where beginners trip: topping the tub back to the brim mid-crop drowns those specialized air roots and triggers rot, and setting passive tubs outdoors lets rain overflow the reservoir. For fast 30-to-40-day greens, basil, and baby kale in a cool room, it is the simplest, quietest entry point around. Check our full [Kratky method guide](/guides/kratky-method) before drilling tote lids.
+Where beginners trip: topping the tub back to the brim mid-crop drowns those specialized air roots and triggers rot, and setting passive tubs outdoors lets rain overflow the reservoir. For quick leafy greens in a cool room, it is the simplest, quietest entry point. Check our full [Kratky method guide](/guides/kratky-method) before drilling tote lids.
 
 ## 2. Deep Water Culture (DWC): one aquarium air pump solves most headaches
 
 Deep Water Culture uses the same light-blocking tub and net pots as Kratky, but adds a reliable air pump and fine-bubble air stone on the bottom. Continuous bubbles keep dissolved oxygen circulating straight through the water column—even when you top up nutrients or when summer spare rooms hit the mid-70s and warm water holds less oxygen.
 
-If you want steady butterhead lettuce harvests, perennial culinary herbs, or even a compact fruiting pepper indoors, aerated DWC is dramatically more forgiving than stagnant water. See dissolved-oxygen floors in our [Deep Water Culture guide](/guides/deep-water-culture).
+If you want steady butterhead lettuce harvests, perennial culinary herbs, or even a compact fruiting pepper indoors, aerated DWC keeps oxygen moving, which stagnant water cannot. See dissolved-oxygen floors in our [Deep Water Culture guide](/guides/deep-water-culture).
 
 ## 3. Nutrient Film Technique (NFT): sleek channels, thin margin for power hiccups
 
-White PVC gullies look clean along a bright wall because roots sit inside a shallow trickle of recirculating solution while the top of the root mat breathes moist channel air. For orderly rows of salad greens and herbs, harvesting and sanitizing channels between cycles is quick.
+White PVC gullies look clean along a bright wall because roots sit inside a shallow trickle of recirculating solution while the top of the root mat breathes moist channel air. For orderly rows of salad greens and herbs, harvesting and sanitizing channels between cycles is quick. The catch is power: the film only works while the pump runs, so plan for outages and a backup pump.
 
 Compare capacities in [choosing a hydroponic system](/guides/choosing-hydroponic-system) and our [NFT guide](/guides/nutrient-film-technique).
 
 ## Match the bench to your room and crops
 
-- **Zero outlets, cool room, 30-day greens:** Go passive Kratky with light-tight lids and clean net cups.
+- **Zero outlets, cool room, quick greens:** Go passive Kratky with light-tight lids and clean net cups.
 - **One outlet, herbs, big lettuce heads, or warm rooms:** Run bubbling DWC with a dependable air pump and calibrated EC/pH meter.
 - **Row after row of greens with backup power habits:** Step into NFT channels—or use drip Dutch buckets for tomatoes and cucumbers.
 
-Ready to build your setup? Browse [hydroponic systems, meters, and pumps](/products/hydroponics) or lay out water and power access in [PlantGeo](https://plantgeo.aevani.com/). Build light-tight tubs, custom manifolds, or hobbyist dosing kits? Open a storefront on [Sell on Aevani](/sell) with a flat 8% commission, card processing included, and zero listing, monthly, or ad fees.`
+Lay out water and power access in [PlantGeo](https://plantgeo.aevani.com/). The [hydroponics catalogue](/products/hydroponics) is a preview, and nothing is for sale yet. If you build light-tight tubs, custom manifolds, or dosing kits, [applications to sell](/sell) are open.`
 	},
 	{
 		slug: 'raised-beds-for-heavy-clay-and-hot-summers',
@@ -389,7 +386,7 @@ Ready to build your setup? Browse [hydroponic systems, meters, and pumps](/produ
 		excerpt:
 			'Skip five-foot-wide boxes you cannot reach across. Practical bed widths, drainage depths over clay, and drip irrigation rules for backyard plots.',
 		metaDescription:
-			'Size backyard raised beds cleanly for reach, drainage over heavy clay, and low-evaporation drip lines using OSU, USU, UF/IFAS, and Cornell extension benchmarks.',
+			'Size backyard raised beds cleanly for reach, drainage over heavy clay, and low-evaporation drip lines using USU, UF/IFAS, and Cornell extension benchmarks.',
 		publishedAt: '2026-10-25T00:00:00.000Z',
 		tags: ['raised beds', 'soil & compost', 'irrigation', 'buyer guides'],
 		sources: [
@@ -415,13 +412,13 @@ Ready to build your setup? Browse [hydroponic systems, meters, and pumps](/produ
 				href: 'https://stlawrence.cce.cornell.edu/resources/how-to-build-a-raised-garden-bed'
 			}
 		],
-		body: `Most backyard raised-bed regrets happen in the first twenty minutes at the lumber rack. Someone grabs 10-foot boards, screws together a handsome five-foot-wide box in the middle of the lawn, hauls in forty bags of soil mix, and spends the next five summers kneeling on the very compost they paid to keep fluffy just to reach weeds down the middle.
+		body: `A common raised-bed mistake is made at the lumber rack: a five-foot-wide box in the middle of the lawn is too wide to reach across, so you end up kneeling on the soil you built the bed to keep loose.
 
-Two straightforward sizing habits—shared across Utah State, Cornell, and Florida extension guides—protect your back, your soil loft, and half your summer water bill.
+Two straightforward sizing habits—shared across Utah State, Cornell, and Florida extension guides—protect your back and your soil.
 
-## Keep width to 3 or 4 feet—no exceptions
+## Keep width to 3 or 4 feet
 
-Every raised-bed manual lands on human arm reach: if you can work from both long sides, **4 feet wide** is the practical ceiling (or **3 feet** if one edge sits against a fence or house wall). Leave **18 to 24 inches** between beds to kneel cleanly, or widen main paths to **3 to 4 feet** wherever you want a loaded wheelbarrow to clear the corners.
+Utah State and UF/IFAS both cap practical width at about 4 feet, which is arm reach: if you can work from both long sides, **4 feet wide** is the practical ceiling (or **3 feet** if one edge sits against a fence or house wall). Leave **18 to 24 inches** between beds to kneel cleanly, or widen main paths to **3 to 4 feet** wherever you want a loaded wheelbarrow to clear the corners.
 
 ## Pick depth around your native soil below
 
@@ -437,14 +434,14 @@ Waving a hose nozzle at dusk feels relaxing until gusty heat steals half the spr
 
 ## Sketch sun, slope, and hose reach before buying lumber
 
-Walk your yard's summer sun arc and hose layout first on [PlantGeo's interactive 3D map](https://plantgeo.aevani.com/plan/sample-ada-county) so shade from garages or trees doesn't surprise you in May. Ready to break ground? Browse [starter kits and collections](/products?category=kits-collections) and [seeds and growing supplies](/products?category=seeds-supplies)—and if your workshop or nursery builds bed brackets, regional compost blends, or irrigation manifolds, apply at [Sell on Aevani](/sell) for one flat 8% commission with card processing included and zero listing, monthly, or ad fees.`
+Walk your yard's summer sun arc and hose layout first on [PlantGeo's interactive 3D map](https://plantgeo.aevani.com/plan/sample-ada-county) so shade from garages or trees doesn't surprise you in May. The [starter kits](/products?category=kits-collections) and [seeds and supplies](/products?category=seeds-supplies) catalogue is a preview, and nothing is for sale yet. If your workshop or nursery builds bed brackets, regional compost blends, or irrigation manifolds, [applications to sell](/sell) are open.`
 	},
 	{
 		slug: 'pre-spring-grower-checklist',
 		title: 'Before You Buy Seed Packets: A Five-Step Pre-Spring Checklist',
 		seoTitle: 'A five-step pre-spring grower checklist — Aevani',
 		excerpt:
-			'Stop leggy windowsill seedlings, cooked March trays, and pH drift before planting season hits with five practical bench checks.',
+			'Stop leggy windowsill seedlings, cooked March trays, and pH drift before planting season hits with five practical checks.',
 		metaDescription:
 			'Pre-spring grower checklist: test source-water alkalinity, size LED grow lights by DLI, vent sunny hoop houses early, check frost calendars, and source independent gear.',
 		publishedAt: '2026-11-02T00:00:00.000Z',
@@ -493,7 +490,7 @@ Box labels shout 1000W equivalents that measure little useful leaf light. Purdue
 
 ## 3. Respect how fast a closed hoop house overheats on a sunny early-March day
 
-It surprises backyard growers and small market gardens every single spring: most crops can be damaged if air temperatures drop below 45°F, so you latch the plastic hoop house shut—and a calm, bright March noon turns the inside into a heat trap that exceeded 120°F. Review simple venting habits and side-curtain timing in our [high tunnels and hoop houses guide](/guides/high-tunnels-hoop-houses) and [season-extension covers guide](/guides/season-extension-covers-frames) before leaving flats zipped up while you go to work.
+It surprises backyard growers and small market gardens every spring: a closed hoop house can turn into a heat trap on a calm, bright March day. Utah State University Extension reports that temperatures exceeded 120°F on a sunny early-March day in a Northern Utah high tunnel without proper ventilation. Review simple venting habits and side-curtain timing in our [high tunnels and hoop houses guide](/guides/high-tunnels-hoop-houses) and [season-extension covers guide](/guides/season-extension-covers-frames) before leaving flats zipped up while you go to work.
 
 ## 4. Never mistake a USDA Hardiness Zone for a spring planting calendar
 
@@ -501,7 +498,7 @@ The 2023 USDA Plant Hardiness Zone Map averages 30 years of lowest *winter* nigh
 
 ## 5. Map your site early and source from independent makers
 
-Sketch winter shadows, terrace slopes, and spigot reach on [PlantGeo](https://plantgeo.aevani.com/) before ordering beds or bulk flats. Browse gear across [Aevani's growing categories](/products)—and if your seed house, nursery, or fab shop sells regional seeds, heat mats, or irrigation hardware, apply at [Sell on Aevani](/sell) to list under a flat 8% commission with card processing included and zero listing, monthly, or ad fees.`
+Sketch winter shadows, terrace slopes, and spigot reach on [PlantGeo](https://plantgeo.aevani.com/) before ordering beds or bulk flats. Aevani's [growing categories](/products) are a catalogue preview, and nothing is for sale yet. If your seed house, nursery, or fab shop sells regional seeds, heat mats, or irrigation hardware, [applications to sell](/sell) are open.`
 	},
 	{
 		slug: 'cycling-your-first-aquaponics-loop',
@@ -509,9 +506,9 @@ Sketch winter shadows, terrace slopes, and spigot reach on [PlantGeo](https://pl
 			'The Patient First Month of Backyard Aquaponics: Cycling Your Biofilter Without Losing Fish',
 		seoTitle: 'Cycling your first aquaponics biofilter — Aevani',
 		excerpt:
-			'Why adding fish on day one wrecks new aquaponics loops—and how a three-to-five-week fishless cycle, which FAO also calls three to six weeks, builds biofilter bacteria that keep fish alive.',
+			'Why adding fish on day one wrecks new aquaponics loops, and how a fishless cycle, normally 3 to 5 weeks, builds the biofilter bacteria that keep fish alive.',
 		metaDescription:
-			'Cycle a backyard aquaponics biofilter safely over 3 to 5 weeks, which FAO also states as 3 to 6 weeks, using FAO Technical Paper 589 ranges for ammonia, nitrites, pH 6–7, and dissolved oxygen.',
+			'Cycle an aquaponics biofilter before adding fish. FAO Technical Paper 589: normally 3 to 5 weeks, longer in cool water.',
 		publishedAt: '2026-11-09T00:00:00.000Z',
 		tags: ['aquaponics', 'water', 'biofilter', 'beginner guides'],
 		sources: [
@@ -531,23 +528,27 @@ Sketch winter shadows, terrace slopes, and spigot reach on [PlantGeo](https://pl
 				datePublished: '2012-02'
 			}
 		],
-		body: `There is a classic backyard aquaponics mistake that plays out every spring: someone spends two Saturday afternoons cutting and plumbing an IBC tote, washes expanded clay pebbles until their knuckles sting, fires up the pump, and drives straight to the hatchery or pond shop so the fish tank "looks finished." Five days later, the water smells sharp, fish gasp at the surface, and half the tank is dead.
-
-Nothing went wrong with the plumbing. The invisible middle crew just had not moved into the grow bed yet.
+		body: `A common first-time aquaponics mistake is adding fish to a new system on day one. The bacteria that make the water safe for them have not moved into the grow bed yet, so the fish sit in their own spiking ammonia and nitrite.
 
 ## Fish don't feed greens directly—nitrifying bacteria bridge the loop
 
-Every aquaponic setup is a three-partner team: fish, beneficial microbes, and plants. Fish gills and waste release toxic ammonia (**NH₃ / NH₄⁺**). Inside wet gravel, expanded clay, or biofilter media, *Nitrosomonas*-type bacteria oxidize ammonia into **nitrite** (still harmful to fish), and *Nitrobacter*-group bacteria convert nitrite into **nitrate**—the safe nitrogen greens absorb smoothly.
+Every aquaponic setup is a three-partner team: fish, beneficial microbes, and plants. Fish gills and waste release toxic ammonia (**NH₃ / NH₄⁺**). Inside wet gravel, expanded clay, or biofilter media, ammonia-oxidizing bacteria convert ammonia into **nitrite** (still harmful to fish), and nitrite-oxidizing bacteria convert nitrite into **nitrate**—the safe nitrogen greens absorb smoothly.
 
-According to the FAO's *Small-Scale Aquaponic Food Production* manual (Technical Paper No. 589), establishing an active biofilm dense enough to clear daily fish waste normally takes **3 to 5 weeks**, and the same manual also says **3 to 6 weeks**. Dropping fish into brand-new water on day one forces livestock to swim inside their own spiking ammonia and nitrite before bacteria exist to process it.
+According to the FAO's *Small-Scale Aquaponic Food Production* manual (Technical Paper No. 589), establishing an active biofilm dense enough to clear daily fish waste normally takes **3 to 5 weeks**. In good conditions the manual puts a complete cycle at about 25 to 40 days, and up to two months if the water is cool. Dropping fish into brand-new water on day one forces livestock to swim inside their own spiking ammonia and nitrite before bacteria exist to process it.
 
 ## How a calm fishless cycle runs
 
 Instead of risking live fish to feed new biofilter media, circulate aerated water and dose small measured amounts of pure, unscented ammonia while checking water daily with a standard freshwater test kit:
 
-- **Weeks 1–2:** Dose to 1–2 mg/L ammonia (FAO) or 3–5 mg/L (SRAC 4502), run steady aeration, and keep water temperatures comfortable (cold garage or winter air slows bacterial growth noticeably).
+- **Weeks 1–2:** Dose to 1–2 mg/L ammonia (FAO's aquaponic target; SRAC 4502's 3–5 mg/L is a recirculating-aquaculture start-up dose), run steady aeration, and keep water temperatures comfortable (cold garage or winter air slows bacterial growth noticeably).
 - **Weeks 2–4:** Watch daily ammonia fall while **nitrite** spikes vivid purple—proof colony one has settled onto your media.
-- **Weeks 4–6:** Wait until a fresh test dose converts all the way down to **zero ammonia and zero nitrite** within 24 hours, showing measurable **nitrate** instead. Only then transplant greens and introduce hardy fish slowly.
+- **Weeks 4–5, or later in cool water:** Wait until a fresh test dose converts all the way down to **zero ammonia and zero nitrite** within 24 hours, showing measurable **nitrate** instead. Only then transplant greens and introduce hardy fish slowly.
+
+Use pure ammonia with no detergents, colorants or other additives (FAO). Follow the product label's handling instructions.
+
+## Before you buy fish
+
+Keeping and raising fish can require a permit, and some species are restricted in some places. Check with your local or state fish and wildlife authority before you stock. Aevani does not sell or ship live animals.
 
 See detailed cycling tables and startup ratios in our [aquaponic biofilter cycling guide](/guides/aquaponic-biofilter-cycling) and [small-scale aquaponics overview](/guides/small-scale-aquaponics).
 
@@ -555,7 +556,7 @@ See detailed cycling tables and startup ratios in our [aquaponic biofilter cycli
 
 Aquaponics always balances three distinct preferences: fish stay comfortable near pH 6.5–8.5, nitrifiers prefer slightly above 7.0 and slow sharply below 6.0, and greens absorb micronutrients best around 6.0–6.5. Aiming right down the middle at **pH 6–7** keeps every partner productive without frantic swings, alongside continuous bubbling aeration (FAO targets **4–8 mg/L** dissolved oxygen). Respect stocking limits too—FAO's conservative small-scale ceiling sits around **20 kg of fish per 1,000 liters** of system volume paired with balanced grow beds.
 
-Compare media beds, floating rafts, and NFT channels in [aquaponic system types](/guides/aquaponic-system-types) and match species to real seasonal water temperatures in [aquaponic fish species](/guides/aquaponic-fish-species) and map greenhouse or shed utility zones on [PlantGeo](https://plantgeo.aevani.com/). Browse [aquaponics tanks, siphons, and water test kits](/products/aquaponics)—or if you fabricate bell siphons, media frames, or solids filters, apply at [Sell on Aevani](/sell) for a flat 8% commission with card processing included and zero listing, monthly, or ad fees.`
+Compare media beds, floating rafts, and NFT channels in [aquaponic system types](/guides/aquaponic-system-types) and match species to real seasonal water temperatures in [aquaponic fish species](/guides/aquaponic-fish-species) and map greenhouse or shed utility zones on [PlantGeo](https://plantgeo.aevani.com/). The [aquaponics catalogue](/products/aquaponics) is a preview, and nothing is for sale yet. If you fabricate bell siphons, media frames, or solids filters, [applications to sell](/sell) are open.`
 	}
 ];
 
@@ -579,6 +580,31 @@ function formatEssayInline(text: string): string {
 		.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/(?!\/)[^)\s]+)\)/g, '<a href="$2">$1</a>')
 		.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
 		.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+}
+
+function tableCells(line: string): string[] {
+	return line
+		.split('|')
+		.slice(1, -1)
+		.map((cell) => cell.trim());
+}
+
+/** A pipe table: the first row is the header, a dashes row is dropped, the rest are body rows. */
+function markdownTableHtml(lines: string[]): string {
+	const [header, ...rest] = lines;
+	const bodyRows = rest.filter((line) => !tableCells(line).every((cell) => /^:?-+:?$/.test(cell)));
+	const head = tableCells(header)
+		.map((cell) => `<th>${formatEssayInline(cell)}</th>`)
+		.join('');
+	const body = bodyRows
+		.map(
+			(line) =>
+				`<tr>${tableCells(line)
+					.map((cell) => `<td>${formatEssayInline(cell)}</td>`)
+					.join('')}</tr>`
+		)
+		.join('');
+	return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 /** Semantic blog blocks (headings, lists, emphasis, bold, links). The blog renderer sanitizes the result. */
@@ -606,19 +632,7 @@ export function cornerstoneEssayHtml(body: string): string {
 				return `<ol>${items}</ol>`;
 			}
 			if (lines.length >= 2 && lines.every((line) => line.startsWith('|') && line.endsWith('|'))) {
-				return lines
-					.filter((line) => {
-						const cells = line.split('|').slice(1, -1);
-						return !cells.every((cell) => /^:?-+:?$/.test(cell.trim()));
-					})
-					.map((line) => {
-						const cells = line
-							.split('|')
-							.slice(1, -1)
-							.map((cell) => formatEssayInline(cell.trim()));
-						return `<p>${cells.join(' ')}</p>`;
-					})
-					.join('');
+				return markdownTableHtml(lines);
 			}
 			return `<p>${formatEssayInline(trimmed)}</p>`;
 		})

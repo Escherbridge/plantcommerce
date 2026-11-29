@@ -40,13 +40,17 @@ Raised-bed soils, in USU’s wording, “warm more quickly in the spring, allowi
 
 USU recommends non-toxic, rot-resistant, durable materials: cedar or redwood, composite lumber, concrete block, brick, or stone. Untreated fir “will rot and breaks-down within a few years.” Pressure-treated lumber “is impregnated with copper-based compounds and may be used… however, a plastic barrier should be placed between the lumber and the soil mix.” Railroad ties treated with creosote “may cause physical damage to plants touching the black, sticky ooze” and should also be lined. Raised beds can be a way to work around “high soluble salts, heavy metals or other contaminates, or clay dominated soil types.”
 
-UF describes untreated lumber as safe for edibles but beginning to rot within a year. “ACQ Ground Contact” treated lumber is described as approved by the Food and Drug Administration for food production. Avoid secondhand pallet lumber and recycled landscape timbers or railroad ties that may have been treated with creosote, pentachlorophenol, or, before 2004, arsenic compounds. If you are uncertain about treated lumber, UF says to use a heavy plastic liner. Concrete block “may result in an alkaline soil pH but the effect will decline over time.”
+UF describes untreated lumber as safe for edibles but beginning to rot within a year. “ACQ Ground Contact” treated lumber is described as acceptable for beds that grow food. Check the product label for its intended use. Avoid secondhand pallet lumber and recycled landscape timbers or railroad ties that may have been treated with creosote, pentachlorophenol, or, before 2004, arsenic compounds. If you are uncertain about treated lumber, UF says to use a heavy plastic liner. Concrete block “may result in an alkaline soil pH but the effect will decline over time.”
 
 Those are the published cautions. Cornell Cooperative Extension in St. Lawrence County also publishes a how-to-build page, used here as a third land-grant pointer. 
 
 ## Common mistakes
 
-Building wider than you can reach is the first one; both USU and UF cap practical width around 4 feet. A shallow box with a solid floor and no access to the soil below breaks USU’s rule for beds shallower than 12 inches. Filling with unamended native clay, or with raw woody debris and no nitrogen, is how an expensive box stays a clay garden. Treating the bed as drought-proof ignores USU’s summer watering note. Mystery pallet wood or old railroad ties without a liner is the materials mistake both fact sheets already named.
+- Do not build wider than you can reach. Both USU and UF cap practical width around 4 feet.
+- A shallow box with a solid floor and no access to the soil below breaks USU's rule for beds shallower than 12 inches.
+- Unamended native clay, or raw woody debris with no nitrogen, keeps an expensive box a clay garden.
+- A raised bed is not drought-proof; see USU's summer watering note.
+- Avoid mystery pallet wood and old railroad ties without a liner. Both fact sheets name them.
 
 ## What to do with the usual questions
 
@@ -62,10 +66,6 @@ Building wider than you can reach is the first one; both USU and UF cap practica
 2. UF/IFAS Gardening Solutions, “Building Raised Beds.” https://gardeningsolutions.ifas.ufl.edu/design/types-of-gardens/building-raised-beds/.
 3. Cornell Cooperative Extension St. Lawrence County, “How to Build a Raised Garden Bed.” https://stlawrence.cce.cornell.edu/resources/how-to-build-a-raised-garden-bed — additional land-grant reference.
 
-## A situation like this
-
-A six-foot-wide box is filled with unamended yard clay and watered with a sprinkler that paints the aisle. The middle dries out, the edges stay soggy, and the reach problem was designed in with the first cut of lumber.
-
 ## Also in this section
 
 - [Container gardening: pot size, media, and watering](/guides/container-gardening) — if you do not have a plot, official pot diameters and a soilless mix are the first decisions.
@@ -77,7 +77,7 @@ A six-foot-wide box is filled with unamended yard clay and watered with a sprink
 - [Drip irrigation for raised beds and high tunnels](/guides/soil-drip-irrigation) — official pages already picked drip or a soaker for the box, and they schedule from soil moisture.
 - [Hügelkultur: what extension actually says](/guides/hugelkultur) — WSU’s alternative is a soil mound with mulch, or a framed bed, not a collapsing wood core over contaminated soil.
 
-Planning backyard beds on clay or sloped ground? Map bed sun and hose reach on [PlantGeo](https://plantgeo.aevani.com) (see the live [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county)) and browse [bed hardware and starter kits](/products?category=kits-collections) alongside [seeds and soil supplies](/products?category=seeds-supplies). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com) (the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) shows how site geometry comes together). Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to measure the width you can actually reach, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

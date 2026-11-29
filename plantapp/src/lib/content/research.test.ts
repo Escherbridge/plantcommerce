@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { publicRouteMetadata, publicSiteUrl } from '$lib/config/site';
 import {
@@ -228,7 +228,7 @@ describe('research guides', () => {
 		);
 	});
 
-	it('keeps the cited figures, sources, and illustrative label on each child', () => {
+	it('keeps the cited figures and sources on each child', () => {
 		const expected: Record<string, string[]> = {
 			'hydroponics-intermountain': [
 				'11.51 inches',
@@ -238,9 +238,7 @@ describe('research guides', () => {
 				'780 L/m²',
 				'1,450 L/m²',
 				'92.7°F',
-				'0.21-inch July',
 				'−5 to 0°F',
-				'A situation like this',
 				'Sources'
 			],
 			'small-scale-aquaponics': [
@@ -250,7 +248,6 @@ describe('research guides', () => {
 				'40–50 grams',
 				'50–80 grams',
 				'32 percent protein',
-				'A situation like this',
 				'Sources'
 			],
 			'temperate-silvopasture': [
@@ -259,7 +256,6 @@ describe('research guides', () => {
 				'54.8 days',
 				'0.21 inches',
 				'11.51 inches',
-				'A situation like this',
 				'Sources'
 			],
 			'hydroponic-ec-ph-nutrients': [
@@ -267,81 +263,34 @@ describe('research guides', () => {
 				'pH between 5 and 6',
 				'5.8 to 6.2',
 				'1.15–1.25 mS/cm',
-				'A situation like this',
 				'Sources'
 			],
-			'choosing-hydroponic-system': [
-				'less than 2 gallons',
-				'6–8 ppm',
-				'at least 4 ppm',
-				'A situation like this',
-				'Sources'
-			],
-			'raised-beds': ['3 to 4 feet', '6 to 12 inches', 'A situation like this', 'Sources'],
-			'high-tunnels-hoop-houses': [
-				'High Tunnel System (325)',
-				'120°F',
-				'A situation like this',
-				'Sources'
-			],
-			'hydroponic-troubleshooting-root-rot': [
-				'at least 4 ppm',
-				'6–8 ppm',
-				'65–75°F',
-				'A situation like this',
-				'Sources'
-			],
-			'deep-water-culture': ['6–8 ppm', 'at least 4 ppm', 'A situation like this', 'Sources'],
-			'kratky-method': [
-				'less than 2 gallons',
-				'Electricity and pumps are not needed',
-				'A situation like this',
-				'Sources'
-			],
+			'choosing-hydroponic-system': ['less than 2 gallons', '6–8 ppm', 'at least 4 ppm', 'Sources'],
+			'raised-beds': ['3 to 4 feet', '6 to 12 inches', 'Sources'],
+			'high-tunnels-hoop-houses': ['High Tunnel System (325)', '120°F', 'Sources'],
+			'hydroponic-troubleshooting-root-rot': ['at least 4 ppm', '6–8 ppm', '65–75°F', 'Sources'],
+			'deep-water-culture': ['6–8 ppm', 'at least 4 ppm', 'Sources'],
+			'kratky-method': ['less than 2 gallons', 'Electricity and pumps are not needed', 'Sources'],
 			'container-gardening': [
 				'20-inch-wide pot',
 				'20" or 22"',
 				'1½ gallons',
 				'do not use straight garden soil',
-				'A situation like this',
 				'Sources'
 			],
-			'greenhouse-ventilation-heat': [
-				'120°F',
-				'780 L/m²',
-				'1,450 L/m²',
-				'A situation like this',
-				'Sources'
-			],
-			'season-extension-covers-frames': [
-				'floating row covers',
-				'45°F',
-				'120°F',
-				'A situation like this',
-				'Sources'
-			],
+			'greenhouse-ventilation-heat': ['120°F', '780 L/m²', '1,450 L/m²', 'Sources'],
+			'season-extension-covers-frames': ['floating row covers', '45°F', '120°F', 'Sources'],
 			'aquaponic-biofilter-cycling': [
 				'25–40 days',
 				'1–2 mg/litre',
 				'between 3 and 5 mg/L',
-				'A situation like this',
 				'Sources'
 			],
-			'greenhouse-ipm': [
-				'different from growing the same crop in the open field',
-				'A situation like this',
-				'Sources'
-			],
-			'nutrient-film-technique': [
-				'minimum 2% slope',
-				'1–2 litres/min',
-				'A situation like this',
-				'Sources'
-			],
+			'greenhouse-ipm': ['different from growing the same crop in the open field', 'Sources'],
+			'nutrient-film-technique': ['minimum 2% slope', '1–2 litres/min', 'Sources'],
 			'aquaponic-system-types': [
 				'most popular design for small-scale aquaponics',
 				'width of about 1 m',
-				'A situation like this',
 				'Sources'
 			],
 			'aquaponic-fish-species': [
@@ -349,7 +298,6 @@ describe('research guides', () => {
 				'below 17 °C',
 				'22–32 °C',
 				'10–18 °C',
-				'A situation like this',
 				'Sources'
 			],
 			'source-water-testing': [
@@ -358,100 +306,53 @@ describe('research guides', () => {
 				'year 3 or 4',
 				'In Kentucky, source water is typically alkaline',
 				'most Florida irrigation water',
-				'A situation like this',
 				'Sources'
 			],
 			'hydroponic-crop-choice': [
 				'1.2–1.8',
 				'2.0–4.0',
 				'1,000 microsiemens per centimeter',
-				'A situation like this',
 				'Sources'
 			],
-			'hydroponic-nutrient-disorders': [
-				'Mobile versus immobile',
-				'A situation like this',
-				'Sources'
-			],
-			'drip-dutch-bucket': [
-				'1.5 to 3.5',
-				'1.0 EC units',
-				'drip-fed media',
-				'A situation like this',
-				'Sources'
-			],
-			'ebb-and-flow': [
-				'15 min',
-				'every 12 hours',
-				'15-on/45-off',
-				'A situation like this',
-				'Sources'
-			],
+			'hydroponic-nutrient-disorders': ['Mobile versus immobile', 'Sources'],
+			'drip-dutch-bucket': ['1.5 to 3.5', '1.0 EC units', 'drip-fed media', 'Sources'],
+			'ebb-and-flow': ['15 min', 'every 12 hours', '15-on/45-off', 'Sources'],
 			'vertical-growing': [
 				'sometimes offset by the non-uniformity',
 				'rather than naming specific stacked-pot brands',
-				'A situation like this',
 				'Sources'
 			],
 			'soilless-seed-starting': [
 				'1,200 µS/cm above source water',
 				'1.0 mS/cm',
 				'Two official lettuce programs, side by side',
-				'A situation like this',
 				'Sources'
 			],
 			'hydroponic-media': [
 				'at least twice the amount of water',
 				'8.34',
 				'coco-versus-rockwool',
-				'A situation like this',
 				'Sources'
 			],
 			'no-dig-sheet-mulch': [
 				'https://sfyl.ifas.ufl.edu/lawn-and-garden/no-dig-garden-beds/',
-				'A situation like this',
 				'Sources'
 			],
-			'temperate-food-forest': [
-				'1 February 2022 (AG-831)',
-				'apple tree guild',
-				'A situation like this',
-				'Sources'
-			],
-			'permaculture-guilds': ['1 February 2022 (AG-831)', 'A situation like this', 'Sources'],
-			hugelkultur: [
-				'There are no peer-reviewed, scientific studies',
-				'A situation like this',
-				'Sources'
-			],
-			'indoor-lighting-dli': [
-				'12–17',
-				'about 17',
-				'not averaged',
-				'A situation like this',
-				'Sources'
-			],
+			'temperate-food-forest': ['1 February 2022 (AG-831)', 'apple tree guild', 'Sources'],
+			'permaculture-guilds': ['1 February 2022 (AG-831)', 'Sources'],
+			hugelkultur: ['There are no peer-reviewed, scientific studies', 'Sources'],
+			'indoor-lighting-dli': ['12–17', 'about 17', 'not averaged', 'Sources'],
 			'greenhouse-pollination': [
 				'over pollination',
 				'Gasoline-powered air blowers should not be used',
-				'A situation like this',
 				'Sources'
 			],
-			'winterizing-growing-systems': ['45°F', 'A situation like this', 'Sources'],
-			'soilless-food-safety': [
-				'Produce Safety Rule',
-				'covered farm',
-				'A situation like this',
-				'Sources'
-			],
-			'soil-drip-irrigation': ['Minnesota', 'A situation like this', 'Sources'],
-			'frost-dates-hardiness': [
-				'average annual extreme minimum',
-				'A situation like this',
-				'Sources'
-			],
-			'rainwater-irrigation-quality': ['gallons', 'bleach', 'A situation like this', 'Sources'],
-			'outdoor-bed-ipm': ['sticky', 'A situation like this', 'Sources']
+			'winterizing-growing-systems': ['45°F', 'Sources'],
+			'soilless-food-safety': ['Produce Safety Rule', 'covered farm', 'Sources'],
+			'soil-drip-irrigation': ['Minnesota', 'Sources'],
+			'frost-dates-hardiness': ['average annual extreme minimum', 'Sources'],
+			'rainwater-irrigation-quality': ['gallons', 'bleach', 'Sources'],
+			'outdoor-bed-ipm': ['sticky', 'Sources']
 		};
 
 		const builtHrefs = new Set<string>([...publishedGuideHrefs, ...relatedNoteHrefs]);
@@ -560,5 +461,33 @@ describe('research guides', () => {
 		expect(bySlug.get('hydroponics-intermountain')?.breadcrumb).toBe('Hydroponics, Intermountain');
 		expect(bySlug.get('small-scale-aquaponics')?.breadcrumb).toBe('Small-scale aquaponics');
 		expect(bySlug.get('temperate-silvopasture')?.breadcrumb).toBe('Temperate silvopasture');
+	});
+});
+
+describe('guide copy carries no drafting notes', () => {
+	it('keeps writer instructions, invented scenes, and unfinished sentences out of every guide', () => {
+		const dir = new URL('./research/', import.meta.url);
+		const slugs = readdirSync(dir)
+			.filter((name) => name.endsWith('.md') && name !== 'index.md')
+			.map((name) => name.replace(/\.md$/, ''));
+		expect(slugs.length).toBeGreaterThanOrEqual(38);
+		for (const slug of slugs) {
+			const visible = readFileSync(new URL(`${slug}.md`, dir), 'utf8').split(
+				'\n## JSON-LD notes'
+			)[0];
+			expect(visible, slug).not.toMatch(/situation like this/i);
+			expect(visible, slug).not.toMatch(/^##.*, labeled /im);
+			expect(visible, slug).not.toMatch(/\binvented?\b|not a copied|this page does not invent/i);
+			expect(visible, slug).not.toMatch(/reddit\.com/i);
+			expect(visible, slug).not.toMatch(
+				/ready to set up or tune your bench|apply at \[sell on aevani\]/i
+			);
+			const paragraphs = visible.trim().split(/\n\s*\n/);
+			const last = paragraphs[paragraphs.length - 1].trim();
+			expect(visible, slug).not.toMatch(/\S {2,}\S/);
+			expect(last, slug).toMatch(/[.!?”"*)]$/);
+			const lead = visible.split('\n').find((line) => /^[A-Z“"*]/.test(line) && line.length > 120)!;
+			expect(lead.trimEnd(), slug).toMatch(/[.!?”"*)]$/);
+		}
 	});
 });

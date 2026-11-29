@@ -32,13 +32,18 @@ Recommended build depth and decomposition wait vary with moisture and local warm
 
 ## How to build, without flattening the two recipes
 
-Mow and leave the trimmings (UF). Four to six layers of newspaper or cardboard, overlapped at least 8 inches (OSU). Plain brown cardboard, no tape or staples, soaked, and not too thick (OSU). Then compost or manure 2–3 inches, and alternating nitrogen and carbon (UF; OSU: the first layer after cardboard is nitrogen-heavy). Height and wait, labeled above. If you plant before the layers have finished, UF’s allowance is finished compost or garden soil on top; the layers underneath are still decomposing.
+Mow and leave the trimmings (UF). Four to six layers of newspaper or cardboard, overlapped at least 8 inches (OSU). Plain brown cardboard, no tape or staples, soaked, and not too thick (OSU). Then compost or manure 2–3 inches, and alternating nitrogen and carbon (UF; OSU: the first layer after cardboard is nitrogen-heavy). Height and wait are given above. If you plant before the layers have finished, UF’s allowance is finished compost or garden soil on top; the layers underneath are still decomposing.
 
 Do not turn the finished surface. UF’s weed-control benefit depends on leaving it unturned. If you are planning fruit trees and understory perennials above sheet-mulched beds, continue to our [temperate food forest guide](/guides/temperate-food-forest).
 
 ## Common mistakes
 
-Shiny, taped, or overly thick cardboard is the first (OSU). Gaps at the overlaps, which weeds find, is the second. Using weedy compost in a cold pile is the third (UF). Expecting lasagna layers to kill bindweed, blackberry, morning glory, or quackgrass is the fourth (OSU: remove those first). Digging the finished surface and bringing buried weeds back up is the fifth. Treating UF’s sandy-Florida moisture bonus as a local soil result is the sixth.
+- Avoid shiny, taped, or overly thick cardboard (OSU).
+- Overlap the sheets. Weeds find the gaps.
+- Do not use weedy compost in a cold pile (UF).
+- Layers will not kill bindweed, blackberry, morning glory, or quackgrass. Remove those first (OSU).
+- Do not dig the finished surface; you bring buried weeds back up.
+- UF's sandy-Florida moisture bonus is not a local soil result.
 
 ## What to do with the usual questions
 
@@ -51,11 +56,7 @@ Shiny, taped, or overly thick cardboard is the first (OSU). Gaps at the overlaps
 ## Sources
 
 1. UF/IFAS Gardening Solutions. “No-Dig Garden Beds.” Last modified 7 August 2025. Live URL as of 2026-11-10: https://sfyl.ifas.ufl.edu/lawn-and-garden/no-dig-garden-beds/.
-2. Rauter, Shannon, and Len Sherp. “Sheet mulching and lasagna composting with cardboard.” Oregon State University Extension EM 9559, revised July 2025. Peer-reviewed, Gray level. https://extension.oregonstate.edu/catalog/pub/em-9559-sheet-mulching-lasagna-composting-cardboard
-
-## A situation like this
-
-A shiny printed-box stack, planted the same weekend, bindweed through the gaps. Official pages already named each of those mistakes.
+2. Rauter, Shannon, and Len Sherp. “Sheet mulching and lasagna composting with cardboard.” Oregon State University Extension EM 9559, revised July 2025. Peer-reviewed, Gray level. https://extension.oregonstate.edu/catalog/em-9559-sheet-mulching-lasagna-composting-cardboard
 
 ## Also in this section
 
@@ -66,7 +67,7 @@ A shiny printed-box stack, planted the same weekend, bindweed through the gaps. 
 - [Hügelkultur: what extension actually says](/guides/hugelkultur) — a woody mound is not the same as a sheet-mulch lasagna, and WSU already limited the evidence.
 - [Permaculture planting guilds](/guides/permaculture-guilds) — a layered planting plan, after the bed exists.
 
-Outfitting your beds or drip lines? Browse [starter kits and bed hardware](/products?category=kits-collections) and [seeds and soil supplies](/products?category=seeds-supplies), or lay out your yard on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to use weed-seed-free material, overlap the sheet, and wait as the official pages describe, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

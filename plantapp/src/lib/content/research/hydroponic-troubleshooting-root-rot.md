@@ -64,7 +64,12 @@ Heat around the structure still matters. [Hydroponics in the Intermountain West]
 
 ## Common mistakes
 
-Treating brown roots as a nutrient deficiency and raising EC is the first. Chasing pH while the water is warm and stagnant is the second. Recirculating from a dirty tank into a clean one is the third. Replanting into the same unsanitized channels or rafts is the fourth. Dosing unverified peroxide, bleach, or miracle-bottle remedies before fixing warm, stagnant water is the fifth. Taking Cornell’s pond set points or Mattson’s 65–75°F band as a climate-wide promise is the last.
+- Brown roots are not a nutrient deficiency. Raising EC will not fix them.
+- Do not chase pH while the water is warm and stagnant.
+- Do not recirculate from a dirty tank into a clean one.
+- Sanitize channels and rafts before replanting.
+- Fix warm, stagnant water before dosing peroxide, bleach, or other remedies.
+- Cornell's pond set points and Mattson's 65–75°F band are not climate-wide promises.
 
 ## What to do with the usual questions
 
@@ -79,15 +84,6 @@ Treating brown roots as a nutrient deficiency and raising EC is the first. Chasi
 3. Mattson, Neil. “Production Systems for Leafy Greens and Herbs,” Northeast Greenhouse Conference, 7 November 2018. Conference teaching notes, not a trial report. https://www.negreenhouse.org/uploads/9/4/8/2/94821076/mattson_hydroponic_systems_negc_7nov2018_for_web.pdf
 4. Tyson, Richard, Robert Hochmuth, and Daniel J. Cantliffe. “Hydroponic Vegetable Production in Florida.” UF/IFAS HS405. Original January 2010. https://ask.ifas.ufl.edu/publication/HS405/pdf
 
-Forum threads cited only as question evidence, not as treatment sources:
-
-5. r/Hydroponics, “Beginner hydro grower lost in algae + root rot, need advice,” 29 September 2025. https://www.reddit.com/r/Hydroponics/comments/1nsyryw/beginner_hydro_grower_lost_in_algae_root_rot_need/
-6. r/Hydroponics, “First hydro, brown roots,” 5 July 2023. https://www.reddit.com/r/Hydroponics/comments/14qvkiv/first_hydro_brown_roots/
-
-## A situation like this
-
-A warm indoor bucket, no air stone, lid off so light hits the solution, and seedlings from a reused tray. The roots turn brown, algae come back after a water change, and the missing ingredient was not a treatment bottle.
-
 ## Also in this section
 
 - [Hydroponic nutrients, EC, and pH](/guides/hydroponic-ec-ph-nutrients) — set EC first, then pH, and do not flatten official crop tables into one ideal number.
@@ -98,7 +94,7 @@ A warm indoor bucket, no air stone, lid off so light hits the solution, and seed
 - [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting) — a dirty plug is how a pathogen enters the loop.
 - [Hydroponic nutrient disorders: check pH and EC first](/guides/hydroponic-nutrient-disorders) — when the leaves look deficient, and the meter still comes first.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to measure solution temperature and, in a water-culture system, dissolved oxygen, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

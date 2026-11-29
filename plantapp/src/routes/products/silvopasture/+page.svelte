@@ -11,7 +11,7 @@
 	const SYSTEM = 'silvopasture';
 	const TITLE = 'Silvopasture';
 	const LEAD =
-		"Trees, forage, and livestock sharing the same acre. Seed mixes, rotational netting, shaded troughs, and tree protection we've put to pasture ourselves.";
+		'Trees, forage, and livestock sharing the same acre. Seed mixes, rotational netting, shaded troughs, and tree protection. This catalogue is a preview; nothing is for sale yet.';
 
 	const CHIPS = [
 		{ id: 'all', label: 'All products', href: '/products' },

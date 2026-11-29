@@ -11,7 +11,7 @@
 	const SYSTEM = 'hydroponics';
 	const TITLE = 'Hydroponics';
 	const LEAD =
-		'Soil-free growing, dialed in. Vertical towers, NFT channels, aeroponic misters, nutrients and media — every system here ran a full grow cycle on our benches before we listed it.';
+		'Soil-free growing, dialed in. Vertical towers, NFT channels, aeroponic misters, nutrients and media. This catalogue is a preview; nothing is for sale yet.';
 
 	const CHIPS = [
 		{ id: 'all', label: 'All products', href: '/products' },

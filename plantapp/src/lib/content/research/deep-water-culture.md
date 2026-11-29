@@ -42,13 +42,17 @@ Warm, stagnant water is the first failure. Mattson’s teaching band of 65–75�
 
 ## Common mistakes
 
-Calling an unaerated Kratky jar “DWC” is the first. Assuming bubbles equal a measured 6–8 ppm is the second. Leaving the reservoir where light and heat can work on it is the third. Using Cornell’s commercial-pond “pure oxygen” line as a home-system requirement is the fourth; Cornell itself says small systems may use an air stone, with a lower ceiling. Loading a first DWC with a long-season fruiting crop the raft literature is not describing is the fifth.
+- An unaerated Kratky jar is not DWC.
+- Bubbles alone do not mean you have 6–8 ppm dissolved oxygen. Measure it.
+- Keep the reservoir out of light and heat.
+- Cornell's pure-oxygen line is for commercial ponds. Cornell says small systems may use an air stone, with a lower ceiling.
+- Do not load a first DWC with a long-season fruiting crop; the raft literature does not describe that.
 
 ## What to do with the usual questions
 
 **What does a deep water culture setup actually include?** Officially: a reservoir, a support for the plant, aerated nutrient solution, and meters. UKY’s table is the clearest short version (air pump, air stones, 6–8 ppm).
 
-**What dissolved oxygen should I maintain?** Cornell and UKY numbers above, labeled as lettuce/CEA figures, not a universal crop law. Satisfactory lettuce growth in Cornell’s pond is at or above 4 ppm; usual operation is 7–10 ppm; stress may be visible around 3 ppm. UKY’s DWC target is 6–8 ppm.
+**What dissolved oxygen should I maintain?** Cornell and UKY numbers above, which are lettuce/CEA figures, not a universal crop law. Satisfactory lettuce growth in Cornell’s pond is at or above 4 ppm; usual operation is 7–10 ppm; stress may be visible around 3 ppm. UKY’s DWC target is 6–8 ppm.
 
 **Is an air stone required?** For DWC as UKY describes it, an air pump and air stones are in the system definition. Kratky is the published no-pump alternative, with its own limits.
 
@@ -60,10 +64,6 @@ Calling an unaerated Kratky jar “DWC” is the first. Assuming bubbles equal a
 4. Mattson, Neil. “Production Systems for Leafy Greens and Herbs,” Northeast Greenhouse Conference, 7 November 2018. Conference teaching notes, not a trial report. https://www.negreenhouse.org/uploads/9/4/8/2/94821076/mattson_hydroponic_systems_negc_7nov2018_for_web.pdf
 5. Kratky, B.A. UH–CTAHR Vegetable Crops VC-1, September 2010. Used here as a contrast (not a DWC manual). https://www3.ctahr.hawaii.edu/oc/freepubs/pdf/VC-1.pdf
 
-## A situation like this
-
-A sunny windowsill tote, no air stone, lid ajar so light hits the solution, and the mid-afternoon water going warm. The roots are asked to breathe in a reservoir that was never measured.
-
 ## Also in this section
 
 - [Choosing a first hydroponic system](/guides/choosing-hydroponic-system) — which failure mode you can actually live with.
@@ -73,7 +73,7 @@ A sunny windowsill tote, no air stone, lid ajar so light hits the solution, and 
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — official pairing of leafy crops with rafts, and fruiting crops with media.
 - [Food safety in hydroponics and aquaponics](/guides/soilless-food-safety) — a raft that drips production water onto leaves at harvest is a produce-safety problem, not only a handling habit.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to measure dissolved oxygen in the reservoir, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

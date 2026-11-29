@@ -18,7 +18,7 @@ lastReviewed: 2026-11-10
 
 # Nutrient film technique: slope, flow, and channel length
 
-NFT is a thin, moving film of solution in a sloped channel. Official guides already disagree slightly on how much slope is enough, and they agree completely that a stopped pump or a standing puddle is the failure. A system with almost no water in it cannot afford to stop. This page is a channel-design guide, not a gutter kit, and it does not flatten the official slope figures into one invented house number.
+NFT is a thin, moving film of solution in a sloped channel. Official guides already disagree slightly on how much slope is enough, and they agree completely that a stopped pump or a standing puddle is the failure. A system with almost no water in it cannot afford to stop. This page is a channel-design guide, not a gutter kit. It gives the official slope figures separately rather than as one number.
 
 Oregon State's May 2025 NFT guide, which is peer-reviewed, says NFT is a thin, continuous film of nutrient-rich solution bathing the roots. “Maintaining a minimum 2% slope in horizontal NFT channels ensures proper nutrient film flow.” “Backups for power and pumps are crucial. Power loss or pump failure can lead to immediate plant wilting due to the cessation of the nutrient film.”
 
@@ -38,11 +38,15 @@ Shallow channels, OSU says, “are sensitive to ambient temperature changes”; 
 
 ## Common mistakes
 
-A “film” that is actually a standing puddle is the first; official advice is slope and flow, not a deep stream. No backup for the pump is the second (OSU: wilting is immediate). Tomatoes in 4-inch PVC because it “worked for lettuce” is the third (UF: growers left that system). Flattening OSU’s 2%, UF’s 1% / steeper-PVC note, and FAO’s 1 cm/m into one invented house slope is the fourth. Endless channels that heat and starve the last plants are the fifth; OSU’s mitigation is to shorten them.
+- A standing puddle is not a film. Official advice is slope and flow, not a deep stream.
+- Have a backup for the pump. OSU: wilting is immediate.
+- Do not grow tomatoes in 4-inch PVC because it worked for lettuce (UF: growers left that system).
+- OSU's 2%, UF's 1% with steeper PVC, and FAO's 1 cm/m are different figures. Do not merge them into one slope.
+- Keep channels short. Long channels heat up and starve the last plants; OSU's mitigation is to shorten them.
 
 ## What to do with the usual questions
 
-**What does an NFT setup include?** A sloped channel, a thin moving film, a reservoir and pump, a covered root zone, and a crop with a small root system. Official slope figures above, labeled by source.
+**What does an NFT setup include?** A sloped channel, a thin moving film, a reservoir and pump, a covered root zone, and a crop with a small root system. Official slope figures above.
 
 **What happens if the pump stops?** OSU: immediate wilting. That is the design risk.
 
@@ -56,10 +60,6 @@ A “film” that is actually a standing puddle is the first; official advice is
 4. Sharma et al., University of Kentucky CCD-CP-63, 2025. https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf
 5. Somerville et al., FAO Fisheries and Aquaculture Technical Paper No. 589, 2014, section 4.4, for aquaponic-pipe slope and flow only. https://www.fao.org/4/i4021e/i4021e.pdf
 
-## A situation like this
-
-A long, almost-flat PVC run of tomatoes, the pump on a single circuit, and a weekend outage. UF already wrote the root-rot ending.
-
 ## Also in this section
 
 - [Choosing a first hydroponic system](/guides/choosing-hydroponic-system) — why fruiting crops often leave recirculating water culture.
@@ -71,7 +71,7 @@ A long, almost-flat PVC run of tomatoes, the pump on a single circuit, and a wee
 - [Vertical hydroponic growing: density and light](/guides/vertical-growing) — Oregon State’s shading cost for standing channels on end.
 - [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting) — rockwool or foam cubes, and covering the channel.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to check whether the film is still a film, and whether the pump has a backup, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

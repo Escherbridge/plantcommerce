@@ -1,7 +1,7 @@
 ---
 title: "Hügelkultur: what extension actually says"
 seoTitle: "Hügelkultur: what extension actually says — Guides | Aevani"
-metaDescription: "Washington State already said there are no peer-reviewed scientific studies on Hügelkultur. This page labels what official publications describe and caution."
+metaDescription: "Washington State already said there are no peer-reviewed scientific studies on Hügelkultur. This page reports what official publications describe and caution."
 h1: "Hügelkultur: what extension actually says"
 eyebrow: "Hügelkultur: what extension actually says"
 slug: hugelkultur
@@ -28,7 +28,7 @@ Washington State describes the method this way: a rectangular depression, woody 
 
 "There are no peer-reviewed, scientific studies on Hügelkultur." Student projects exist but "have not been published in scientific journals." That is a source limit, not a shrug. "At this point, there is no science-based evidence that Hügelkultur is" a science-based use of woody material in the way arborist wood-chip mulch, nurse logs, or frames for raised beds or terraces are.
 
-## Official cautions, labeled by source
+## Official cautions
 
 Washington State cautions that directions can add a great deal of rich organic matter, and "decomposing organic material can release excessive nutrients, contaminating soil and water habitats." Weeds colonize mounds unless mulched. Collapse as wood breaks down "cautions against ‘planting fruit trees and bushes in them’ as recommended" in the original booklet. Mounds built over "poisoned layers" of soil have "no barrier between the underlying soil and the mounds"; "building traditional raised beds with soil barriers is the only reliable method of avoiding underlying contaminated soil." On food-security claims in the original booklet (a 100–200 m² garden feeding a family): Washington State finds that unlikely, citing a 2,200-square-foot minimum often discussed for a million calories a year.
 
@@ -36,11 +36,14 @@ A University of Arizona / Yavapai County Master Gardeners sheet, dated February 
 
 Oklahoma State's February 2026 fact sheet on hügelkultur for stormwater management is a landscape-architecture and siting guide, including a Stillwater class case study. It describes a sloped, raised bed filled with topsoil, wood, and organics, sited to capture runoff. That siting idea — a mound on contour to intercept runoff — is a design fact sheet, not a peer-reviewed yield study. Treat contour mounding as an interesting stormwater-catchment design rather than a proven zero-irrigation miracle.
 
-Washington State's practical alternative, labeled as theirs: "gardening with soil mounds (also called unframed raised beds)… and cover them with appropriate layers of compost and woody mulch"; "this system is sustainable as the soil will not collapse the way woody debris mounds will." Science-based uses for woody material: arborist wood-chip mulch on the soil surface, nurse logs, frames for [raised beds](/guides/raised-beds) or terraces. Sheet mulch without a woody core is on the [no-dig](/guides/no-dig-sheet-mulch) guide.
+Washington State's practical alternative, which is: "gardening with soil mounds (also called unframed raised beds)… and cover them with appropriate layers of compost and woody mulch"; "this system is sustainable as the soil will not collapse the way woody debris mounds will." Science-based uses for woody material: arborist wood-chip mulch on the soil surface, nurse logs, frames for [raised beds](/guides/raised-beds) or terraces. Sheet mulch without a woody core is on the [no-dig](/guides/no-dig-sheet-mulch) guide.
 
 ## Common mistakes
 
-Leading with "self-watered" or "reduce hunger" lines, or unsourced antiquity claims, as if they were the evidence review, is the first. Treating Washington State's "no peer-reviewed studies" as bitterness rather than a source limit is the second. Using a mound as a clean cap over contaminated soil is the third (Washington State: it is not). Planting trees in a mound that will collapse in five to six years is the fourth. Inventing a water-saving percentage is the fifth.
+- Washington State says there are no peer-reviewed studies of Hügelkultur. Read that as a limit on the evidence.
+- Do not use a mound as a cap over contaminated soil (Washington State: it is not one).
+- Do not plant trees in a mound that will collapse in five to six years.
+- Treat "self-watering" and similar claims as unproven.
 
 ## The usual questions
 
@@ -56,17 +59,13 @@ Leading with "self-watered" or "reduce hunger" lines, or unsourced antiquity cla
 2. University of Arizona / Yavapai County Master Gardeners. *Hügelkultur.* February 21, 2026. https://extension.arizona.edu/sites/default/files/2026-05/Hugelkultur.pdf
 3. Luo, Qing Lana; Casey Hentges; and Daniel Carmelo. “Sustainable Landscapes: Creating A Hügelkultur For Gardening with Stormwater Management Benefits.” Oklahoma State University Extension HLA-6478, published February 2026. Used here for runoff siting only, not as a yield or antiquity source. https://extension.okstate.edu/fact-sheets/sustainable-landscapes-creating-a-hugelkultur-for-gardening-with-stormwater-management-benefits
 
-## A situation like this
-
-A six-foot “self-watering” hugel of rich manure on a slope above a ditch, planted with fruit trees, never rebuilt. WSU already named those problems.
-
 ## Also in this section
 
 - [Raised beds: width, depth, and soil](/guides/raised-beds) — the framed alternative WSU calls the reliable barrier over contaminated soil, and a place for woody material used as lumber rather than as a collapsing core.
 - [No-dig beds and sheet mulching](/guides/no-dig-sheet-mulch) — organic layers without a buried wood pile.
 - [Temperate food forests: layers, guilds, and how to start](/guides/temperate-food-forest) — a layered planting, if the question is a yard rather than a mound.
 
-Mapping multi-story plantings? Browse [agroforestry trees, guilds, and mulch supplies](/products/agroforestry), sketch canopy shade on [PlantGeo](https://plantgeo.aevani.com), and explore the [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/agroforestry) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to read WSU’s evidence limit before building a woody mound, or to start with a soil mound and surface mulch, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

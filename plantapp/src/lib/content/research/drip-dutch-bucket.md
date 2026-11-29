@@ -40,7 +40,11 @@ Daily operating numbers still sit on the [EC and pH](/guides/hydroponic-ec-ph-nu
 
 ## Common mistakes
 
-Growing long-season tomatoes in 4-inch NFT PVC because it worked for lettuce is the first; UF already documented the switch. Never measuring leachate, only the tank, is the second. Flushing with water and then staying on water is the third (Florida's water-and-nutrient guide). Copying a Canadian or desert tomato recipe into Florida water, or a Florida recipe into Intermountain well water, without a source-water test is the fourth. Naming a bucket brand as if it were the method is the fifth.
+- Do not grow long-season tomatoes in 4-inch NFT PVC because it worked for lettuce; Florida growers moved away from that.
+- Measure leachate, not only the tank.
+- After flushing with water, go back to nutrient solution rather than staying on water (Florida's water-and-nutrient guide).
+- Test your source water before copying a Canadian, desert, or Florida tomato recipe.
+- A bucket brand is not the method.
 
 ## What to do with the usual questions
 
@@ -58,10 +62,6 @@ Growing long-season tomatoes in 4-inch NFT PVC because it worked for lettuce is 
 4. Hochmuth, George J., and Robert C. Hochmuth. “Nutrient Solution Formulation for Hydroponic (Perlite, Rockwool, NFT) Tomatoes in Florida.” UF/IFAS, HS796 / CV216. Revised December 2024. https://ask.ifas.ufl.edu/publication/CV216/pdf
 5. UF/IFAS, “Production Systems,” Florida Greenhouse Vegetable Production Handbook, Vol. 3, HS785 / CV263. Revised September 2018, for the NFT-to-media switch. https://ask.ifas.ufl.edu/publication/CV263/pdf
 
-## A situation like this
-
-A bag that was never leachate-tested, EC climbing, then a week of plain water “to fix it,” which is the thing Florida's water-and-nutrient guide says not to do.
-
 ## Also in this section
 
 - [Choosing a first hydroponic system](/guides/choosing-hydroponic-system) — where drip-fed media sits among NFT, deep water culture, and Kratky.
@@ -73,7 +73,7 @@ A bag that was never leachate-tested, EC climbing, then a week of plain water �
 - [Soilless hydroponic media: perlite, rockwool, and coir](/guides/hydroponic-media) — water-holding, leachate, and why official pages do not print a coco-versus-rockwool number.
 - [Drip irrigation for raised beds and high tunnels](/guides/soil-drip-irrigation) — soil and tunnel drip, scheduled from moisture under the mulch, not a Dutch-bucket leachate rule.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to catch the leachate and compare it with the incoming EC, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

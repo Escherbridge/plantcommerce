@@ -26,7 +26,7 @@ FAO's species table (general tolerances) sets a warm-water column and a tighter 
 
 Unheated structures, ventilation, and heat already live in [hydroponics in the Intermountain West](/guides/hydroponics-intermountain). Use that page as climate context, not as a fish-survival table it does not contain. It prints FAO’s thresholds.
 
-## Species cards, labeled FAO 2014
+## Species cards (FAO 2014)
 
 **Tilapia (*Oreochromis* spp.).** “Although tilapias briefly tolerate water temperatures extremes of 14 and 36 °C, they do not feed or grow below 17 °C, and they die below 12 °C. The ideal range is 27–30 °C.” “Therefore, in temperate climates, tilapias may not be appropriate for winter seasons unless the water is heated. An alternate method for cool climates is to grow multiple species throughout the year, rearing tilapias during the warmest seasons and switching to carp or trout during the winter.” In ideal conditions FAO describes growth from a 50 g fingerling to 500 g in about six months — the paper’s ideal-condition figure, not a local guarantee. “Exotic (i.e. non-native) species should never be released into local bodies of water.” Check local rules before importing any species.
 
@@ -42,7 +42,15 @@ Layout and start-up sit on [aquaponic system types](/guides/aquaponic-system-typ
 
 ## Common mistakes
 
-Choosing tilapia because “everyone uses tilapia,” then discovering 12 °C, is the first. Treating the 18–30 °C compromise as if it included trout is the second. Overriding stocking-density limits on a warm-water chart is the third; keep fish biomass within FAO's tank limits. Releasing leftover fish into a local waterway is the fourth (FAO: never). Ignoring trout’s tighter ammonia, nitrite, and DO needs is the fifth.
+- Do not choose tilapia only because it is the common choice. Check it against your water temperature first; the cold-water column starts at 10 °C.
+- Do not treat the 18–30 °C compromise as if it included trout.
+- Keep fish biomass within FAO's tank limits, whatever a warm-water chart suggests.
+- Never release leftover fish into a local waterway. FAO warns against releasing exotic species.
+- Remember that trout need tighter ammonia, nitrite, and dissolved-oxygen levels.
+
+## Before you buy fish
+
+Keeping and raising fish can require a permit, and some species are restricted in some places. Check with your local or state fish and wildlife authority before you stock. Aevani does not sell or ship live animals.
 
 ## What to do with the usual questions
 
@@ -58,17 +66,13 @@ Choosing tilapia because “everyone uses tilapia,” then discovering 12 °C, i
 
 Related Aevani guides, already sourced on their own pages: [Small-scale aquaponics](/guides/small-scale-aquaponics) for the water-quality table and stocking caps; [Hydroponics in the Intermountain West](/guides/hydroponics-intermountain) for climate context.
 
-## A situation like this
-
-A summer tilapia tank is left unheated into December. FAO already gave 12 °C as the death line.
-
 ## Also in this section
 
 - [Small-scale aquaponics](/guides/small-scale-aquaponics) — the compromise table and the stocking cap.
 - [Cycling an aquaponic biofilter](/guides/aquaponic-biofilter-cycling) — finish the cycle before the fish go in.
 - [Aquaponic system types](/guides/aquaponic-system-types) — media beds, NFT, and rafts, once the species can actually live in the water.
 
-Building out your system? Browse [aquaponics tanks, siphons, and water-testing gear](/products/aquaponics), check sibling guides in the [Learn](/learn) hub, or plan your lot on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/aquaponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to match a species to the temperatures you can actually keep, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
