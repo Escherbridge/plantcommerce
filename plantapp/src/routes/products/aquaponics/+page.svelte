@@ -11,7 +11,7 @@
 	const SYSTEM = 'aquaponics';
 	const TITLE = 'Aquaponics';
 	const LEAD =
-		'Fish and plants in one closed loop. Tanks, grow beds, bell siphons, water testing, and the fingerlings to stock them — balanced on our own systems before they earned a listing.';
+		'Fish and plants in one closed loop. Tanks, grow beds, bell siphons, water testing, and fingerlings. This catalogue is a preview; nothing is for sale yet.';
 
 	const CHIPS = [
 		{ id: 'all', label: 'All products', href: '/products' },

@@ -72,8 +72,8 @@
 
 			<p class="hero__lead">
 				Practical field guides for hydroponics, backyard beds, aquaponics, and agroforestry—paired
-				with a fair marketplace where independent seed sellers and toolmakers keep 92% under a flat
-				8% commission.
+				with a fair marketplace where independent seed sellers and toolmakers are asked to pay a
+				flat 8% commission on item price. Checkout is not open yet.
 			</p>
 
 			<div class="hero__ctas">
@@ -178,9 +178,9 @@
 				<span class="affiliate-card__eyebrow">Independent Sellers</span>
 				<h2 class="affiliate-card__title">Open your storefront at a flat 8% commission.</h2>
 				<p class="affiliate-card__body">
-					Keep 92% of every sale. Card processing is included inside the 8% fee with zero listing
-					fees, zero monthly fees, and zero mandatory ad surcharges. A PlantGeo creator referral
-					path will open later once terms are finalized.
+					The fee is 8% of the item price, with card processing included and no listing fees,
+					monthly fees, or mandatory ad surcharges. Checkout and seller payouts are not open yet. A
+					PlantGeo creator referral path will open later once terms are finalized.
 				</p>
 				<div class="affiliate-card__actions">
 					<Button href="/sell" variant="primary" size="lg">Sell on Aevani</Button>

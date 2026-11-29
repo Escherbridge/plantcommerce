@@ -43,7 +43,7 @@
 			<span class="text-editorial font-mono tracking-widest text-secondary">LEARN BY DOING</span>
 			<h1 class="text-display font-display tracking-tight uppercase">Course Catalog</h1>
 			<p class="mx-auto max-w-3xl text-xl leading-relaxed font-light text-primary-content/70">
-				Hands-on courses taught by experts in sustainable agriculture and regenerative farming
+				Courses in sustainable agriculture and regenerative farming
 			</p>
 		</div>
 	</Container>

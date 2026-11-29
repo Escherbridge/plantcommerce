@@ -108,8 +108,8 @@
 				<h1 class="font-display text-4xl tracking-tight md:text-5xl">A flat 8%. That's the fee.</h1>
 				<p class="max-w-2xl text-lg text-base-content/80">
 					Sell seeds, hand tools, and growing systems without paying listing fees, monthly
-					subscriptions, or ad surcharges. Aevani charges one flat 8% commission when an order
-					sells, and card processing is included in that 8%.
+					subscriptions, or ad surcharges. Aevani charges one flat 8% commission on the item price
+					when an order sells, and card processing is included in that 8%.
 				</p>
 				<p class="max-w-2xl text-lg text-base-content/70">
 					Whether you run a regional seed house, weld Dutch-bucket frames, build aquaponic filters,
@@ -349,8 +349,9 @@
 					<div class="space-y-2 rounded-2xl border border-base-300 p-5">
 						<h2 class="font-display text-xl tracking-tight uppercase">Seller fees</h2>
 						<p class="text-base-content/80">
-							Aevani charges a flat 8% commission on each sale. Card processing is included, and
-							Aevani absorbs it. There are no listing fees, monthly fees, or ad fees.
+							Aevani charges a flat 8% commission on the item price of each sale. Shipping passes to
+							the seller. Card processing is included, and Aevani absorbs it. There are no listing
+							fees, monthly fees, or ad fees.
 						</p>
 					</div>
 

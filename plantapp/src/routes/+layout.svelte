@@ -175,8 +175,7 @@
 				{ label: 'Guides', href: '/guides' },
 				{ label: 'Blog', href: '/blog' },
 				{ label: 'News', href: '/news' },
-				{ label: 'FAQs', href: '/faq' },
-				{ label: 'Resources', href: '/resources' }
+				{ label: 'FAQs', href: '/faq' }
 			]
 		},
 		{
@@ -206,8 +205,7 @@
 			{ label: 'Guides', href: '/guides' },
 			{ label: 'Field notes', href: '/blog' },
 			{ label: 'News', href: '/news' },
-			{ label: 'FAQs', href: '/faq' },
-			{ label: 'Resources', href: '/resources' }
+			{ label: 'FAQs', href: '/faq' }
 		],
 		company: [
 			{ label: 'Sell on Aevani', href: '/sell' },
