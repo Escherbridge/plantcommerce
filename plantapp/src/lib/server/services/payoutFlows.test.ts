@@ -708,8 +708,11 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 					total: 2560,
 					blocked_reason: 'credit_changed'
 				});
-				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
+				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client, new Date(), 'admin-7');
 				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2560]);
+				const [approver] =
+					await sql`SELECT approved_by FROM affiliate_payout_batch WHERE id = ${waiting.id}`;
+				expect(approver.approved_by).toBe('admin-7');
 			});
 		});
 
@@ -814,6 +817,178 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			const [recorded] =
 				await sql`SELECT stripe_transfer_id FROM payout_transfer WHERE kind = 'affiliate'`;
 			expect(recorded.stripe_transfer_id).toBe('tr_crashed');
+		});
+	});
+
+	describe('seller transfers need an approved total and a float', () => {
+		beforeEach(() => vi.resetModules());
+		const approvedEnv = { ...releasedEnv, AFFILIATE_PAYOUT_FLOAT_MINOR: '1000' };
+
+		it('sends nothing when the approved total is not the current total', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			const stripe = fakeStripe();
+			const result = await jobs.approveSellerTransfers(approvedEnv, stripe.client, {
+				approvedBy: 'admin-1',
+				expectedByCurrency: { usd: 9199 }
+			});
+			expect(result).toMatchObject({ skipped: true, reason: 'needs_approval' });
+			expect(stripe.transfers).toHaveLength(0);
+			expect(await transferRows()).toHaveLength(0);
+		});
+
+		it('sends nothing when paying would take the Stripe available balance below the float', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			const stripe = fakeStripe({ availableMinor: 9200 + 999 });
+			const result = await jobs.approveSellerTransfers(approvedEnv, stripe.client, {
+				approvedBy: 'admin-1',
+				expectedByCurrency: { usd: 9200 }
+			});
+			expect(result).toMatchObject({ skipped: true, reason: 'float_blocked' });
+			expect(stripe.transfers).toHaveLength(0);
+			expect(await transferRows()).toHaveLength(0);
+		});
+
+		it('an approved total within the float is sent once and the approver is recorded', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			const stripe = fakeStripe({ availableMinor: 9200 + 1000 });
+			const result = await jobs.approveSellerTransfers(approvedEnv, stripe.client, {
+				approvedBy: 'admin-1',
+				expectedByCurrency: { usd: 9200 }
+			});
+			expect(result).toMatchObject({ skipped: false, transferred: 1 });
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([9200]);
+			const [row] =
+				await sql`SELECT status, approved_by, approved_at IS NOT NULL AS stamped FROM payout_transfer WHERE earning_id = 'e1'`;
+			expect(row).toEqual({ status: 'succeeded', approved_by: 'admin-1', stamped: true });
+		});
+	});
+
+	describe('debt older than the absorb window is written off', () => {
+		beforeEach(() => vi.resetModules());
+		const day = 24 * 60 * 60 * 1000;
+		const at = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+		const book = (id: string, type: string, reason: string, minor: number, when: string) =>
+			sql`INSERT INTO seller_earning_event (id, earning_id, event_type, amount_delta_minor, currency, event_reference, reason_code, created_at)
+				VALUES (${id}, 'e1', ${type}, ${minor}, 'usd', ${'seller-earning:e1:' + id}, ${reason}, ${when}::timestamptz)`;
+		const owe = (id: string, minor: number, daysAgo: number) =>
+			book(id, 'debt', 'dispute_fee', minor, at(daysAgo));
+		const owed = async () => {
+			const ledger = await import('./sellerLedgerBalance');
+			const [seller] = await sql`SELECT seller_id FROM seller_earning WHERE id = 'e1'`;
+			return ledger.sellerNettableDebtMinor(
+				(await import('$lib/server/db')).db,
+				seller.seller_id,
+				'usd'
+			);
+		};
+		/** What the admin does: look at the total, confirm exactly that. */
+		const writeOff = async (env: Record<string, string>, now = new Date(), admin = 'admin-1') => {
+			const shown = await jobs.previewSellerDebtAbsorption(env, now);
+			return jobs.absorbOldSellerDebt(
+				env,
+				{ approvedBy: admin, expectedTotalMinor: shown.absorbedMinor },
+				now
+			);
+		};
+		const paidSeller = (options: { netMinor?: number } = {}) =>
+			resetAndSeedSeller({ transferGroup: 'draft-1', ...options }).then(
+				() => sql`INSERT INTO payout_transfer (id, kind, earning_id, stripe_account_id, amount_minor, currency, status, idempotency_key, stripe_transfer_id)
+				VALUES ('pt1','seller','e1','acct_1',9200,'usd','succeeded','seller-transfer:e1','tr_1')`
+			);
+
+		it('writes off only the old debt, returns the old part to zero, records the admin, and is idempotent', async () => {
+			await paidSeller();
+			await owe('old', 1500, 200);
+			await owe('recent', 700, 10);
+			expect(await owed()).toBe(2200);
+
+			expect(await writeOff({})).toMatchObject({ absorbedMinor: 1500, sellers: 1 });
+			expect(await owed()).toBe(700);
+			expect(await writeOff({})).toMatchObject({ absorbedMinor: 0, sellers: 0 });
+			expect(await owed()).toBe(700);
+			const written =
+				await sql`SELECT amount_delta_minor::int AS amount, reason_code, causation_reference FROM seller_earning_event WHERE reason_code = 'debt_absorbed'`;
+			expect(written).toEqual([
+				{ amount: -1500, reason_code: 'debt_absorbed', causation_reference: 'admin:admin-1' }
+			]);
+
+			// The window is configurable: at 5 days the recent debt is old too.
+			expect(await writeOff({ PAYOUT_SELLER_DEBT_ABSORB_DAYS: '5' })).toMatchObject({
+				absorbedMinor: 700
+			});
+			expect(await owed()).toBe(0);
+		});
+
+		it('writes nothing unless the admin confirms the total that is owed to be written off', async () => {
+			await paidSeller();
+			await owe('old', 1500, 200);
+			const refused = await jobs.absorbOldSellerDebt(
+				{},
+				{ approvedBy: 'admin-1', expectedTotalMinor: 1499 }
+			);
+			expect(refused).toMatchObject({ absorbedMinor: 0, reason: 'needs_approval' });
+			expect(await owed()).toBe(1500);
+		});
+
+		it('applies repayments oldest-first: a transfer that paid the old debt is not written off twice', async () => {
+			// A 100 on day 0; C 50 on day 185; 60 settled on day 186; write-off on day 200 (cutoff day 20).
+			await paidSeller();
+			const dayZero = Date.now() - 300 * day;
+			const on = (dayNumber: number) => new Date(dayZero + dayNumber * day).toISOString();
+			await book('a', 'debt', 'dispute_fee', 10000, on(0));
+			await book('c', 'debt', 'dispute_fee', 5000, on(185));
+			await book('s', 'debt', 'debt_settled', -6000, on(186));
+			expect(await owed()).toBe(9000);
+
+			const result = await writeOff({}, new Date(dayZero + 200 * day));
+
+			expect(result).toMatchObject({ absorbedMinor: 4000 });
+			expect(await owed()).toBe(5000);
+		});
+
+		it('nets the debt against unpaid released earnings first, even when the account cannot be paid', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			await sql`UPDATE payout_account SET transfers_active = false`;
+			await owe('old', 5000, 200);
+
+			expect(await writeOff({})).toMatchObject({ absorbedMinor: 0, sellers: 0 });
+			expect(await owed()).toBe(5000);
+		});
+
+		it('writes off only the part the unpaid earnings cannot cover', async () => {
+			await resetAndSeedSeller({ transferGroup: 'draft-1', netMinor: 9200 });
+			await owe('old', 15000, 200);
+
+			expect(await writeOff({})).toMatchObject({ absorbedMinor: 5800 });
+			expect(await owed()).toBe(9200);
+		});
+	});
+
+	describe('an approved seller-transfer run sends only what was approved', () => {
+		beforeEach(() => vi.resetModules());
+
+		it('an earning released after the preview is not sent', async () => {
+			const { sellerId } = await resetAndSeedSeller({ transferGroup: 'draft-1' });
+			const preview = await jobs.previewSellerTransfers();
+			expect(preview.earningIds).toEqual(['e1']);
+			// Released between the admin looking at the page and the run.
+			const [order2] = await sql`
+				INSERT INTO "order" (order_number, total_amount, subtotal_amount, customer_email, stripe_charge_id, transfer_group)
+				VALUES ('A-2', '100.00', '100.00', 'c@example.com', 'ch_2', 'draft-2') RETURNING id`;
+			await sql`INSERT INTO seller_earning (id, order_id, seller_id, currency, line_total_minor, fee_bps, fee_minor, net_minor)
+				VALUES ('e2', ${order2.id}, ${sellerId}, 'usd', 10000, 800, 800, 9200)`;
+			await sql`INSERT INTO seller_earning_event (id, earning_id, event_type, amount_delta_minor, currency, event_reference)
+				VALUES ('ev3','e2','pending',9200,'usd','seller-earning:e2:pending'),
+				       ('ev4','e2','released',0,'usd','seller-earning:e2:released')`;
+
+			const stripe = fakeStripe();
+			await jobs.runSellerTransfers(releasedEnv, stripe.client, {
+				approvedBy: 'admin-1',
+				earningIds: new Set(preview.earningIds)
+			});
+
+			expect(stripe.transfers).toHaveLength(1);
+			expect(await sql`SELECT 1 FROM payout_transfer WHERE earning_id = 'e2'`).toHaveLength(0);
 		});
 	});
 });

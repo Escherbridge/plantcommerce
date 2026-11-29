@@ -22,7 +22,7 @@ import {
 	refundSourceKey,
 	resolveAllocationOnFullRefund
 } from './refundAllocation';
-import { readOptionalWholeDays } from './sellerEarnings';
+import { apportionMinor, readOptionalWholeDays } from './sellerEarnings';
 
 export type { ReversalClient } from './refundCore';
 export { isDefinitiveStripeRefusal } from './refundCore';
@@ -453,8 +453,16 @@ export async function applyMoneyFactsToOrder(
 		.select()
 		.from(table.sellerEarning)
 		.where(eq(table.sellerEarning.orderId, order.id));
-	for (const earning of earnings) {
-		const pending = await clawbackEarning(tx, earning, context);
+	// The WHOLE dispute fee falls on the sellers of the order, split by their line totals (largest remainder).
+	const feeParts = apportionMinor(
+		facts.sellerPaysFee ? facts.feeMinor : 0,
+		earnings.map((earning: { lineTotalMinor: number }) => earning.lineTotalMinor)
+	);
+	for (const [index, earning] of earnings.entries()) {
+		const pending = await clawbackEarning(tx, earning, {
+			...context,
+			feeForEarningMinor: feeParts[index]
+		});
 		if (pending) pendingReversals.push(pending);
 	}
 	// Commission is quoted on the item subtotal, so a refund is measured against that, not the total with tax and shipping.

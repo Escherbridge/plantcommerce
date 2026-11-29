@@ -25,6 +25,21 @@ export function eligibleCommissionBase(input: {
 	return { baseMinor, reason: excluded ? 'self_referral_seller' : null };
 }
 
+/** Lower-case, trim and drop a `+tag` from the local part. */
+export function normalizeEmail(email: string): string {
+	const [local, domain = ''] = email.trim().toLowerCase().split('@');
+	return `${local.split('+')[0]}@${domain}`;
+}
+
+/** Guest checkout has no buyer account: the email Stripe collected is compared with the affiliate's own addresses. */
+export function checkoutEmailIsAffiliate(
+	checkoutEmail: string,
+	affiliateEmails: string[]
+): boolean {
+	const checkout = normalizeEmail(checkoutEmail);
+	return affiliateEmails.some((email) => normalizeEmail(email) === checkout);
+}
+
 /** Resolve the owning account of each line's seller (house lines have none). */
 export async function loadLineSellerUsers(
 	tx: any,

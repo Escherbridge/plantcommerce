@@ -11,6 +11,7 @@ import affiliateBatchCommissionsSql from '../../../../drizzle/0018_affiliate_bat
 import refundAllocationSql from '../../../../drizzle/0019_refund_allocation.sql?raw';
 import payoutPoliciesSql from '../../../../drizzle/0020_payout_policies.sql?raw';
 import pendingMoneyEventSql from '../../../../drizzle/0021_pending_money_event.sql?raw';
+import payoutApproverSql from '../../../../drizzle/0022_payout_approver.sql?raw';
 import { executableMigrationSql } from './additiveMigration';
 
 const migrations = [
@@ -25,7 +26,8 @@ const migrations = [
 	affiliateBatchCommissionsSql,
 	refundAllocationSql,
 	payoutPoliciesSql,
-	pendingMoneyEventSql
+	pendingMoneyEventSql,
+	payoutApproverSql
 ];
 
 let pending: Promise<void> | null = null;

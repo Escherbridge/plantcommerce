@@ -10,6 +10,7 @@ import {
 	minorUnitsToDecimal
 } from './checkoutDraft';
 import { AffiliateCommissionService } from './affiliateCommission';
+import { checkoutEmailIsAffiliate } from './affiliateSelfReferral';
 import { connectAccountSnapshot } from './connectAccountStatus';
 import { PayoutAccountService } from './payoutAccount';
 import { recordSellerEarnings } from './sellerEarningLedger';
@@ -37,6 +38,22 @@ export type StripeWebhookProcessResult =
 	| 'ignored'
 	| 'already_complete'
 	| 'in_progress';
+
+/** True when the checkout email is the attributed affiliate's own (no commission on a self-referral, guest or not). */
+async function checkoutSelfReferral(
+	tx: any,
+	draft: typeof table.checkoutDraft.$inferSelect,
+	checkoutEmail: string | null
+): Promise<boolean> {
+	if (!draft.affiliateId || draft.affiliateCommissionMinor <= 0 || !checkoutEmail) return false;
+	const [owner] = await tx
+		.select({ email: table.user.email })
+		.from(table.affiliate)
+		.innerJoin(table.user, eq(table.user.id, table.affiliate.userId))
+		.where(eq(table.affiliate.id, draft.affiliateId))
+		.limit(1);
+	return owner ? checkoutEmailIsAffiliate(checkoutEmail, [owner.email]) : false;
+}
 
 function payloadDigest(payload: Buffer): string {
 	return createHash('sha256').update(payload).digest('hex');
@@ -301,8 +318,12 @@ export class StripeWebhookService {
 			if (!storedEvent) {
 				throw new Error('Stripe webhook event record was not created');
 			}
-			if (storedEvent.payloadDigest !== digest || storedEvent.eventType !== eventType) {
-				throw new Error('Stripe webhook event ID was reused with a different payload');
+			if (storedEvent.eventType !== eventType) {
+				throw new Error('Stripe webhook event ID was reused with a different event type');
+			}
+			// Same id and type is a replay; a re-rendered body (API version change) is only a diagnostic.
+			if (storedEvent.payloadDigest !== digest) {
+				console.warn('Stripe webhook replay body differs from the first delivery', { eventId });
 			}
 			if (storedEvent.status === 'processed' || storedEvent.status === 'ignored') {
 				return { kind: 'complete' };
@@ -550,6 +571,9 @@ export class StripeWebhookService {
 			// Taken before the order exists and held to commit: a refund or dispute that arrives meanwhile is
 			// either parked before this point (applied below) or finds the committed order. See refundApply.ts.
 			await lockMoneyParking(tx);
+			const paidDraft = (await checkoutSelfReferral(tx, draft, customer.email))
+				? { ...draft, affiliateCommissionMinor: 0 }
+				: draft;
 			const [order] = await tx
 				.insert(table.order)
 				.values({
@@ -563,7 +587,7 @@ export class StripeWebhookService {
 					taxAmount: minorUnitsToDecimal(draft.taxMinor),
 					shippingAmount: minorUnitsToDecimal(draft.shippingMinor),
 					discountAmount: minorUnitsToDecimal(draft.discountMinor),
-					affiliateCommission: minorUnitsToDecimal(draft.affiliateCommissionMinor),
+					affiliateCommission: minorUnitsToDecimal(paidDraft.affiliateCommissionMinor),
 					shippingAddress: customer.shippingAddress,
 					billingAddress: customer.billingAddress,
 					customerEmail: customer.email,
@@ -577,7 +601,7 @@ export class StripeWebhookService {
 				})
 				.returning();
 			await AffiliateCommissionService.recordPaidCommission(tx, {
-				draft,
+				draft: paidDraft,
 				order,
 				stripeWebhookEventId: storedEvent.id,
 				now

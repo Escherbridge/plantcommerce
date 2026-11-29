@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Only the services behind the actions are replaced.
 const services = vi.hoisted(() => ({
 	runHoldRelease: vi.fn(async () => ({ skipped: false, delivered: 2, released: 3 })),
-	runSellerTransfers: vi.fn(async () => ({ skipped: false, transferred: 1 })),
+	approveSellerTransfers: vi.fn(async () => ({ skipped: false, reason: 'ready', transferred: 1 })),
+	absorbOldSellerDebt: vi.fn(async () => ({ absorbedMinor: 4200, sellers: 1, reason: 'done' })),
 	runAffiliateBatch: vi.fn(async () => ({ skipped: false, batches: 1 })),
 	sweepReservedDebt: vi.fn(async () => ({ settled: 1, stillReserved: 0 })),
 	allocateRefund: vi.fn(async () => ({ ok: true as const })),
@@ -33,7 +34,11 @@ vi.mock('$lib/server/services/sellerEarningLedger', () => ({
 vi.mock('$lib/server/services/payoutJobs', () => ({
 	approveAffiliateBatch: services.approveAffiliateBatch,
 	runAffiliateBatch: services.runAffiliateBatch,
-	runSellerTransfers: services.runSellerTransfers
+	approveSellerTransfers: services.approveSellerTransfers,
+	absorbOldSellerDebt: services.absorbOldSellerDebt,
+	previewSellerTransfers: async () => ({ count: 0, totalMinor: 0, byCurrency: [], earningIds: [] }),
+	previewSellerDebtAbsorption: async () => ({ absorbedMinor: 0, sellers: 0 }),
+	sellerDebtAbsorbDays: () => 180
 }));
 vi.mock('$lib/server/services/refundAllocation', () => ({ allocateRefund: services.allocateRefund }));
 vi.mock('$lib/server/services/refundCore', () => ({ sweepReservedDebt: services.sweepReservedDebt }));
@@ -48,7 +53,7 @@ type PageForm = { action: string | null; fields: Record<string, string> };
 function pageForms(): PageForm[] {
 	const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 	const sampleValue = (name: string) =>
-		name === 'allocationId' ? 'alloc-1' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
+		name === 'allocationId' ? 'alloc-1' : name.startsWith('expected_') ? '4200' : name === 'confirmTotal' ? '42.00' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
 	return [...source.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)].map(([, attributes, body]) => {
 		const fields: Record<string, string> = {};
 		for (const [, literal, template] of body.matchAll(/\bname=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
@@ -91,7 +96,8 @@ describe('admin payouts console forms', () => {
 
 	it.each([
 		['hold', () => services.runHoldRelease],
-		['transfers', () => services.runSellerTransfers],
+		['transfers', () => services.approveSellerTransfers],
+		['absorbDebt', () => services.absorbOldSellerDebt],
 		['batch', () => services.runAffiliateBatch],
 		['sweep', () => services.sweepReservedDebt],
 		['allocate', () => services.allocateRefund],
@@ -116,6 +122,29 @@ describe('admin payouts console forms', () => {
 				taxMinor: 584,
 				actorId: 'admin-1'
 			})
+		);
+	});
+
+	it('the transfers form passes the approved total and the approving admin; the approve form passes the admin', async () => {
+		const { actions } = await import('./+page.server');
+		const forms = pageForms();
+		await submit(actions as never, forms.find((candidate) => candidate.action === 'transfers')!);
+		expect(services.approveSellerTransfers).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+			approvedBy: 'admin-1',
+			expectedByCurrency: { '1': 4200 }
+		});
+		await submit(actions as never, forms.find((candidate) => candidate.action === 'absorbDebt')!);
+		expect(services.absorbOldSellerDebt).toHaveBeenCalledWith(expect.anything(), {
+			approvedBy: 'admin-1',
+			expectedTotalMinor: 4200
+		});
+		await submit(actions as never, forms.find((candidate) => candidate.action === 'approve')!);
+		expect(services.approveAffiliateBatch).toHaveBeenCalledWith(
+			'batch-1',
+			expect.anything(),
+			expect.anything(),
+			expect.any(Date),
+			'admin-1'
 		);
 	});
 

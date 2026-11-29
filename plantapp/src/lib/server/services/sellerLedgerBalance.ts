@@ -36,6 +36,8 @@ export type EarningBalance = {
 	nettableDebtMinor: number;
 	/** Nettable debt already spent against transfers (positive number). */
 	debtSettledMinor: number;
+	/** Debt the store wrote off after the absorb window (positive number); never collectable again. */
+	absorbedDebtMinor: number;
 	reservations: { reference: string; sourceKey: string; amountMinor: number; active: boolean }[];
 };
 
@@ -77,6 +79,7 @@ export function earningBalance(events: LedgerEvent[]): EarningBalance {
 		reservedDebtMinor: 0,
 		nettableDebtMinor: 0,
 		debtSettledMinor: 0,
+		absorbedDebtMinor: 0,
 		reservations: []
 	};
 	for (const event of events) {
@@ -117,6 +120,9 @@ export function earningBalance(events: LedgerEvent[]): EarningBalance {
 			} else if (reason === 'debt_released') {
 				balance.nettableDebtMinor += residual;
 			} else if (reason === 'debt_restored') {
+				balance.nettableDebtMinor += event.amountDeltaMinor;
+			} else if (reason === 'debt_absorbed') {
+				balance.absorbedDebtMinor += -event.amountDeltaMinor;
 				balance.nettableDebtMinor += event.amountDeltaMinor;
 			} else if (reason === 'debt_settled') {
 				balance.debtSettledMinor += -event.amountDeltaMinor;

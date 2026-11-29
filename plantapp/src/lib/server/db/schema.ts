@@ -1234,6 +1234,9 @@ export const payoutTransfer = pgTable(
 		idempotencyKey: text('idempotency_key').notNull(),
 		stripeTransferId: text('stripe_transfer_id'),
 		sourceTransaction: text('source_transaction'),
+		/** The admin who approved the seller-transfer run that created this row (drizzle/0022). */
+		approvedBy: text('approved_by'),
+		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' }),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
 	},
@@ -1265,7 +1268,9 @@ export const affiliatePayoutBatch = pgTable(
 		blockedReason: text('blocked_reason'),
 		blockedAt: timestamp('blocked_at', { withTimezone: true, mode: 'date' }),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' })
+		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' }),
+		/** The admin who approved this batch (drizzle/0022); null for a batch approved before it existed. */
+		approvedBy: text('approved_by')
 	},
 	(table) => ({
 		statusIdx: index('affiliate_payout_batch_status_idx').on(table.status)

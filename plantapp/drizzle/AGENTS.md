@@ -269,6 +269,14 @@ It updates no rows. Applied by the same startup helper, after `0019`, inside its
 
 Additive. Creates `pending_money_event`: a refund or dispute webhook for a charge this system will own, but whose order is not written yet, is parked here (only the fields `moneyEventFacts` reads, no customer data) and applied once, inside the transaction that creates the order. Parked rows expire after 48h (logged, never silently dropped). No FKs, no row updates; applied by the same startup helper, after `0020`. Not journaled.
 
+## `0022_payout_approver.sql`
+
+Additive. Nullable `payout_transfer.approved_by` / `approved_at` and `affiliate_payout_batch.approved_by`: the admin who approved a seller-transfer run or an affiliate batch. No FKs, no row updates, guarded by `to_regclass`; applied by the same startup helper, after `0021`. Not journaled. Rollback: the old app ignores the columns, so leave them; `ALTER TABLE ... DROP COLUMN approved_by` is safe only after the app that writes them is gone.
+
+## Rolling back `0020`
+
+`0020` has no down script. It replaced three CHECKs on `affiliate_commission_ledger_event` with looser ones so a positive `reversal_credited` event (reason `dispute_won`) can exist. Rolling the app back is safe (the looser checks accept every old row). Re-adding the original checks fails as soon as one `reversal_credited` / `dispute_won` row exists: archive or delete those rows first (each undoes a `reversed` row, so that commission's total changes by the same amount), then re-add the strict checks from `0007`. The added columns (`shipping_allocated_minor`, `tax_allocated_minor`, `affiliate_skip_reason`, `credit_applied_minor`, `blocked_reason`, `blocked_at`) are unused by the old app and can stay. `0021` and `0022` are purely additive.
+
 ## Local checkout QA: build and seed a database
 
 For end-to-end checkout runs against Stripe test mode on a throwaway local Postgres (commands for the local server on 127.0.0.1:5433; adjust user, password and port):
