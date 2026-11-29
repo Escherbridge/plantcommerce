@@ -43,7 +43,7 @@ That Hawaiʻi rain-shelter note is not an Intermountain winter design. A sealed 
 ## Common mistakes
 
 - Do not use the method for tomatoes or other high-water fruiting crops. Stay under the 2-gallon cap and use the listed crop set.
-- Do not top up the tank and submerge the oxygen roots, and do not let rain do it. The University of Hawaiʻi Kratky guide describes this failure.
+- Do not top up the tank and submerge the oxygen roots, and do not let rain do it. The University of Hawaiʻi Kratky guide describes this failure. Its one allowance, for a 5½-inch-deep tank: if the tank looks likely to run out before harvest, add about ½ to 1 inch of water or half-strength nutrient solution, keeping it well below the net pots. It treats that as a stopgap and suggests deeper tanks if it keeps happening.
 - Construction-grade plastic fails within 6 months in sun, per the same guide.
 - Clean the tank between crops.
 - Adding an air stone makes it something other than the published method; it is no longer Kratky.
@@ -65,6 +65,7 @@ A home-garden summary, used only as a pointer, not as a source of figures: UC Ma
 
 ## Also in this section
 
+- [Leave the Kratky water level alone](/blog/dont-top-up-a-kratky-tub) — the level rule, its one exception, and a size check you can run today.
 - [Deep water culture](/guides/deep-water-culture) — the aerated reservoir, with official dissolved-oxygen floors.
 - [Choosing a first hydroponic system](/guides/choosing-hydroponic-system) — why the crop-water cap matters at the moment you pick a method.
 - [Hydroponic nutrients, EC, and pH](/guides/hydroponic-ec-ph-nutrients) — the meters still apply, even without a pump.

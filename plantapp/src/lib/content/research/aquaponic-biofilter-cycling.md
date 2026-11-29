@@ -69,6 +69,7 @@ Layout choice still matters, and so does species. See [aquaponic system types](/
 
 ## Also in this section
 
+- [Fishless cycling, week by week: a printable log](/blog/fishless-cycling-week-by-week-log) — a sheet for the readings this guide describes.
 - [Small-scale aquaponics](/guides/small-scale-aquaponics) — the water-quality compromise and the 20 kg / 1,000 L stocking cap.
 - [Aquaponic system types](/guides/aquaponic-system-types) — media beds, NFT, and deep-water culture, and which ones need a separate filter.
 - [Choosing aquaponic fish by species and temperature](/guides/aquaponic-fish-species) — the official temperature windows, including why tilapia is not a default winter fish.

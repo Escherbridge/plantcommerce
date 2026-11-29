@@ -61,6 +61,13 @@ describe('short document titles', () => {
 		);
 	});
 
+	it('keeps the new posts under 60 characters in the document head', () => {
+		for (const slug of ['fishless-cycling-week-by-week-log', 'dont-top-up-a-kratky-tub']) {
+			const essay = cornerstoneEssays.find((item) => item.slug === slug)!;
+			expect(cornerstoneEssayRecord(essay).page.documentTitle.length, slug).toBeLessThanOrEqual(60);
+		}
+	});
+
 	it('matches the researched guide document titles', () => {
 		for (const guide of publishedGuideSectors) {
 			const expected = proposed[`/guides/${guide.slug}` as keyof typeof proposed];

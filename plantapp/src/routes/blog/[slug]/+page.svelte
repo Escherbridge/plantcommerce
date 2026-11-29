@@ -197,6 +197,32 @@
 		overflow-x: auto;
 	}
 
+	/* Printed notes drop the site chrome and give blank log rows room to write in. */
+	@media print {
+		:global(.aevani-header),
+		:global(.aevani-footer),
+		:global(.skip-link),
+		:global(.drawer-overlay) {
+			display: none !important;
+		}
+		.prose :global(table) {
+			display: table;
+			width: 100%;
+			overflow: visible;
+			font-size: 9pt;
+			border-collapse: collapse;
+		}
+		.prose :global(th),
+		.prose :global(td) {
+			border: 1px solid #999;
+			padding: 2pt 4pt;
+		}
+		.prose :global(tr) {
+			height: 20pt;
+			break-inside: avoid;
+		}
+	}
+
 	/* Long bare URLs in essay lists must wrap inside the clipped page shell. */
 	.prose :global(li),
 	.blog-list li {
