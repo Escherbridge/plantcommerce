@@ -20,7 +20,7 @@ lastReviewed: 2026-11-10
 
 A container crop fails in predictable, official ways: a pot with no drainage, garden soil in a bucket, a tomato in a pot that is too small, and a summer watering habit that does not keep up. Official advice is almost boring, and it would have saved most failed patio tomatoes: holes in the bottom, a soilless mix, a large enough pot, and water that comes out the holes on a hot day. This page is about those land-grant sizes and media rules, not about a decorative planter.
 
-Penn State Extension (updated 30 March 2026) and Ohio State's 2000 container-gardening fact sheet do not print identical diameters. Both are official, and this page prints both rather than inventing a compromise number. The gallon column and the diameter column in the Ohio sheet should also not be mashed into one rule.
+Penn State Extension (updated 30 March 2026) and Ohio State's 2000 container-gardening fact sheet do not print identical diameters. Both are official, and this page prints both rather than averaging them. The gallon column and the diameter column in the Ohio sheet should also not be mashed into one rule.
 
 Penn State (2026): “A single tomato plant will need at least a 20-inch-wide pot, while peppers and eggplants can thrive in a 14-inch pot. Smaller pots are good for herbs and greens. For healthy root growth, all pots should be at least as tall as they are wide.”
 
@@ -42,7 +42,11 @@ Penn State: tomatoes and peppers need at least 6 hours of sun; lettuces and kale
 
 ## Common mistakes
 
-No drainage holes, or a saucer that holds the pot in standing water, is the first. Garden soil in a bucket is the second, and both fact sheets already forbid it. A tomato in a too-small pot is the third; show both official tables instead of picking a marketing diameter. Watering the surface and never soaking until drainage is the fourth. Expecting a patio zucchini to behave like a raised-bed plant is the fifth.
+- Give every pot drainage holes, and do not leave it standing in a saucer of water.
+- Do not fill a bucket with garden soil. Both fact sheets say not to.
+- Do not put a tomato in a pot that is too small. This page prints both official tables so you can compare them.
+- Water until it drains, not just the surface.
+- A patio zucchini will not behave like a raised-bed plant.
 
 ## What to do with the usual questions
 
@@ -58,10 +62,6 @@ No drainage holes, or a saucer that holds the pot in standing water, is the firs
 2. Ohio State University Extension, “Container Vegetable Gardening,” HYG-1647-2000. https://lucas.osu.edu/sites/lucas/files/imce/LocalFood/1647.pdf
 3. University of Maryland Extension, “Types of Containers for Growing Vegetables.” https://www.extension.umd.edu/resource/types-containers-growing-vegetables — used as a third official voice on container types; no extra sizes were taken from this page.
 
-## A situation like this
-
-A full-size tomato sits in a 10-inch decorative pot of yard soil, watered lightly once a day in July. The pot has no real drainage, the mix is heavy, and the plant was asked to live in less root room than either official table describes.
-
 ## Also in this section
 
 - [Raised beds: width, depth, and soil](/guides/raised-beds) — if you have ground, the useful decisions are still width, depth, fill, and water.
@@ -71,7 +71,7 @@ A full-size tomato sits in a 10-inch decorative pot of yard soil, watered lightl
 - [Winterizing high tunnels, irrigation, and containers](/guides/winterizing-growing-systems) — porous clay comes inside; many non-porous pots can stay out.
 - [Integrated pest management in outdoor beds and containers](/guides/outdoor-bed-ipm) — walk the pot, and do not import a greenhouse spray habit.
 
-Outfitting your beds or drip lines? Browse [starter kits and bed hardware](/products?category=kits-collections) and [seeds and soil supplies](/products?category=seeds-supplies), or lay out your yard on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to measure the pot you actually have against the two official size tables, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

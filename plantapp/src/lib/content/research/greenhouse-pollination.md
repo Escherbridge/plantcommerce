@@ -18,9 +18,9 @@ lastReviewed: 2026-11-10
 
 # Pollinating tomatoes in greenhouses and high tunnels
 
-A greenhouse is a windbreak you bought on purpose. Official high-tunnel pages already say tomato flowers need a jostle that field wind usually provides, and that purchased bumblebees, tapping, or a vibrator are how growers replace it. Temperature and humidity can abort the job even when something is buzzing. This page is for fruiting crops under plastic. Leaf lettuce does not need it. Official set points below are labeled by source;
+A greenhouse is a windbreak you bought on purpose. Official high-tunnel pages already say tomato flowers need a jostle that field wind usually provides, and that purchased bumblebees, tapping, or a vibrator are how growers replace it. Temperature and humidity can abort the job even when something is buzzing. This page is for fruiting crops under plastic. Leaf lettuce does not need it. Each set point below is attributed to its source.
 
-## How a tomato flower works, labeled Maryland and SDSU
+## How a tomato flower works (Maryland and SDSU)
 
 University of Maryland Extension, Jerry Brust, “Problems with Pollination in High Tunnel Tomatoes,” updated 22 October 2024: tomatoes are “self-pollinated at the rate of around 96% of the time.” Flowers are complete; “tomato pollen is heavy and sticky and needs to be jostled loose.” “Without pollination the pedicle turns yellow, the flower dies and then drops. Tomato flowers must be pollinated within 50 hours of forming or they will abort. Pollination usually occurs between 10 a.m. and 4 p.m.” Temperature: flowers drop when daytime temperatures are “above 88°–90°F” or nighttime “above 70°F”; early in the season, “low nighttime temperatures below 55°F can interfere with the growth of pollen tubes or cause the pollen to become sterile,” and “fruit will not set until nighttime temperatures are above 55°F for at least two consecutive nights.” High tunnels may lack the wind that jostles flowers in the field. Bumblebees use “sonication or buzz pollination”; a visit leaves a mark growers can use to confirm activity. “Studies have shown that just 1-2 visits by bumblebees to tomato flowers will result in greater than 80% fruit set vs no visits which result in approximately 30% fruit set.” Brust also reports a personal high-tunnel air-blower trial in which per-plant yields went “from 18 lbs to 28 lbs” and marketable yield rose “by 35-50%.” Treat those per-plant figures as an East Coast blower trial benchmark rather than a guaranteed baseline in every climate.
 
@@ -34,13 +34,18 @@ SDSU describes the manual and mechanical options. Tapping support strings or wir
 
 Bumble bees, in SDSU’s account, “are active from sunrise to sunset and at low temperatures (as low as 41°F).” “Using bumble bees in small high tunnels can lead to over pollination and injury to the flowers because even the smallest hive has more bees than a small high tunnel can sustain.” Work with the supplier on hive size.
 
-University of Kentucky Cooperative Extension's greenhouse and high-tunnel IPM guide (ID-235, revised October 2018), already used in the [greenhouse IPM](/guides/greenhouse-ipm) guide: close and remove bumblebee colonies before using pollinator-toxic insecticides, storing bees in a shady location for a day before returning them. Only greenhouse-and-crop labeled pesticides.
+University of Kentucky Cooperative Extension's greenhouse and high-tunnel IPM guide (ID-235, revised October 2018), also used in the [greenhouse IPM](/guides/greenhouse-ipm) guide: close and remove bumblebee colonies before using pollinator-toxic insecticides, storing bees in a shady location for a day before returning them. Only greenhouse-and-crop labeled pesticides.
 
 Ventilation and heat around the same structure are on the [ventilation](/guides/greenhouse-ventilation-heat) and [high tunnels](/guides/high-tunnels-hoop-houses) guides. Early covers also appear in the [season-extension](/guides/season-extension-covers-frames) guide; they still have to come off for bloom.
 
 ## Common mistakes
 
-Leaving row covers on through bloom is the first (Penn State). Blaming “bad seed” when nights were below 55 °F or days were around 90 °F is the second. Gasoline blowers in a closed house is the third (SDSU: ethylene). A hive that is too big for a small tunnel is the fourth (SDSU). Spraying a pollinator-toxic insecticide with the bees still in the house is the fifth (Kentucky). Treating Brust’s personal yield trial as a universal result is the sixth.
+- Take row covers off before bloom (Penn State).
+- Poor fruit set may be cold nights below 55 °F or days around 90 °F, not bad seed.
+- Do not run gasoline blowers in a closed house (SDSU: ethylene).
+- A hive too big for a small tunnel is a problem (SDSU).
+- Remove the bees before spraying a pollinator-toxic insecticide (Kentucky).
+- Brust's yield trial is one grower's result, not a universal one.
 
 ## What to do with the usual questions
 
@@ -57,10 +62,6 @@ Leaving row covers on through bloom is the first (Penn State). Blaming “bad se
 3. Brust, Jerry. “Problems with Pollination in High Tunnel Tomatoes.” University of Maryland Extension, updated 22 October 2024. https://extension.umd.edu/resource/problems-pollination-high-tunnel-tomatoes
 4. Njue, Geoffrey. “Pollinating Tomatoes in High Tunnels.” SDSU Extension, updated 3 April 2019. https://extension.sdstate.edu/pollinating-tomatoes-high-tunnels
 
-## A situation like this
-
-Row covers left on through bloom, then a full-size hive in a tiny tunnel, flowers bruised. Penn State and SDSU already named both mistakes.
-
 ## Also in this section
 
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — the structure that keeps the wind out.
@@ -69,7 +70,7 @@ Row covers left on through bloom, then a full-size hive in a tiny tunnel, flower
 - [Row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames) — the inner covers that have to come off for bloom.
 - [Winterizing high tunnels, irrigation, and containers](/guides/winterizing-growing-systems) — cold nights and mid-winter light, which are a different job from fruit set.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to check night temperature and humidity, then whether the flowers are actually being jostled, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

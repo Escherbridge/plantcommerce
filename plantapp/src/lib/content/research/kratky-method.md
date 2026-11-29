@@ -42,7 +42,11 @@ That Hawaiʻi rain-shelter note is not an Intermountain winter design. A sealed 
 
 ## Common mistakes
 
-Using the method for tomatoes or other high-water fruiting crops, outside the less-than-2-gallon cap and the listed crop set, is the first. Topping the tank up and submerging the oxygen roots, or letting rain do it, is the exact failure the University of Hawaiʻi Kratky guide describes. Covering the tank with construction-grade plastic and expecting it to last a season is the third (failure within 6 months in sun, per the University of Hawaiʻi Kratky guide). Never cleaning the tank between crops is the fourth. Calling this DWC, or adding an air stone and then wondering why the published method no longer describes the build, is the fifth.
+- Do not use the method for tomatoes or other high-water fruiting crops. Stay under the 2-gallon cap and use the listed crop set.
+- Do not top up the tank and submerge the oxygen roots, and do not let rain do it. The University of Hawaiʻi Kratky guide describes this failure.
+- Construction-grade plastic fails within 6 months in sun, per the same guide.
+- Clean the tank between crops.
+- Adding an air stone makes it something other than the published method; it is no longer Kratky.
 
 ## What to do with the usual questions
 
@@ -59,10 +63,6 @@ Using the method for tomatoes or other high-water fruiting crops, outside the le
 
 A home-garden summary, used only as a pointer, not as a source of figures: UC Master Gardeners of Orange County, “Hydroponics for the Home Gardener.” https://ucanr.edu/site/uc-master-gardeners-orange-county/hydroponics-home-gardener
 
-## A situation like this
-
-A tomato is planted in a jar, the tank is topped up so the air roots stay underwater, and the jar is left out in the rain. That is the failure the University of Hawaiʻi Kratky guide already describes, plus a crop the method was not intended for.
-
 ## Also in this section
 
 - [Deep water culture](/guides/deep-water-culture) — the aerated reservoir, with official dissolved-oxygen floors.
@@ -72,7 +72,7 @@ A tomato is planted in a jar, the tank is topped up so the air roots stay underw
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — the published gallon cap, applied to the crop decision.
 - [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting) — the 1–3 week net-pot nursery before the tank.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to check whether the crop actually fits the two-gallon cap, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

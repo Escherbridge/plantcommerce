@@ -22,7 +22,7 @@ A backyard food forest arranges productive trees, berry shrubs, and soil-buildin
 
 Livestock and trees are a different guide: [temperate silvopasture](/guides/temperate-silvopasture). This page is plants only.
 
-## Layers and guilds, labeled by source
+## Layers and guilds
 
 South Dakota State University Extension MC-04302, *Edible Landscaping & Food Forests*, Robin Buterbaugh, © 2026 South Dakota Board of Regents: “A food forest is a diverse planting of edible and beneficial plants that mimic the layers found in a forest.” “Food forests contain plants at multiple levels with specific characteristics that support each other to function as a whole system.” Layers named in the publication’s text and graphics include a canopy (large fruit or nut trees), a low or dwarf tree layer, a shrub layer (berries), an herb layer, a ground-cover or surface-soil layer, a root layer, and a vertical or vine layer. The graphic also marks insectaries, nitrogen-fixers, medicinals, windbreak, and shade. “A food forest can be many acres, several acres, or even a single tree in your yard with the supporting plants around it.” “Guilds are a type of polyculture that includes a tree and other plants grown in layers that help each other in some way.” Tips: “Observe and learn from the local ecosystem about what plants work best.” “Start small, work in phases so you don’t get overwhelmed. Begin with one fruit tree guild and expand from there if you have the time and space.”
 
@@ -41,13 +41,16 @@ SDSU’s step-by-step guide:
 
 The how-to for cardboard and layers is on the [no-dig and sheet-mulching](/guides/no-dig-sheet-mulch) guide, not reprinted here. [Raised beds](/guides/raised-beds) remain a different, framed method.
 
-NCSU’s succession note is a second official sequence, not a rewrite of SDSU’s. The appendix describes working “to facilitate succession in a space, transitioning a grassy lawn into a multi-story food forest in a matter of a few years through tactics such as sheet mulching, cover cropping, and planting in several different stories. Start with a ground floor, and slowly add taller and larger plants as the initial story matures.” SDSU says plant the trees first. NCSU says start at the ground and add height as it matures. This page prints both and does not flatten them into one invented rule.
+NCSU’s succession note is a second official sequence, not a rewrite of SDSU’s. The appendix describes working “to facilitate succession in a space, transitioning a grassy lawn into a multi-story food forest in a matter of a few years through tactics such as sheet mulching, cover cropping, and planting in several different stories. Start with a ground floor, and slowly add taller and larger plants as the initial story matures.” SDSU says plant the trees first. NCSU says start at the ground and add height as it matures. Both are given here rather than blended into one rule.
 
 Success starts by observing sunlight, drainage, and local microclimates on a single anchor tree before expanding outward.
 
 ## Common mistakes
 
-Treating a two-page extension publication as a production manual, or inventing yields to fill the gap, is the first. Copying SDSU or NCSU plant examples into another climate without a local check is the second. Flattening SDSU’s “trees first” and NCSU’s ground-to-height succession into one invented rule is the third. Skipping sheet mulch and paths is the fourth (SDSU step 2). Turning this into a livestock page is the fifth.
+- A two-page extension publication is not a production manual, and it gives no yields.
+- Do not copy SDSU or NCSU plant examples into another climate without a local check.
+- SDSU's "trees first" and NCSU's ground-to-height succession are two sequences. Pick one; do not blend them.
+- Do not skip sheet mulch and paths (SDSU step 2).
 
 ## What to do with the usual questions
 
@@ -59,14 +62,8 @@ Treating a two-page extension publication as a production manual, or inventing y
 
 ## Sources
 
-The official record is two short extension pieces, and the page is written that way on purpose.
-
 1. Buterbaugh, Robin. *Edible Landscaping & Food Forests.* SDSU Extension MC-04302. © 2026 South Dakota Board of Regents. https://extension.sdstate.edu/edible-landscaping-and-food-forests and PDF https://extension.sdstate.edu/sites/default/files/2026-06/MC-04302-v2.pdf
 2. Piner, Abbey. “Permaculture Design.” Appendix G, NC State Extension Gardener Handbook, 1 February 2022 (AG-831). https://content.ces.ncsu.edu/extension-gardener-handbook/appendix-g-permaculture-design
-
-## A situation like this
-
-A weekend “food forest” of random saplings, no paths, no sheet mulch, no water plan, and a later weedy thicket. SDSU already wrote the order.
 
 ## Also in this section
 
@@ -76,7 +73,7 @@ A weekend “food forest” of random saplings, no paths, no sheet mulch, no wat
 - [Permaculture planting guilds](/guides/permaculture-guilds) — the guild as a design unit, from Kansas State and NCSU, without a pest-control guarantee.
 - [Hügelkultur: what extension actually says](/guides/hugelkultur) — a woody mound is a different method, and WSU already said there are no peer-reviewed studies of it.
 
-Mapping multi-story plantings? Browse [agroforestry trees, guilds, and mulch supplies](/products/agroforestry), sketch canopy shade on [PlantGeo](https://plantgeo.aevani.com), and explore the [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/agroforestry) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to assess the site, draw the layers, and start small, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

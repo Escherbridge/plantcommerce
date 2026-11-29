@@ -20,13 +20,13 @@ lastReviewed: 2026-11-10
 
 FAO’s three small-scale layouts — media beds, nutrient-film technique, and deep-water culture — all move water from fish to plants and back, but only media beds do mechanical and biological filtration in the same box. People often shop for a layout the way they shop for furniture, and then discover they have actually bought a filtration problem. This page is about layout and filtration, not stocking density or cycling. Those already live in [small-scale aquaponics](/guides/small-scale-aquaponics) and [cycling an aquaponic biofilter](/guides/aquaponic-biofilter-cycling).
 
-## Media beds, labeled FAO 2014
+## Media beds (FAO 2014)
 
 “Media-filled bed units are the most popular design for small-scale aquaponics.” “This method is strongly recommended for most developing regions.” “In media bed units, the medium is used to support the roots of the plants and also the same medium functions as a filter, both mechanical and biological. This double function is the main reason why media bed units are the simplest; the following sections demonstrate how NFT and DWC methods both require isolated and more complicated components for filtration.” “However, the media bed technique can become unwieldy and relatively expensive at a larger-scale.” Media can clog if stocking exceeds the beds’ carrying capacity. “Water evaporation is higher in media beds with more surface area exposed to the sun. Some media are very heavy.”
 
 Irrigation may be flood-and-drain (“adds oxygen to the plant roots and aids in the biofiltration of the ammonia”) or a constant flow. Standard bed shape: a rectangle “with a width of about 1 m and a length of 1–3 m.” “The beds should not be so wide that the farmer/operator is unable to reach across, at least half-way.” Depth: “If growing large fruiting vegetables such as tomatoes, okra or cabbage, the media bed should have a depth of 30 cm, without which the larger vegetables would not have sufficient root space, would experience root matting and nutrient deficiencies, and would probably topple over.” “Small leafy green vegetables only require 15–20 cm of media depth.” “Volcanic gravel is the most popular medium to use for media bed units and is recommended where available”; FAO’s preferred size in that section is 8–20 mm in diameter, washed of dust.
 
-## NFT and DWC, labeled FAO 2014
+## NFT and DWC (FAO 2014)
 
 “Dedicated filtration is of critical importance in both NFT and DWC units. Whereas the medium in the media bed technique serves as a biofilter and a mechanical filter, the NFT and DWC techniques do not have this luxury. Therefore, both types of filters need to be deliberately constructed: first, a physical trap to catch the solid wastes, and then a biological filter for nitrification.” FAO's manual illustrates a small-scale NFT/DWC layout with one pump and a bidirectional split, “generally” returning “80 percent of the water to the fish tanks and the remaining 20 percent to the grow beds or canals.” That 80/20 split is a described small-scale pattern, not a law.
 
@@ -42,7 +42,11 @@ Species and start-up still sit on their own pages: [choosing aquaponic fish](/gu
 
 ## Common mistakes
 
-Choosing NFT or rafts “because they look commercial,” then omitting the mechanical filter FAO says those layouts require, is the first. Media beds so wide the grower cannot reach the plants, or too shallow for the fruiting crop planted in them, is the second. Treating UVI’s 214 m², 110 m³ loop as a garage build is the third. Using the low-density 1–1.5 kg/m³ special case as if it were the general stocking rule is the fourth. Skipping cycling because the layout drawing looks complete is the fifth.
+- Do not choose NFT or rafts because they look commercial. FAO says those layouts need a mechanical filter.
+- Size media beds so you can reach the plants, and deep enough for the fruiting crop planted in them.
+- Do not treat UVI's 214 m², 110 m³ loop as a garage build.
+- The low-density 1–1.5 kg/m³ figure is a special case, not the general stocking rule.
+- Do not skip cycling because the layout drawing looks complete.
 
 ## What to do with the usual questions
 
@@ -58,10 +62,6 @@ Choosing NFT or rafts “because they look commercial,” then omitting the mech
 2. Rakocy, J.E., Bailey, D.S., Shultz, R.C. & Danaher, J.J. “A Commercial-Scale Aquaponic System Developed at the University of the Virgin Islands.” Available at https://tag2grow.org/wp-content/uploads/2021/09/UVI-Aquaponics.pdf
 3. University of the Virgin Islands, “Aquaponic Systems.” https://www.uvi.edu/research/agricultural-experiment-station/aquaculture/aquaponic-systems/index.html
 
-## A situation like this
-
-A first NFT loop is built without a solids trap because “lettuce already filters the water.” FAO already said it does not.
-
 ## Also in this section
 
 - [How to cycle an aquaponic biofilter](/guides/aquaponic-biofilter-cycling) — when it is finished, before the fish go in.
@@ -71,7 +71,7 @@ A first NFT loop is built without a solids trap because “lettuce already filte
 - [Ebb-and-flow (flood-and-drain) hydroponics](/guides/ebb-and-flow) — a hydroponic fertilizer bench is not FAO’s fish-loop flood-and-drain bed.
 - [Food safety in hydroponics and aquaponics](/guides/soilless-food-safety) — a fish loop has added produce-safety considerations; keep production water off the harvest.
 
-Building out your system? Browse [aquaponics tanks, siphons, and water-testing gear](/products/aquaponics), check sibling guides in the [Learn](/learn) hub, or plan your lot on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/aquaponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to decide whether the medium will be the filter, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

@@ -54,7 +54,11 @@ Neil Mattson’s 2018 Northeast Greenhouse Conference notes, from a named Cornel
 
 ## Common mistakes
 
-Choosing a system from a photo of a tower or a barrel, then stuffing tomatoes into a method published for lettuce, is the usual first error. Treating Kratky as hydroponics without limits is the second (the University of Hawaiʻi Kratky guide already printed the two-gallon cap and the rain problem). Underestimating pump or power failure in NFT, and in some recirculating loops, is the third. Recirculating a dirty system and then being surprised that a root infection is no longer local is the fourth, which is the UF contrast in reverse. Skipping meters because the system “looks simple” is the fifth; UKY’s line about exacting work is there for a reason.
+- Do not pick a system from a photo of a tower or a barrel, and do not put tomatoes into a method published for lettuce.
+- Do not treat Kratky as hydroponics without limits. The University of Hawaiʻi Kratky guide prints the two-gallon cap and the rain problem.
+- Plan for pump or power failure in NFT and in some recirculating loops.
+- A dirty recirculating system can carry a root infection through the whole loop. Keep it clean.
+- Do not skip meters because the system looks simple. The University of Kentucky guide calls the work exacting.
 
 ## Sources
 
@@ -63,10 +67,6 @@ Choosing a system from a photo of a tower or a barrel, then stuffing tomatoes in
 3. Cornell University CEA Program, *Hydroponic Lettuce Handbook*, © 2013. https://cpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/8/8824/files/2019/06/Cornell-CEA-Lettuce-Handbook-.pdf
 4. Kratky, B.A. “A Suspended Net-Pot, Non-Circulating Hydroponic Method for Growing Commercial Crops and Leafy Vegetables.” UH–CTAHR Vegetable Crops VC-1, September 2010. https://www3.ctahr.hawaii.edu/oc/freepubs/pdf/VC-1.pdf
 5. Mattson, Neil. “Production Systems for Leafy Greens and Herbs,” Northeast Greenhouse Conference, 7 November 2018. Conference teaching notes, not a refereed paper. https://www.negreenhouse.org/uploads/9/4/8/2/94821076/mattson_hydroponic_systems_negc_7nov2018_for_web.pdf
-
-## A situation like this
-
-Someone builds a long NFT channel for “tomatoes and lettuce together,” because the diagram looked efficient, and then discovers UF’s reason many fruiting-crop growers moved toward media systems that do not recirculate. The failure was in the shared line, not in a missing tower.
 
 ## Also in this section
 
@@ -83,7 +83,7 @@ Someone builds a long NFT channel for “tomatoes and lettuce together,” becau
 - [Vertical hydroponic growing: density and light](/guides/vertical-growing) — density can rise, and so can shading; not a tower recipe.
 - [Soilless hydroponic media: perlite, rockwool, and coir](/guides/hydroponic-media) — what the roots sit in when the layout needs a medium.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to match the crop to a system you can actually aerate, pump, or shelter, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

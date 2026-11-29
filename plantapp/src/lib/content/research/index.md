@@ -42,14 +42,14 @@ These field guides walk through how to set up and troubleshoot real systems—sh
 - **[Daily light integral for indoor and greenhouse greens](/guides/indoor-lighting-dli)** — measure what plants actually use across a 24-hour cycle (DLI) instead of trusting box wattage hype.
 - **[Food safety in hydroponics and aquaponics](/guides/soilless-food-safety)** — clean-water, sanitation, and harvest-handling habits that keep shared nutrient loops safe.
 
-Looking to outfit a bench? [Explore hydroponic systems, meters, and pumps](/products/hydroponics) — or [read our comparison of DWC, Kratky, and NFT](/blog/dwc-vs-kratky-vs-nft).
+The [hydroponics catalogue](/products/hydroponics) is a preview and not yet open for purchase. You can also [read our comparison of DWC, Kratky, and NFT](/blog/dwc-vs-kratky-vs-nft).
 
 ## Soil, beds, and structures
 
 - **[Raised beds: width, depth, and soil](/guides/raised-beds)** — keep beds 3 to 4 feet wide so you never step on fluffy soil, and size depth around heavy clay drainage.
 - **[No-dig beds and sheet mulching](/guides/no-dig-sheet-mulch)** — smother lawn turf cleanly with cardboard and organic layers, plus realistic timelines before planting.
 - **[Container gardening: pot size, media, and watering](/guides/container-gardening)** — why backyard dirt compacts inside pots, minimum container widths for fruiting crops, and summer moisture rhythm.
-- **[High tunnels and hoop houses](/guides/high-tunnels-hoop-houses)** — unvented March tunnels can climb past 120°F on a calm sunny afternoon; learn rollout timing, side vents, and soil care.
+- **[High tunnels and hoop houses](/guides/high-tunnels-hoop-houses)** — Utah State recorded temperatures above 120°F in one unvented Northern Utah tunnel on a sunny early-March day; learn rollout timing, side vents, and soil care.
 - **[Greenhouse and high-tunnel ventilation and heat](/guides/greenhouse-ventilation-heat)** — balance cooling airflow, heat waves, and why evaporative cooling can burn more water than your crops.
 - **[Row covers, low tunnels, and cold frames](/guides/season-extension-covers-frames)** — low-cost frost protection without cooking spring flats or blocking summer pollinators.
 - **[Integrated pest management in greenhouses and tunnels](/guides/greenhouse-ipm)** — scout early with a hand lens, start with clean transplants, and use barriers before spraying.
@@ -68,7 +68,7 @@ Building beds, irrigation, or perennial rows? Browse [starter kits & bed hardwar
 ## Aquaponics and silvopasture
 
 - **[Small-scale aquaponics](/guides/small-scale-aquaponics)** — manage the pH 6–7, oxygen, and stocking compromise shared by fish, nitrifying microbes, and leafy greens.
-- **[How to cycle an aquaponic biofilter](/guides/aquaponic-biofilter-cycling)** — why patient fishless cycling over 25–40 days builds the bacterial colony before fish ever enter the tank.
+- **[How to cycle an aquaponic biofilter](/guides/aquaponic-biofilter-cycling)** — why patient fishless cycling, normally 3 to 5 weeks and longer in cool water, builds the bacterial colony before fish ever enter the tank.
 - **[Aquaponic system types: media beds, NFT, and deep-water culture](/guides/aquaponic-system-types)** — know which layouts filter solids naturally and which require dedicated mechanical and biofilter drums.
 - **[Choosing aquaponic fish by species and temperature](/guides/aquaponic-fish-species)** — match warm-water and cold-water species honestly to your garage or outdoor tank temperatures.
 - **[Temperate silvopasture](/guides/temperate-silvopasture)** — integrate timber trees, shade-tolerant forage, and livestock grazing cleanly using USDA agroforestry benchmarks.
@@ -79,7 +79,7 @@ Setting up a closed loop or wooded pasture? Explore [aquaponics tanks, siphons, 
 
 Every guide on Aevani lives free inside the [Learn](/learn) hub with no account required. When university extension publications print different target ranges—for instance Cornell versus Kentucky lettuce EC—we show both numbers side by side and explain the management trade-off so you can adjust cleanly for your climate and water. Regional examples (such as Boise's 11.51 inches of annual precipitation, 54.8 days at or above 90°F, and USDA Zone 7a/6b winter lows) are unpacked directly inside the [Intermountain hydroponics guide](/guides/hydroponics-intermountain).
 
-Want to lay out beds, sun paths, or tanks on real terrain before ordering gear? [Plan your site in 3D on PlantGeo](https://plantgeo.aevani.com). Build seeds, hand tools, or growing systems yourself? Keep 92% of every sale at [Sell on Aevani](/sell) — one flat 8% commission with card processing included and zero listing, monthly, or ad fees ([read how the flat 8% works](/blog/a-flat-eight-percent)). For fresh seasonal articles and buyer guides, read [Field notes](/blog) and [News](/news).
+Want to lay out beds, sun paths, or tanks on real terrain before ordering gear? [Plan your site in 3D on PlantGeo](https://plantgeo.aevani.com). Build seeds, hand tools, or growing systems yourself? Applications to [sell on Aevani](/sell) are open. The planned fee is a flat 8% of the item price, with card processing included and no listing, monthly, or ad fees; checkout is not open yet ([read how the flat 8% works](/blog/a-flat-eight-percent)). For fresh seasonal articles and buyer guides, read [Field notes](/blog) and [News](/news).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

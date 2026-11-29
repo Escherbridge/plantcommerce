@@ -50,7 +50,7 @@ If the loop sits in a tunnel or greenhouse, the outdoor climate still counts. Bo
 
 Always match fish selection to your climate and indoor or winter water temperatures—warm-water species drop sharply once unheated outdoor tanks chill down.
 
-Putting a backyard loop together? Explore [aquaponics tanks, bell siphons, and test kits](/products/aquaponics), map drainage and sun across your lot on [PlantGeo](https://plantgeo.aevani.com) (the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) shows sample map terrain), or read more inside the [Learn](/learn) hub. Sellers of systems and hardware can apply at [Sell on Aevani](https://aevani.com/sell) for a flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com) (the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) shows how site geometry comes together). The [product catalogue](/products/aquaponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 ## Sources
 
@@ -62,11 +62,7 @@ Putting a backyard loop together? Explore [aquaponics tanks, bell siphons, and t
 6. Black and Drost, “Temperature Management in High Tunnels,” Utah State University Extension, April 2010. https://extension.usu.edu/smallfarms/files/Greenhouses_Temp.Mgmt.pdf
 7. USDA Plant Hardiness Zone Map, “How to Use the Maps” (zones are 1991–2020 averages, not records). https://planthardiness.ars.usda.gov/pages/how-to-use-the-maps
 
-A dedicated USDA or Idaho land-grant aquaponics primer was not independently opened with a usable, dated URL for this guide. The FAO paper is the primary technical source.
-
-## A situation like this
-
-A classroom loop stocks “enough tilapia to look busy,” skips the test kit, and learns FAO’s density warning the hard way during a weekend power cut. The seating chart was already public. The tank was not a negotiation that could be postponed.
+The FAO paper is the primary technical source for this guide.
 
 ## Also in this section
 

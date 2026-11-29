@@ -32,7 +32,10 @@ Check emitter spacing, pump head pressure, and supplemental lighting directly fo
 
 ## Common mistakes
 
-Naming or implying a commercial tower brand is the first. Counting plant sites and calling that a yield is the second. Adding tiers without a lighting plan is the third (Oregon State). Assuming a vertical NFT has no shade cost and no pump-failure risk is the fourth. Inventing spacing or gallons per hour because the official pages are quiet is the fifth.
+- Do not count plant sites and call that a yield.
+- Do not add tiers without a lighting plan (Oregon State).
+- A vertical NFT still has a shade cost and a pump-failure risk.
+- The official pages are quiet on spacing and gallons per hour, so this guide gives none.
 
 ## What to do with the usual questions
 
@@ -44,14 +47,8 @@ Naming or implying a commercial tower brand is the first. Counting plant sites a
 
 ## Sources
 
-The official record is thin, and the page is written that way on purpose.
-
 1. Tyson, Hochmuth, and Cantliffe. “Hydroponic Vegetable Production in Florida.” UF/IFAS HS405, section “Vertical Systems.” Original January 2010. https://ask.ifas.ufl.edu/publication/HS405/pdf
 2. Nelson II, Mykl; Gail Langellotto; and Lloyd Nackley. “Hydro hints: Nutrient film technique.” Oregon State University Extension EM 9457, May 2025. https://extension.oregonstate.edu/catalog/pub/em-9457-hydro-hints-nutrient-film-technique
-
-## A situation like this
-
-A tall stacked column of greens, lush at the top, pale and sparse at the bottom, the same nutrient tank. UF already named non-uniformity.
 
 ## Also in this section
 
@@ -61,7 +58,7 @@ A tall stacked column of greens, lush at the top, pale and sparse at the bottom,
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — short-rooted leafy crops in films, fruiting crops in drip-fed media.
 - [Daily light integral for indoor and greenhouse greens](/guides/indoor-lighting-dli) — a day of PAR, if the lower plants are in shade.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to look at the lower plants, not only the top of the column, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

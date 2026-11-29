@@ -46,7 +46,7 @@ A closed loop is often sold as if the climate had been edited out, but it has no
 
 Sizing a dry-climate system well starts with your local water quality, seasonal heat load, and power backup rather than marketing claims.
 
-Ready to outfit an indoor bench or hoop house? Explore [hydroponic systems, meters, and pumps](/products/hydroponics), or map sun, shade, and water lines on [PlantGeo](https://plantgeo.aevani.com) (see the live [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) for how site geometry comes together). If you grow or make tools in this category, apply at [Sell on Aevani](https://aevani.com/sell): a flat 8% commission, with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com) (the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) shows how site geometry comes together). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 ## Sources
 
@@ -60,10 +60,6 @@ Ready to outfit an indoor bench or hoop house? Explore [hydroponic systems, mete
 8. Black, Brent, and Dan Drost, “Temperature Management in High Tunnels,” Utah State University Extension, Horticulture/HighTunnels/2010-04, April 2010. https://extension.usu.edu/smallfarms/files/Greenhouses_Temp.Mgmt.pdf
 
 Regional management notes draw on Utah State University Extension alongside USDA and NOAA Intermountain records.
-
-## A situation like this
-
-A backyard grower in Boise ZIP 83702, zone 7a, with the official 11.51-inch annual normals, runs a small indoor or greenhouse loop through July’s 92.7°F mean daily maximum and a dry 0.21-inch July. The electric bill and the makeup water for cooling show up fast—long before shiny starter-kit promises matter.
 
 ## Also in this section
 

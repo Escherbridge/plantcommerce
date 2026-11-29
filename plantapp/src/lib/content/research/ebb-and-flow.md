@@ -18,13 +18,13 @@ lastReviewed: 2026-11-10
 
 # Ebb-and-flow (flood-and-drain) hydroponics
 
-The official flood schedule we opened is a lettuce seedling bench, not a house recipe for a finished crop. Ebb-and-flow is a media bench that floods and then drains so roots get both solution and air. Official pages describe that layout clearly. What they do not, in the documents reviewed here, is hand you a production-crop timer. The internet is full of clocks. The complete official schedule here is Cornell’s 2013 nursery bench.
+The one complete official flood schedule is a lettuce seedling bench, not a house recipe for a finished crop. Ebb-and-flow is a media bench that floods and then drains so roots get both solution and air. Official pages describe that layout clearly. The official pages reviewed for this guide do not give a production-crop timer. The complete official schedule here is Cornell’s 2013 nursery bench.
 
 University of Kentucky's 2025 lettuce systems guide places ebb-and-flow among soilless-medium systems, not among water-culture loops. “Plants can be grown in soilless medium (drip or ebb-and-flow benches) or in nutrient solution with or without the support of an inert medium (deep water culture and nutrient film technique).” The official distinction is that the crop sits in a medium that is periodically flooded, as drip does with a different delivery method, not in a continuous film or raft.
 
 Cornell's 2013 lettuce handbook describes ebb-and-flood benches as a way “to uniformly supply the germinating seedlings with water and nutrients.” Solution is “pumped into the Ebb and Flood bench” and “automatically drained after a given” interval. For Days 0–5 of that lettuce recipe, “Trays on an Ebb and Flood bench are sub-irrigated with RO water for 1/4 hour every 12 hours.” From Day 6: “The sub-irrigation system if using an ebb and flood table is scheduled for flooding four times per day, or every six hours, for 1/4 hr (15 min).” Those times are a commercial lettuce-propagation schedule in a named handbook, not a universal production-crop cycle.
 
-FAO's 2014 aquaponics manual describes flood-and-drain media beds in an aquaponic loop, not as a hydroponic fertilizer-bench recipe. In that paper, some aquaponic media beds “are designed to flood-and-drain, which means that the water level rises to a certain point and then completely drains. This adds oxygen to the plant roots and aids in the biofiltration of the ammonia.” That is a related layout idea, labeled aquaponic, and it belongs with [aquaponic system types](/guides/aquaponic-system-types). 
+FAO's 2014 aquaponics manual describes flood-and-drain media beds in an aquaponic loop, not as a hydroponic fertilizer-bench recipe. In that paper, some aquaponic media beds “are designed to flood-and-drain, which means that the water level rises to a certain point and then completely drains. This adds oxygen to the plant roots and aids in the biofiltration of the ammonia.” That is a related layout idea for aquaponics, and it belongs with [aquaponic system types](/guides/aquaponic-system-types). 
 
 Drain speed varies sharply with whether your bench holds coarse expanded clay, perlite, or fine coco—set flood intervals long enough to wet the root zone without leaving water pooled around stems.
 
@@ -38,7 +38,11 @@ The Cornell numbers above stop at the nursery bench. Temperature, light, and EC 
 
 ## Common mistakes
 
-Treating ebb-and-flow as NFT with a deeper puddle is the first. Copying Cornell’s germination timer onto a mature tomato crop and calling it official is the second. Inventing, or repeating unsourced, 15-on/45-off production schedules is the third. Never letting the medium drain, so the ebb never happens, is the fourth. Confusing FAO aquaponic flood-and-drain beds with a hydroponic fertilizer bench is the fifth.
+- Ebb-and-flow is not NFT with a deeper puddle.
+- Cornell's germination timer is a nursery schedule. Do not copy it onto a mature tomato crop.
+- Treat 15-on/45-off production schedules as unsourced.
+- Let the medium drain. If it never drains, the ebb never happens.
+- FAO's aquaponic flood-and-drain beds are not a hydroponic fertilizer bench.
 
 ## What to do with the usual questions
 
@@ -50,15 +54,9 @@ Treating ebb-and-flow as NFT with a deeper puddle is the first. Copying Cornell�
 
 ## Sources
 
-The production-timer record in the official pages we opened is thin, and the page is written that way on purpose.
-
 1. Sharma et al. University of Kentucky CCD-CP-63, 2025. https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf
 2. Cornell CEA Program. *Hydroponic Lettuce Handbook*. 2013. https://cpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/8/8824/files/2019/06/Cornell-CEA-Lettuce-Handbook-.pdf
-3. Somerville et al. FAO Fisheries and Aquaculture Technical Paper No. 589, 2014, media-bed irrigation, labeled aquaponic only. https://www.fao.org/4/i4021e/i4021e.pdf
-
-## A situation like this
-
-A fruiting-crop table run on a copied internet cycle, the medium staying wet, the roots browning. The [troubleshooting](/guides/hydroponic-troubleshooting-root-rot) guide covers root rot.
+3. Somerville et al. FAO Fisheries and Aquaculture Technical Paper No. 589, 2014, media-bed irrigation, aquaponic use only. https://www.fao.org/4/i4021e/i4021e.pdf
 
 ## Also in this section
 
@@ -68,9 +66,9 @@ A fruiting-crop table run on a copied internet cycle, the medium staying wet, th
 - [Aquaponic system types](/guides/aquaponic-system-types) — FAO’s flood-and-drain media beds, in a fish loop, with a filter job the bench still has to do.
 - [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting) — the rest of Cornell’s Days 0–6 lettuce nursery, beside Kentucky’s program.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
-The useful next step is to confirm that the bench actually drains, and to treat Cornell’s minutes as a labeled nursery schedule, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
+The useful next step is to confirm that the bench actually drains, and to treat Cornell’s minutes as a nursery schedule, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

@@ -46,7 +46,10 @@ When the question is where to site the structure, [plan the land on PlantGeo](ht
 
 ## Common mistakes
 
-Equating “unheated” with “cannot overheat” is the first. Checking the temperature once in the morning and not again is the second (Penn State: several times a day, or automate). Sealing a tunnel for warmth and then fighting humidity diseases is the third. Installing pad-and-fan cooling in a dry climate without a water budget is the fourth (Sabeh et al.; CEAC). Reusing an unsourced water-savings line on a page about cooling water is the fifth.
+- An unheated tunnel can still overheat.
+- Check temperature several times a day, or automate it (Penn State). One morning reading is not enough.
+- Sealing a tunnel for warmth invites humidity diseases.
+- Plan a water budget before installing pad-and-fan cooling in a dry climate (Sabeh et al.; CEAC).
 
 ## What to do with the usual questions
 
@@ -64,10 +67,6 @@ Equating “unheated” with “cannot overheat” is the first. Checking the te
 4. University of Arizona Controlled Environment Agriculture Center, Chapter 10, “Fertigation Systems and Nutrient Solutions.” https://ceac.arizona.edu/sites/default/files/Ch10.pdf
 5. ATTRA, National Center for Appropriate Technology, “Season Extension Techniques for Market Gardeners.” Updated February 2026. https://www.ncat.org/wp-content/uploads/2026/03/season-extension-techniques-for-market-gardeners.pdf
 
-## A situation like this
-
-A weekday forecast that looked mild, sides left down, a March sun, and a 120°F lesson. The crop did not need a better fan brochure. It needed the sides moved before noon.
-
 ## Also in this section
 
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — what the structure is, including the NRCS high-tunnel practice definition from the opened 2015 Overview.
@@ -77,7 +76,7 @@ A weekday forecast that looked mild, sides left down, a March sun, and a 120°F 
 - [Daily light integral for indoor and greenhouse greens](/guides/indoor-lighting-dli) — mid-winter light as a measured daily total, not only as a thermostat job.
 - [Pollinating tomatoes in greenhouses and high tunnels](/guides/greenhouse-pollination) — temperature bands that can abort flowers even when they are being jostled.
 
-Getting ready for the next season? Browse [season-extension and greenhouse supplies](/products?category=kits-collections) and [seeds and starting supplies](/products?category=seeds-supplies), or map sun arcs on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to go read the temperature inside the structure, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

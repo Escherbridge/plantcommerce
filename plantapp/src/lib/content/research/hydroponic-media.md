@@ -26,7 +26,7 @@ Florida's water-and-nutrient guide, by Hochmuth, Parkell, Laughlin, and Rider, o
 
 Penn State Extension’s hydroponics nutrition article (updated 2 February 2026) includes aggregate culture — sand, gravel, coir — under hydroponics defined as growing without soil. “Soilless mix” and “hydroponics” are not opposites. Oklahoma State's hydroponics guide lists common substrates: “perlite, vermiculite, rock wool, expanded clay, coconut coir, wooden fiber or a mixture of substrates like perlite and coconut coir.” That is a list of what is used, not a performance ranking.
 
-FAO's 2014 aquaponics manual recommends volcanic gravel, 8–20 mm, washed of dust, as the popular medium for aquaponic media beds, “where available.” That belongs as a pointer to [aquaponic system types](/guides/aquaponic-system-types), labeled aquaponic, not as a hydroponic fertilizer-bench default.
+FAO's 2014 aquaponics manual recommends volcanic gravel, 8–20 mm, washed of dust, as the popular medium for aquaponic media beds, “where available.” That belongs as a pointer to [aquaponic system types](/guides/aquaponic-system-types), for aquaponics, not as a hydroponic fertilizer-bench default.
 
 Cornell and Kentucky lettuce nurseries, on the [seed-starting](/guides/soilless-seed-starting) sibling, use 1-inch rockwool or bonded plugs because those plugs keep their shape in water. Disposal and cost, from UF’s Florida note, still apply at production scale.
 
@@ -38,7 +38,11 @@ The physical jobs of a medium are support, drainage, a place for a dripper, and 
 
 ## Common mistakes
 
-Inventing water-holding percentages the bulletin does not print, especially a coco-versus-rockwool comparison, is the first. Treating Florida's water-and-nutrient guide’s three-gallon-bag reference as a universal law for every container is the second. Putting a peat-heavy potting mix into a thin-film or raft system it will fall apart in is the third (Kentucky: bonded plugs for water culture). Never measuring leachate because “the bag looks wet” is the fourth. Treating FAO volcanic gravel as a hydroponic tomato-slab recommendation is the fifth.
+- Official bulletins do not print water-holding percentages for coco versus rockwool. Do not quote one.
+- Florida's three-gallon-bag reference is not a law for every container.
+- A peat-heavy potting mix falls apart in a thin-film or raft system. Kentucky uses bonded plugs for water culture.
+- Measure leachate. A bag that looks wet tells you little.
+- FAO's volcanic gravel is for aquaponic media beds, not a hydroponic tomato-slab recommendation.
 
 ## What to do with the usual questions
 
@@ -54,11 +58,7 @@ Inventing water-holding percentages the bulletin does not print, especially a co
 2. Hochmuth, Robert C.; Natalie B. Parkell; Wanda L. Laughlin; and Sean C. Rider. “Water and Nutrient Management Guidelines for Greenhouse Hydroponic Vegetable Production in Florida.” UF/IFAS HS1274. Original December 2015; reviewed April 2025. https://ask.ifas.ufl.edu/publication/HS1274/pdf
 3. Sánchez, Elsa. “Hydroponics Systems and Principles Of Plant Nutrition: Essential Nutrients, Function, Deficiency, and Excess.” Penn State Extension, updated 2 February 2026. https://extension.psu.edu/hydroponics-systems-and-principles-of-plant-nutrition-essential-nutrients-function-deficiency-and-excess
 4. Singh, Hardeep, and Bruce Dunn. Oklahoma Cooperative Extension HLA-6722. https://extension.okstate.edu/fact-sheets/print-publications/hla/hydroponics-hla-6722.pdf
-5. Somerville et al. FAO Fisheries and Aquaculture Technical Paper No. 589, 2014, media-bed section, labeled aquaponic only. https://www.fao.org/4/i4021e/i4021e.pdf
-
-## A situation like this
-
-A bag of fluffy “potting mix” dropped into an NFT channel because it was on sale, then clogged emitters and a muddy film. Official pages already separated media culture from NFT.
+5. Somerville et al. FAO Fisheries and Aquaculture Technical Paper No. 589, 2014, media-bed section, aquaponic use only. https://www.fao.org/4/i4021e/i4021e.pdf
 
 ## Also in this section
 
@@ -68,7 +68,7 @@ A bag of fluffy “potting mix” dropped into an NFT channel because it was on 
 - [Nutrient film technique: slope, flow, and channel length](/guides/nutrient-film-technique) — the no-bag option, which fails if it becomes a puddle of mix.
 - [Aquaponic system types](/guides/aquaponic-system-types) — FAO’s volcanic gravel, in a fish loop, not as a tomato-slab default.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to test the water-holding of the actual container, and to measure leachate, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

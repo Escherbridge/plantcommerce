@@ -20,15 +20,15 @@ lastReviewed: 2026-11-10
 
 Plastic hides the soil. Official raised-bed and high-tunnel pages already treat drip or soaker lines as the default, and they already say you schedule from soil moisture under the plastic — not from a sprinkler habit, and not from a guess. This is a soil-and-tunnel drip page, not a redo of [drip and Dutch-bucket hydroponics](/guides/drip-dutch-bucket).
 
-## Raised beds, labeled USU
+## Raised beds (USU)
 
 Utah State University Extension, “Raised Bed Gardening,” February 2012, by Rick Heflebower, Katie Wagner, JayDee Gunnell, and JoDeane Condrat: “A raised bed garden must be irrigated. Drip irrigation is a simple and efficient method that is perfectly suited for this method.” Raised-bed soils “warm more quickly in the spring, allowing for earlier planting. However, higher soil temperatures will increase evaporative moisture loss, requiring more frequent irrigation during the hot summer months.” “Irrigation of raised beds is most efficient when using some form of ‘drip’ or ‘trickle’ irrigation. Irrigation can be accomplished with a simple soaker hose wound throughout the box or a more sophisticated system using drip tubing controlled by a timer.” “Sprinkler irrigation is an additional option; however, sprinkler heads are not as water efficient and they water outside the planting box.” Ensure a water source and that water “freely drains through the soil, away from the plant rooting zone.” The publication points to a USU fact sheet, “Designing a Basic PVC Home Garden Drip Irrigation System,” for installation. Refer directly to USU Extension's PVC drip guide for pipe sizing diagrams. Width, depth, and fill still belong on the [raised beds](/guides/raised-beds) guide.
 
-## Tunnels, labeled Penn State
+## Tunnels (Penn State)
 
 Penn State Extension, “High Tunnel Production,” updated 13 March 2023: horticultural crops in tunnels “are produced more efficiently on raised beds with plastic mulch and drip irrigation.” Drip tape is “generally placed two inches deep and can be set either in the center or just off center, depending on the crop.” Tomatoes: tape on one side of the bed, a single row down the middle. Peppers: tape in the middle, two rows set diagonally. Greens and cut flowers “may require a second line of drip tape due to higher planting densities.” After transplanting through plastic, “monitor soil moisture levels underneath the plastic mulch with a tensiometer or irrometer, and maintain soil moisture levels by using drip irrigation.” Rain exclusion plus drip and mulch “greatly reduces weeds and diseases.” Additional nutrients can be “injected through the drip irrigation tape” based on tissue sampling. That is a commercial-tunnel practice; The structure itself is on the [high tunnels](/guides/high-tunnels-hoop-houses) guide.
 
-## The water itself, labeled UMN
+## The water itself (UMN)
 
 University of Minnesota Extension, “Soil health and nutrient management in high tunnels,” reviewed 2026: test irrigation water “at least once” for pH and alkalinity, and “test for nitrate in your water regularly.” An example arithmetic for a nitrate credit is printed: N credit in lb/acre per inch of water = nitrate-N in ppm × 0.225 × inches applied. That is UMN’s formula and example, not Treasure Valley well chemistry, and it is not copied onto an untested Intermountain well. Salts can build up in a tunnel “from over-application of inputs, use of irrigation water with high alkalinity, and fertigation.” Soils with more organic matter and clay “allow moisture to move away from the drip irrigation emitters.” Fertigation is common in tunnel drip systems; nitrogen and potassium are the nutrients most often injected. Penn State and UMN describe injection through drip in commercial tunnels, based on tests. pH, alkalinity, and source-water testing in more detail live on the [source-water](/guides/source-water-testing) guide.
 
@@ -36,7 +36,11 @@ Utah State University Extension, “Irrigation System Maintenance,” July 2021,
 
 ## Common mistakes
 
-Sprinkling a narrow box and watering the path is the first (USU). Guessing at moisture on top of the plastic is the second (Penn State: measure underneath). One drip line for a dense greens bed that the production guide says may need two is the third. Copying a Minnesota nitrate credit onto an untested Intermountain well is the fourth. Never draining the system before a freeze is the fifth (USU maintenance).
+- Water the bed, not the path (USU).
+- Do not guess at moisture on top of the plastic; measure underneath (Penn State).
+- A dense greens bed may need two drip lines, not one, per the production guide.
+- A Minnesota nitrate credit does not carry over to an untested Intermountain well.
+- Drain the system before a freeze (USU maintenance).
 
 ## What to do with the usual questions
 
@@ -53,10 +57,6 @@ Sprinkling a narrow box and watering the path is the first (USU). Guessing at mo
 3. University of Minnesota Extension. “Soil health and nutrient management in high tunnels.” Reviewed 2026. https://extension.umn.edu/agriculture/specialty-crops/soil-health-and-nutrient-management-in-high-tunnels
 4. Schaible, Candace; Kelly Kopp; and Jennie Hoover. “Irrigation System Maintenance.” Utah State University Extension, July 2021. https://extension.usu.edu/yardandgarden/research/irrigation-system-maintenance/
 
-## A situation like this
-
-A perfectly dry-looking plastic bed, plants wilting, never a soil-moisture check, then a long sprinkler shower over the aisle. Official pages already preferred drip and a tensiometer.
-
 ## Also in this section
 
 - [Raised beds: width, depth, and soil](/guides/raised-beds) — the box that still has to drain, and that dries faster than the ground.
@@ -66,7 +66,7 @@ A perfectly dry-looking plastic bed, plants wilting, never a soil-moisture check
 - [Drip and Dutch-bucket hydroponics](/guides/drip-dutch-bucket) — a different system: soilless media, with a leachate rule, not a soil bed.
 - [Harvesting rainwater for garden irrigation](/guides/rainwater-irrigation-quality) — if the source is a roof, keep that water on the soil, not on the leaf.
 
-Outfitting your beds or drip lines? Browse [starter kits and bed hardware](/products?category=kits-collections) and [seeds and soil supplies](/products?category=seeds-supplies), or lay out your yard on [PlantGeo](https://plantgeo.aevani.com). Explore more seasonal notes in our free [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products?category=kits-collections) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to put drip or a soaker in the bed, and to measure moisture under the mulch, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

@@ -44,7 +44,7 @@ Trees can cut the direct cold effect by 50 percent or more and reduce wind veloc
 
 USDA NRCS field offices can confirm local tree-and-forage spacing specs and conservation practice details for your watershed.
 
-Planning tree rows and grazing alleys? Browse [silvopasture forage mixes and tree protection gear](/products/silvopasture), inspect parcel slopes and shade lines on [PlantGeo](https://plantgeo.aevani.com) (starting with the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county)), and read more in the [Learn](/learn) hub. Makers and nurseries can apply at [Sell on Aevani](https://aevani.com/sell) for a flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com) (the [Ada County sample plan](https://plantgeo.aevani.com/plan/sample-ada-county) shows how site geometry comes together). The [product catalogue](/products/silvopasture) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 ## Sources
 
@@ -57,10 +57,6 @@ Planning tree rows and grazing alleys? Browse [silvopasture forage mixes and tre
 7. NOAA NCEI, U.S. Climate Normals 1991–2020, Boise Air Terminal (USW00024131). https://www.ncei.noaa.gov/access/services/data/v1?dataset=normals-monthly-1991-2020&format=pdf&stations=USW00024131
 8. USDA PHZM, “How to Use the Maps” (zones are 1991–2020 averages, not records; other factors include wind, soil, moisture). https://planthardiness.ars.usda.gov/pages/how-to-use-the-maps
 
-
-## A situation like this
-
-A five-acre foothills parcel in zone 6b (ZIP 83716) adds a shade paddock for summer days that officially reach 90°F more than fifty times a year, then discovers forage thinning ten years later — the exact problem the Forest Service agroforestry note describes. Shade helped the animals. Too much shade eventually taxed the forage. Someone has to thin.
 
 ## Also in this section
 

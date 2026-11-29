@@ -20,7 +20,7 @@ lastReviewed: 2026-11-10
 
 A guild is a seating chart for plants, not a force field. Official pages already defined it as a longer-term, layered planting around a main crop, usually a tree. Think of a plant guild as an intentional perennial neighborhood—canopy tree, deep-rooted nutrient miners, groundcovers, and pollinator herbs sharing space cleanly. For layered food-forest basics, see the companion [temperate food forest](/guides/temperate-food-forest) guide.
 
-## What a guild is, labeled by source
+## What a guild is
 
 Kansas State University horticulture newsletter, “Permaculture Planting Guilds,” May 20, 2024, by Cynthia Domenghini, Horticulture Extension Specialist: “A plant guild is a method of growing plants in groups that mimic natural habitats. The diversity of plant material and their roles in the guild support plant health while minimizing the human impact.” “There are similarities between planting guilds and companion planting, but guilds are typically a longer-term design composed of perennials throughout the landscape. Plants work together at different heights (layers) within the landscape and assume roles naturally including: providing mulch, fertilizing, pest control, attracting pollinators, and other functions dependent on plant variety.” “Plant guilds are an opposing technique to monoculture which relies more heavily on human input to overcome problems such as diseases and pests.” “Pest control” is a role the newsletter names, not a proven outcome. Expect thoughtful layering to cut maintenance gradually rather than eliminating insect scouting overnight.
 
@@ -32,11 +32,14 @@ Kansas State’s printed examples — false indigo (*Baptisia australis*) and cl
 
 ## Common mistakes
 
-Treating a two-page newsletter as a production manual is the first. Hearing “pest control” as a guarantee is the second. Copying example species into another climate, or planting NCSU’s crown vetch without a local invasives check, is the third. Importing a non-extension e-booklet because Kansas State linked it is the fourth. Rewriting the food-forest sibling as this page is the fifth.
+- A two-page newsletter is not a production manual.
+- "Pest control" is not a guarantee.
+- Do not copy example species into another climate, and check local invasives before planting NCSU's crown vetch.
+- Kansas State links an e-booklet that is not extension material; do not treat it as such.
 
 ## What to do with the usual questions
 
-**What is a plant guild, and how does it differ from companion planting?** Official distinction, labeled Kansas State: a similar idea, but guilds are typically a longer-term perennial design in layers.
+**What is a plant guild, and how does it differ from companion planting?** Kansas State’s distinction: a similar idea, but guilds are typically a longer-term perennial design in layers.
 
 **Will a guild control pests?** The newsletter names pest control as one possible plant role. It does not publish a trial.
 
@@ -44,14 +47,8 @@ Treating a two-page newsletter as a production manual is the first. Hearing “p
 
 ## Sources
 
-The official record is two short extension pieces, and the page is written that way on purpose.
-
 1. Domenghini, Cynthia. “Permaculture Planting Guilds.” Kansas State University horticulture newsletter, May 20, 2024. https://hnr.k-state.edu/extension/horticulture-resource-center/horticulture-newsletter/documents/2024/may2024/Permaculture%20Planting%20Guilds.pdf
 2. Piner, Abbey. “Permaculture Design.” Appendix G, NC State Extension Gardener Handbook, 1 February 2022 (AG-831). https://content.ces.ncsu.edu/extension-gardener-handbook/appendix-g-permaculture-design
-
-## A situation like this
-
-A copied seven-layer stack, mint through the strawberries, no water plan. Kansas State already said match water needs.
 
 ## Also in this section
 
@@ -59,7 +56,7 @@ A copied seven-layer stack, mint through the strawberries, no water plan. Kansas
 - [No-dig beds and sheet mulching](/guides/no-dig-sheet-mulch) — site preparation if you are starting from lawn or compacted ground.
 - [Integrated pest management in outdoor beds and containers](/guides/outdoor-bed-ipm) — walking the bed, not treating a guild as a spray substitute.
 
-Mapping multi-story plantings? Browse [agroforestry trees, guilds, and mulch supplies](/products/agroforestry), sketch canopy shade on [PlantGeo](https://plantgeo.aevani.com), and explore the [Learn](/learn) hub. If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map your site on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/agroforestry) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to start at the center with a main crop, match water needs, and check local extension before copying an example species, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

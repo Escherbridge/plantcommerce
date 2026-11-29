@@ -61,11 +61,16 @@ In soilless media, Florida's water-and-nutrient guide says leachate EC "should n
 
 **Mix and set EC, then adjust pH.** That order is Oklahoma State's rule, and it is the one people skip when they chase a pH reading in an unfinished recipe. Once EC is in the crop's published band, or in the lower part of Florida's 1.5–3.5 dS/m delivered range on a young crop, then bring pH into the crop's published band.
 
-**Top up and interpret drift, without inventing a house schedule for reservoir changes.** Rather than dumping reservoirs on a rigid calendar, track daily EC and pH movement to spot salt concentration or nutrient uptake. EC rising often means water is leaving faster than salts; EC falling often means the opposite. If pH keeps climbing, alkalinity is a usual suspect (Oklahoma State's >75 ppm flag), and a single source-water pH reading is not a complete test.
+**Top up and interpret drift, without a fixed schedule for reservoir changes.** Rather than dumping reservoirs on a rigid calendar, track daily EC and pH movement to spot salt concentration or nutrient uptake. EC rising often means water is leaving faster than salts; EC falling often means the opposite. If pH keeps climbing, alkalinity is a usual suspect (Oklahoma State's >75 ppm flag), and a single source-water pH reading is not a complete test.
 
 ## Common mistakes
 
-Adjusting pH before EC is in range is the first one, because it treats the symptom of an unfinished mix as the whole problem. The second is treating Oklahoma State's lettuce column, Oklahoma State's general solution target, Florida's tomato 5.8–6.2, and Cornell's 5.6–6 as if they were one number. Ignoring alkalinity is the third. Using "the plant looks fine" in place of a calibrated meter is the fourth; official fact sheets assume daily readings. The fifth is flushing media with water for a long stretch after a high leachate EC, instead of the short flush-then-resume sequence Florida describes. Skip generic "90% less water" or "30–50% faster growth" shortcuts and steer the reservoir from daily EC and pH readings.
+- Get EC into range before adjusting pH. Adjusting pH first treats the symptom of an unfinished mix.
+- Oklahoma State's lettuce column, Oklahoma State's general solution target, Florida's tomato 5.8–6.2, and Cornell's 5.6–6 are different numbers. Use the one for your crop and source.
+- Check alkalinity.
+- Use a calibrated meter, not how the plant looks. Official fact sheets assume daily readings.
+- After a high leachate EC, do the short flush-then-resume sequence Florida describes, not a long flush with water.
+- Steer the reservoir from daily EC and pH readings, not from generic "90% less water" or "30–50% faster growth" claims.
 
 ## The usual questions
 
@@ -81,11 +86,6 @@ Adjusting pH before EC is in range is the first one, because it treats the sympt
 4. Penn State Extension, “Hydroponics Systems and Principles Of Plant Nutrition: Essential Nutrients, Function, Deficiency, and Excess,” updated 2 February 2026. https://extension.psu.edu/hydroponics-systems-and-principles-of-plant-nutrition-essential-nutrients-function-deficiency-and-excess
 5. Cornell University Controlled Environment Agriculture Program, *Hydroponic Lettuce Handbook*, © 2013. https://cpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/8/8824/files/2019/06/Cornell-CEA-Lettuce-Handbook-.pdf
 
-A public r/Hydroponics FAQ thread was opened as evidence of the questions growers actually ask (“What EC should I maintain?” / “What pH should I maintain?”), not as a source of ranges: https://www.reddit.com/r/Hydroponics/comments/4kbxcz/some_frequently_asked_questions_about_hydroponics/
-
-## A situation like this
-
-A first reservoir is mixed “to the cap on the bottle,” never tested for source-water alkalinity, and then pH is chased up and down before EC has settled. The plant is asked to report a problem the meters were supposed to catch that morning.
 
 ## Also in this section
 
@@ -98,7 +98,7 @@ Related notes: [Understanding soil health](/guides/understanding-soil-health), [
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — official crop rows, not a blended house average.
 - [Hydroponic nutrient disorders: check pH and EC first](/guides/hydroponic-nutrient-disorders) — deficiency patterns come after the meter.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to measure the source water, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

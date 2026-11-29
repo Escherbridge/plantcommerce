@@ -18,13 +18,13 @@ lastReviewed: 2026-11-10
 
 # Daily light integral for indoor and greenhouse greens
 
-A day of light is a total, not a moment, and a wattage sticker is not a measurement. Official greenhouse pages already define daily light integral as the day’s total of photosynthetic light, and they already published lettuce targets. Those targets are not identical, and this page prints them labeled rather than averaging them into a house number. Look at total daily light at canopy height rather than chasing marketing wattage labels.
+A day of light is a total, not a moment, and a wattage sticker is not a measurement. Official greenhouse pages already define daily light integral as the day’s total of photosynthetic light, and they already published lettuce targets. Those targets are not identical, and they are listed by source below rather than averaged. Look at total daily light at canopy height rather than chasing marketing wattage labels.
 
-## What DLI is, labeled Purdue
+## What DLI is (Purdue)
 
 Purdue Extension's lighting guide (HO-238-W), “Measuring Daily Light Integral in a Greenhouse,” Ariana P. Torres and Roberto G. Lopez. Photosynthetically active radiation (PAR) is light from 400 to 700 nm. Instantaneous horticultural measurements are in µmol·m⁻²·s⁻¹. Foot-candles and lux are instantaneous and “photometric” — “focused on people and not appropriate for indicating plant photosynthesis.” “Daily light integral (DLI) is the amount of PAR received each day as a function of light intensity (instantaneous light: μmol·m⁻²·s⁻¹) and duration (day). It is expressed as moles of light (mol) per square meter (m⁻²) per day (d⁻¹), or: mol·m⁻²·d⁻¹ (moles per day).” DLI inside a greenhouse depends on structure, season, cloud cover, day length, shading, and obstructions such as hanging baskets. Supplemental lighting can raise the day’s total; shade curtains and whitewash can reduce it. A figure in that publication is a monthly outdoor DLI map after Korczynski, Logan, and Faust 2002. That map’s year is 2002. It is not a 2023 Intermountain measurement. Virginia Tech, below, cites Faust and Logan (2018) for later monthly U.S. DLI maps; prefer that later citation over treating Purdue’s 2002 figure as the current map.
 
-## Lettuce targets, labeled and not averaged
+## Lettuce targets, by source, not averaged
 
 University of Kentucky's 2025 lettuce systems guide, hydroponic lettuce: “Lettuce is a cool season crop and the air temperature for hydroponic lettuce production should not exceed 75 °F (24 °C) during the day and 65 °F (18 °C) at night, with an optimal daily light integral (DLI) of 12-17 mol/m²/day.” “The minimum DLI requirement for lettuce ranges from approximately 6.5 to 9.7 mol/m²/day. However, growing lettuce under low light and temperature conditions will extend the time from planting to harvest.” A figure in that bulletin plots ambient and estimated inside-greenhouse DLI in Kentucky from Mesonet stations, 2021–2024, “assuming a 50% light transmission rate,” and notes that “for many Kentucky farms, winter lettuce production is possible with little to no supplemental lighting.” That winter remark is a Kentucky figure with a 50% transmission assumption, not a Boise greenhouse forecast. Use a light meter or quantum sensor; “lower-cost light sensors (usually measured in W/m² or lux) can be used with spectral conversion factors.” Seedling instantaneous targets already used in the [seed-starting](/guides/soilless-seed-starting) guide — about 50 µmol/m²/s to start germination, then 200–300 µmol/m²/s as seedlings develop — are instantaneous readings, not DLI.
 
@@ -36,11 +36,15 @@ Cornell CEA’s *Hydroponic Lettuce Handbook* (2013) already specifies instantan
 
 ## Common mistakes
 
-Buying lights by watts or foot-candles is the first. Averaging UKY’s 12–17 and Virginia Tech’s “about 17” into a fake house target, or treating the minimum 6.5–9.7 as “optimal,” is the second. Copying Kentucky’s winter “little supplemental light” into a Treasure Valley garage is the third. Turning Virginia Tech’s 1% / 1% rule of thumb into a guarantee is the fourth. Inventing a photoperiod or watt-per-square-foot chart is the fifth.
+- Do not buy lights by watts or foot-candles.
+- UKY's 12–17 and Virginia Tech's "about 17" are different sources. Do not average them, and do not treat the 6.5–9.7 minimum as optimal.
+- Kentucky's winter "little supplemental light" does not carry over to a Treasure Valley garage.
+- Virginia Tech's 1% / 1% rule of thumb is not a guarantee.
+- The official pages do not print a photoperiod or watt-per-square-foot chart.
 
 ## What to do with the usual questions
 
-**What is DLI, and how much light do indoor greens need?** Official answer: measure the day’s PAR total. Official lettuce bands above, labeled by source.
+**What is DLI, and how much light do indoor greens need?** Official answer: measure the day’s PAR total. Official lettuce bands above.
 
 **Can I use a cheap lux meter?** Kentucky says lower-cost sensors in W/m² or lux can be used with spectral conversion factors. Purdue: lux and foot-candles are not, by themselves, the right photosynthetic unit.
 
@@ -53,10 +57,6 @@ Buying lights by watts or foot-candles is the first. Averaging UKY’s 12–17 a
 3. Latimer, Vallotton, Sperry, Mullins, and Scoggins. *Hydroponic Production of Edible Crops: Management Basics.* Virginia Cooperative Extension SPES-462NP, 2023. https://ext.vt.edu/content/dam/pubs_ext_vt_edu/spes/spes-462/SPES-462.pdf
 4. Cornell CEA Program. *Hydroponic Lettuce Handbook.* 2013, for the nursery PAR and photoperiod already cited in [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting). https://cpb-us-e1.wpmucdn.com/blogs.cornell.edu/dist/8/8824/files/2019/06/Cornell-CEA-Lettuce-Handbook-.pdf
 
-## A situation like this
-
-A closet crop, a shop-light chosen by watts, no quantum sensor, leggy winter lettuce. Official pages already said instantaneous human-eye units are the wrong tool.
-
 ## Also in this section
 
 - [Starting seeds and transplants for soilless systems](/guides/soilless-seed-starting) — Cornell and Kentucky nursery light, as instantaneous PAR, not as DLI.
@@ -64,9 +64,9 @@ A closet crop, a shop-light chosen by watts, no quantum sensor, leggy winter let
 - [Hydroponics in the Intermountain West](/guides/hydroponics-intermountain) — the climate a closed loop still has to live in.
 - [Vertical hydroponic growing: density and light](/guides/vertical-growing) — why adding tiers can shade the lower plants, without a lighting recipe.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
-The useful next step is to measure the day’s PAR total inside the structure, against a labeled lettuce band, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
+The useful next step is to measure the day’s PAR total inside the structure, against the lettuce band for your source, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
 Author: Escherbridge. Last reviewed: 2026-11-10, America/Denver.
 

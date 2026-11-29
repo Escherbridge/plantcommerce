@@ -24,7 +24,7 @@ Oklahoma State's hydroponics guide tells growers to test source water “for pH,
 
 University of Kentucky's 2025 lettuce systems guide recommends a comprehensive water analysis “prior to developing a nutrient management plan,” covering pH, EC, alkalinity, hardness, macro- and micronutrients, and potentially harmful ions. “In Kentucky, source water is typically alkaline and exhibits a high pH over 7.0, which can interfere with nutrient availability. Therefore, acidification, most commonly with phosphoric, nitric, or sulfuric acid, is often necessary to lower the pH of the irrigation water to the optimal range of 5.5 to 6.0 for nutrient uptake in hydroponic systems for lettuce.” “While pH reflects how acidic or basic the solution is, alkalinity measures the water’s buffering capacity, or its resistance to pH change, and the two should not be confused. Maintaining an alkalinity around 80 ppm (as calcium carbonate) is generally recommended because it provides enough buffering to keep the nutrient solution stable while still allowing growers to adjust pH effectively.” The Kentucky typic and the 5.5–6.0 lettuce target are Kentucky and lettuce, not a universal Intermountain prescription. An exact recipe “must be developed based on the specific test results of the source water.”
 
-Cornell's 2013 lettuce handbook subtracts source-water EC from the target. The handbook’s lettuce target in the extension guides is 1,150–1,250 µS/cm **above source water**, with pH 5.6–6 in that recipe. Always label it as Cornell’s lettuce program, not a universal crop EC. 1 dS/m equals 1 mS/cm; the unit warning also lives on the [EC and pH](/guides/hydroponic-ec-ph-nutrients) sibling.
+Cornell's 2013 lettuce handbook subtracts source-water EC from the target. The handbook’s lettuce target in the extension guides is 1,150–1,250 µS/cm **above source water**, with pH 5.6–6 in that recipe. It is Cornell’s lettuce target, not a universal crop EC. 1 dS/m equals 1 mS/cm; the unit warning also lives on the [EC and pH](/guides/hydroponic-ec-ph-nutrients) sibling.
 
 Florida's tomato nutrient guide, revised in December 2024, tells tomato growers to test well water for pH, carbonates, sulfur, magnesium, calcium, and iron. Most Florida well water in that publication has pH greater than 6.5. That is Florida chemistry. Florida's water-and-nutrient guide (reviewed April 2025) likewise notes that “most Florida irrigation water has an EC of 0.5 or less (dS m⁻¹)” and warns Florida growers not to copy cooler, northern recipes. The converse also holds: a Florida recipe is not automatically an Intermountain one. The [drip and Dutch-bucket](/guides/drip-dutch-bucket) guide uses those leachate rules in context.
 
@@ -40,7 +40,12 @@ When a recipe is written “above source,” as Cornell’s lettuce target is, s
 
 ## Common mistakes
 
-Confusing pH with alkalinity is the first (Kentucky). Treating Florida or Kentucky typics as local water is the second. Ignoring source-water EC when aiming at a Cornell-style “above source” target is the third. In a tunnel: heavy compost, then wondering why year-four plants look deficient, is the fourth (Minnesota). Acidifying without a test, or with a product not meant for irrigation, is the fifth. Inverting the millisiemens and microsiemens conversion is the sixth.
+- pH is not alkalinity (Kentucky).
+- Florida and Kentucky typical values are not your local water.
+- If a recipe is "above source" as Cornell's is, account for your source-water EC.
+- In a tunnel, heavy compost can leave year-four plants looking deficient (Minnesota).
+- Test before acidifying, and use a product meant for irrigation.
+- Convert millisiemens and microsiemens carefully; mixing them up is a thousandfold error.
 
 ## What to do with the usual questions
 
@@ -60,19 +65,15 @@ Confusing pH with alkalinity is the first (Kentucky). Treating Florida or Kentuc
 6. Hoidal, Natalie. “Should you acidify your high tunnel irrigation water?” University of Minnesota Extension, 15 June 2023. https://blog-fruit-vegetable-ipm.extension.umn.edu/2022/04/should-you-acidify-your-high-tunnel.html
 7. Sánchez, Elsa. “Hydroponics Systems and Principles Of Plant Nutrition…,” Penn State Extension, updated 2 February 2026. https://extension.psu.edu/hydroponics-systems-and-principles-of-plant-nutrition-essential-nutrients-function-deficiency-and-excess
 
-## A situation like this
-
-A tank mixed to a forum recipe, pH drifting up all week, never a water test, alkalinity undiscussed.
-
 ## Also in this section
 
 - [Hydroponic nutrients, EC, and pH](/guides/hydroponic-ec-ph-nutrients) — daily tank readings, after the source water is known.
 - [Choosing crops for a hydroponic system](/guides/hydroponic-crop-choice) — official crop EC and pH rows, which still assume you tested the water.
-- [Drip and Dutch-bucket hydroponics](/guides/drip-dutch-bucket) — Florida leachate rules, labeled Florida, and why a northern recipe is not automatic.
+- [Drip and Dutch-bucket hydroponics](/guides/drip-dutch-bucket) — Florida leachate rules, from Florida, and why a northern recipe is not automatic.
 - [High tunnels and hoop houses](/guides/high-tunnels-hoop-houses) — the structure that does not get rain leaching unless you take the plastic off.
 - [Harvesting rainwater for garden irrigation](/guides/rainwater-irrigation-quality) — a roof is a catchment, not a filter, and official pages still want that water on the soil, not on the leaf.
 
-Ready to set up or tune your bench? Browse [hydroponic systems, meters, and pumps](/products/hydroponics), find companion references in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/hydroponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to send a water sample before blaming the fertilizer, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 

@@ -22,9 +22,9 @@ The bacteria have to finish the job before the fish do.
 
 Cycling is the slow, measurable start-up of a nitrifying colony. FAO's 2014 aquaponics manual already defines when it is finished, and stocking fish to “feed the filter” makes them live through the ammonia and nitrite spike the process is designed to produce. People often want the tank to look busy before the bacteria have clocked in. The finish line is a test kit, not a decorated barrel. This page is about start-up only. Density, the pH compromise, and species belong in [small-scale aquaponics](/guides/small-scale-aquaponics) and the [fish-species](/guides/aquaponic-fish-species) guide.
 
-These numbers are FAO's 2014 aquaponics manual, unless labeled otherwise.
+These numbers are FAO's 2014 aquaponics manual, unless another source is named.
 
-System cycling is “the initial process of building a bacterial colony” in a new unit. “This takes 3–5 weeks; cycling is a slow process that requires patience.” Progress is measured by monitoring nitrogen levels. The paper’s complete-cycling band is “about 25–40 days,” and if the water temperature is cool, complete cycling may take longer.
+System cycling is “the initial process of building a bacterial colony” in a new unit. “This takes 3–5 weeks; cycling is a slow process that requires patience.” Progress is measured by monitoring nitrogen levels. The paper’s complete-cycling band is “about 25–40 days” in good conditions, and if the water is cool, complete cycling may take up to two months.
 
 Ammonia-oxidizing bacteria start forming a colony and oxidizing ammonia to nitrite “within 5–7 days after the first addition of ammonia.” After another 5–7 days, nitrite rises and attracts the bacteria that oxidize nitrite to nitrate. A figure in that chapter shows ammonia, nitrite, and nitrate trends “over the first 20–25 days of cycling.”
 
@@ -46,11 +46,16 @@ Layout choice still matters, and so does species. See [aquaponic system types](/
 
 ## Common mistakes
 
-Adding fish to create ammonia, then being surprised they are in a toxic spike FAO already warned about, is the first. Applying SRAC’s 3–5 mg/L RAS start-up dose to an aquaponic tank whose FAO target is 1–2 mg/litre is the second. Declaring the cycle “done” when nitrate appears, without waiting for ammonia and nitrite to fall, is the third. Using scented or detergent ammonia is the fourth. Never testing, or testing once, is the fifth. Stocking a full load on the first safe day ignores FAO’s instruction to start slowly and expect a smaller second spike.
+- Do not add fish first to make ammonia. The ammonia spike that follows can be toxic to them.
+- Do not apply SRAC's 3–5 mg/L RAS start-up dose to an aquaponic tank. FAO's target here is 1–2 mg/litre.
+- Do not call the cycle done when nitrate appears. Wait until ammonia and nitrite have fallen.
+- Do not use scented or detergent ammonia. Handle household ammonia in a ventilated space, never mix it with bleach or other cleaners, and keep it away from children and pets.
+- Test more than once. A single reading does not show the cycle.
+- Do not stock a full load on the first safe day. FAO says to start slowly and expect a smaller second spike.
 
 ## What to do with the usual questions
 
-**How do I cycle an aquaponic system?** FAO’s procedure: add a measured ammonia source, test every 2–3 days, wait until nitrate is rising and ammonia and nitrite are down, then stock slowly. 25–40 days is the paper’s complete-cycling band, longer in cool water.
+**How do I cycle an aquaponic system?** FAO’s procedure: add a measured ammonia source, test every 2–3 days, wait until nitrate is rising and ammonia and nitrite are down, then stock slowly. Normally 3 to 5 weeks; the paper’s complete-cycling band is 25–40 days in good conditions, up to two months in cool water.
 
 **When can I add fish?** FAO: only once ammonia and nitrite are below 1 mg/litre, and slowly.
 
@@ -62,17 +67,13 @@ Adding fish to create ammonia, then being surprised they are in a toxic spike FA
 2. University of Arizona Cooperative Extension, “Aquaponics Basics: How Fish, Plants, and Microbes Work Together.” https://www.extension.arizona.edu/publication/aquaponics-basics-how-fish-plants-and-microbes-work-together (extension publication).
 3. DeLong, Dennis P., and Thomas M. Losordo. “How to Start a Biofilter.” SRAC Publication No. 4502, February 2012. Cited for RAS chemistry only, not as aquaponic cycling targets. https://srac.msstate.edu/pdfs/Fact%20Sheets/4502%20How%20to%20Start%20a%20Biofilter.pdf
 
-## A situation like this
-
-A weekend stocking “so the tank looks finished,” no test kit, and a mid-cycle nitrite peak. The fish were asked to be the ammonia source and then to survive it.
-
 ## Also in this section
 
 - [Small-scale aquaponics](/guides/small-scale-aquaponics) — the water-quality compromise and the 20 kg / 1,000 L stocking cap.
 - [Aquaponic system types](/guides/aquaponic-system-types) — media beds, NFT, and deep-water culture, and which ones need a separate filter.
 - [Choosing aquaponic fish by species and temperature](/guides/aquaponic-fish-species) — the official temperature windows, including why tilapia is not a default winter fish.
 
-Building out your system? Browse [aquaponics tanks, siphons, and water-testing gear](/products/aquaponics), check sibling guides in the [Learn](/learn) hub, or plan your lot on [PlantGeo](https://plantgeo.aevani.com). If you build or breed equipment in this category, apply at [Sell on Aevani](/sell): one flat 8% commission with card processing included and zero listing, monthly, or ad fees.
+Find more in the [Learn](/learn) hub, or map structure placement on [PlantGeo](https://plantgeo.aevani.com). The [product catalogue](/products/aquaponics) is a preview and not yet open for purchase. Makers can [apply to sell on Aevani](/sell); the planned fee is a flat 8% of the item price.
 
 The useful next step is to test ammonia, nitrite, and nitrate, or to read the [guide index](/guides). If something on this page is wrong, [write to us](/contact).
 
