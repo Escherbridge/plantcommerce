@@ -173,13 +173,19 @@
 			<button class="platform-action-btn" type="submit">Run hold check</button>
 		</form>
 		<form method="POST" action="?/transfers">
-			<input type="hidden" name="expectedTotalMinor" value={data.sellerTransfers.totalMinor} />
+			{#each data.sellerTransfers.byCurrency as part (part.currency)}
+				<input type="hidden" name={`expected_${part.currency}`} value={part.totalMinor} />
+			{/each}
 			<button class="platform-action-btn" type="submit" disabled={data.sellerTransfers.count === 0}>
 				Approve and send {data.sellerTransfers.count} seller transfers ({data.sellerTransfers
 					.total})
 			</button>
 		</form>
 		<form method="POST" action="?/absorbDebt">
+			<label>
+				Total to write off ({data.absorbable})
+				<input name="confirmTotal" inputmode="decimal" autocomplete="off" required />
+			</label>
 			<button class="platform-action-btn" type="submit">
 				Write off debt older than {data.absorbDays} days
 			</button>

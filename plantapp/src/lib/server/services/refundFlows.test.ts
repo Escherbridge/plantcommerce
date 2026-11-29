@@ -97,6 +97,24 @@ describe.skipIf(!databaseUrl)('refund flows on Postgres', { timeout: 30_000 }, (
 		]);
 	});
 
+	it('a lost dispute on an order with tax and shipping charges the seller the WHOLE fee, once', async () => {
+		// Items $100 + shipping $10 + tax $8 = $118. The fee is not shrunk by the share of the total that is not items.
+		await sql`UPDATE "order" SET shipping_amount = '10.00', tax_amount = '8.00', total_amount = '118.00'`;
+		const lost = {
+			id: 'dp_1',
+			charge: 'ch_1',
+			amount: 11800,
+			status: 'lost',
+			reason: 'general',
+			balance_transactions: [{ fee: 1500 }, { fee: 1500 }]
+		};
+		await apply('charge.dispute.closed', lost, null);
+		await apply('charge.dispute.closed', lost, null);
+		const fees =
+			await sql`SELECT amount_delta_minor::int AS amount FROM seller_earning_event WHERE reason_code = 'dispute_fee'`;
+		expect(fees).toEqual([{ amount: 3000 }]);
+	});
+
 	it('a replayed refund event, even concurrently, claws back once', async () => {
 		await Promise.all([
 			apply('charge.refunded', refunded(2500), null),
@@ -464,6 +482,46 @@ describe.skipIf(!databaseUrl)('refund flows on Postgres', { timeout: 30_000 }, (
 
 			expect(await claw('e1')).toBeGreaterThan(0);
 			expect(await claw('e2')).toBe(0);
+		});
+
+		it('a full dispute on a two-seller order splits the whole fee between the sellers, to the cent', async () => {
+			await apply(
+				'charge.dispute.closed',
+				{
+					id: 'dp_1',
+					charge: 'ch_1',
+					amount: 10000,
+					status: 'lost',
+					reason: 'fraudulent',
+					balance_transactions: [{ fee: 1501 }, { fee: 1500 }]
+				},
+				null
+			);
+			const fees = await sql`SELECT earning_id, amount_delta_minor::int AS amount FROM seller_earning_event
+				WHERE reason_code = 'dispute_fee' ORDER BY earning_id`;
+			expect(fees.reduce((sum, row) => sum + row.amount, 0)).toBe(3001);
+			expect(fees).toEqual([
+				{ earning_id: 'e1', amount: 1801 },
+				{ earning_id: 'e2', amount: 1200 }
+			]);
+		});
+
+		it('a refund that could be one line or one unit of another waits, even when one seller owns every line', async () => {
+			// One seller: A $10 (qty 1) and B $14 (qty 2, $7 each); $5 shipping, already refunded; then $7 more.
+			await sql`DELETE FROM order_item`;
+			await sql`UPDATE "order" SET shipping_amount = '5.00', total_amount = '29.00', subtotal_amount = '24.00'`;
+			const [orderRow] = await sql`SELECT id FROM "order" LIMIT 1`;
+			const [sellerA] = await sql`SELECT id FROM seller WHERE user_id = 'u1'`;
+			await sql`INSERT INTO order_item (id, order_id, product_id, product_name, product_sku, quantity, unit_price, total_price, seller_id)
+				VALUES (1, ${orderRow.id}, 1, 'A', 'a', 1, '10.00', '10.00', ${sellerA.id}),
+				       (2, ${orderRow.id}, 1, 'B', 'b', 2, '7.00', '14.00', ${sellerA.id})`;
+			await apply('charge.refunded', refunded(500), null);
+			const core = await import('./refundAllocation');
+			expect(await core.listAllocationsNeedingAction()).toEqual([]);
+
+			await apply('charge.refunded', refunded(1200), null);
+
+			expect(await core.listAllocationsNeedingAction()).toMatchObject([{ unallocatedMinor: 700 }]);
 		});
 
 		it('does not spread a partial refund over every seller; it holds and waits for an allocation', async () => {

@@ -6,6 +6,7 @@ import {
 	absorbOldSellerDebt,
 	approveAffiliateBatch,
 	approveSellerTransfers,
+	previewSellerDebtAbsorption,
 	previewSellerTransfers,
 	runAffiliateBatch,
 	sellerDebtAbsorbDays
@@ -35,9 +36,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		sellerTransfers: {
 			count: sellerTransfers.count,
 			totalMinor: sellerTransfers.totalMinor,
-			total: formatMinor(sellerTransfers.totalMinor)
+			total: formatMinor(sellerTransfers.totalMinor),
+			byCurrency: sellerTransfers.byCurrency
 		},
 		absorbDays: sellerDebtAbsorbDays(env),
+		absorbable: formatMinor((await previewSellerDebtAbsorption(env)).absorbedMinor),
 		summary: null as string | null,
 		pending: formatMinor(consoleData.buckets.pendingMinor),
 		held: formatMinor(consoleData.buckets.heldMinor),
@@ -118,14 +121,19 @@ export const actions: Actions = {
 	// The total the admin was shown rides along; a changed total voids the approval (see approveSellerTransfers).
 	transfers: async ({ request, locals }) => {
 		const actor = requireAdminUser(locals.user);
-		const expectedTotalMinor = Number((await request.formData()).get('expectedTotalMinor'));
-		if (!Number.isSafeInteger(expectedTotalMinor) || expectedTotalMinor < 0) {
-			return fail(400, { summary: 'Reload the page and approve the total shown.' });
+		const expectedByCurrency: Record<string, number> = {};
+		for (const [name, value] of (await request.formData()).entries()) {
+			if (!name.startsWith('expected_')) continue;
+			const minor = Number(value);
+			if (!Number.isSafeInteger(minor) || minor < 0) {
+				return fail(400, { summary: 'Reload the page and approve the total shown.' });
+			}
+			expectedByCurrency[name.slice('expected_'.length)] = minor;
 		}
 		const ready = sellerTransferGate(env) === 'ready';
 		const result = await approveSellerTransfers(env, stripeIfReady(ready), {
 			approvedBy: actor.id,
-			expectedTotalMinor
+			expectedByCurrency
 		});
 		if (result.reason === 'needs_approval') {
 			return {
@@ -139,9 +147,21 @@ export const actions: Actions = {
 		if (result.skipped) return { summary: 'Seller transfers did not run.' };
 		return { summary: `Seller transfers created: ${result.transferred}.` };
 	},
-	absorbDebt: async ({ locals }) => {
-		requireAdminUser(locals.user);
-		const result = await absorbOldSellerDebt(env);
+	absorbDebt: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const expectedTotalMinor = dollarsToMinor(
+			String((await request.formData()).get('confirmTotal') ?? '')
+		);
+		if (expectedTotalMinor === null) {
+			return fail(400, { summary: 'Type the total to write off, in dollars, like 12.50.' });
+		}
+		const result = await absorbOldSellerDebt(env, { approvedBy: actor.id, expectedTotalMinor });
+		if (result.reason === 'needs_approval') {
+			return {
+				summary:
+					'The total to write off is different from the one typed, so nothing was written off. Check the total shown and try again.'
+			};
+		}
 		return {
 			summary: `Debt written off: ${formatMinor(result.absorbedMinor)} across ${result.sellers} seller${result.sellers === 1 ? '' : 's'}.`
 		};

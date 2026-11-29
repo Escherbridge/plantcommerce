@@ -2,7 +2,6 @@ import { and, asc, eq, ne } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { decimalToMinorUnits } from './checkoutDraft';
-import { proportionalShare } from './refundClawback';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { loadLineSellerUsers } from './affiliateSelfReferral';
 import { apportionMinor } from './sellerEarnings';
@@ -33,7 +32,9 @@ export function isAmbiguousRefund(input: {
 }): boolean {
 	if (input.refundedMinor >= input.orderTotalMinor) return false;
 	return (
-		new Set(input.sellerKeys).size > 1 || (input.shippingMinor ?? 0) > 0 || (input.taxMinor ?? 0) > 0
+		new Set(input.sellerKeys).size > 1 ||
+		(input.shippingMinor ?? 0) > 0 ||
+		(input.taxMinor ?? 0) > 0
 	);
 }
 
@@ -319,6 +320,44 @@ export function countSubsetWays(amounts: number[], target: number): number {
 }
 
 /**
+ * The lines (a line with quantity above one offers its units separately) that make `target`, or null unless exactly
+ * one selection does (subset-sum enumeration, bounded by the component cap).
+ */
+export function uniqueLineSelection(
+	lines: { itemId: number; remainingMinor: number; unitMinor: number; quantity: number }[],
+	target: number
+): { orderItemId: number; amountMinor: number }[] | null {
+	const components: { itemId: number; amountMinor: number }[] = [];
+	for (const line of lines) {
+		if (line.remainingMinor <= 0) continue;
+		if (line.unitMinor > 0) {
+			for (let unit = 0; unit < line.quantity; unit += 1) {
+				components.push({ itemId: line.itemId, amountMinor: line.unitMinor });
+			}
+		} else components.push({ itemId: line.itemId, amountMinor: line.remainingMinor });
+	}
+	if (components.length > SUBSET_COMPONENT_CAP) return null;
+	let found: number | null = null;
+	for (let mask = 1; mask < 1 << components.length; mask += 1) {
+		let sum = 0;
+		for (let index = 0; index < components.length; index += 1) {
+			if (mask & (1 << index)) sum += components[index].amountMinor;
+		}
+		if (sum !== target) continue;
+		if (found !== null) return null;
+		found = mask;
+	}
+	if (found === null) return null;
+	const byLine = new Map<number, number>();
+	components.forEach((component, index) => {
+		if (found! & (1 << index)) {
+			byLine.set(component.itemId, (byLine.get(component.itemId) ?? 0) + component.amountMinor);
+		}
+	});
+	return [...byLine].map(([orderItemId, amountMinor]) => ({ orderItemId, amountMinor }));
+}
+
+/**
  * Allocate a waiting REFUND without an admin only when its amount can only mean one thing: it equals exactly one
  * remaining part (tax, shipping, all items) or one remaining item line, and no combination of the remaining parts
  * (tax + shipping, ...) makes the same amount. A single-seller fallback to items applies only when no tax or
@@ -370,7 +409,9 @@ export async function autoAllocateUnambiguous(
 		item,
 		remainingMinor:
 			decimalToMinorUnits(item.totalPrice) -
-			earlier.filter((row) => row.orderItemId === item.id).reduce((sum, row) => sum + row.amountMinor, 0)
+			earlier
+				.filter((row) => row.orderItemId === item.id)
+				.reduce((sum, row) => sum + row.amountMinor, 0)
 	}));
 	const itemsRemaining = itemRemaining.reduce((sum, row) => sum + row.remainingMinor, 0);
 
@@ -378,7 +419,11 @@ export async function autoAllocateUnambiguous(
 	if (allocation.reasonCode === 'chargeback') return false;
 
 	// Candidates: each remaining part, and each remaining item line (when there is more than one line).
-	type Candidate = { kind: 'tax' | 'shipping' | 'items' | 'line'; amountMinor: number; itemId?: number };
+	type Candidate = {
+		kind: 'tax' | 'shipping' | 'items' | 'line';
+		amountMinor: number;
+		itemId?: number;
+	};
 	const candidates: Candidate[] = [
 		{ kind: 'tax', amountMinor: taxRemaining },
 		{ kind: 'shipping', amountMinor: shippingRemaining },
@@ -410,6 +455,7 @@ export async function autoAllocateUnambiguous(
 		countSubsetWays([taxRemaining, shippingRemaining, ...lineAmounts], waitingMinor) !== 1;
 	const singleSeller = new Set(items.map((item) => item.sellerId ?? 0)).size <= 1;
 	let chosen: Candidate | null = null;
+	let pickedLines: { orderItemId: number; amountMinor: number }[] | null = null;
 	if (matches.length === 1 && !combinationMatches && !ambiguousSingleMatch) chosen = matches[0];
 	else if (
 		matches.length === 0 &&
@@ -419,8 +465,24 @@ export async function autoAllocateUnambiguous(
 		shippingRemaining === 0 &&
 		waitingMinor <= itemsRemaining
 	) {
-		// Nothing but items is left that it could be, and one seller owns them all.
-		chosen = { kind: 'items', amountMinor: waitingMinor };
+		// One seller owns every line, but WHICH lines (or units) it was is only known when exactly one set makes the amount.
+		pickedLines =
+			liveLines.length === 1
+				? [{ orderItemId: liveLines[0].item.id, amountMinor: waitingMinor }]
+				: uniqueLineSelection(
+						itemRemaining.map((row) => ({
+							itemId: row.item.id,
+							remainingMinor: row.remainingMinor,
+							unitMinor:
+								row.item.quantity > 1 &&
+								row.remainingMinor === decimalToMinorUnits(row.item.totalPrice)
+									? decimalToMinorUnits(row.item.unitPrice)
+									: 0,
+							quantity: row.item.quantity
+						})),
+						waitingMinor
+					);
+		if (pickedLines) chosen = { kind: 'items', amountMinor: waitingMinor };
 	}
 	if (!chosen) return false;
 	const kind = chosen.kind;
@@ -428,6 +490,8 @@ export async function autoAllocateUnambiguous(
 	const lines: { orderItemId: number; amountMinor: number }[] = [];
 	if (kind === 'line') {
 		lines.push({ orderItemId: chosen.itemId as number, amountMinor: waitingMinor });
+	} else if (kind === 'items' && pickedLines) {
+		lines.push(...pickedLines);
 	} else if (kind === 'items') {
 		let left = waitingMinor;
 		for (const row of itemRemaining) {
@@ -517,7 +581,10 @@ async function sumAllocated(tx: any, orderId: number, part: 'shipping' | 'tax'):
 		.select({ amount: column })
 		.from(table.refundAllocation)
 		.where(
-			and(eq(table.refundAllocation.orderId, orderId), ne(table.refundAllocation.status, 'cancelled'))
+			and(
+				eq(table.refundAllocation.orderId, orderId),
+				ne(table.refundAllocation.status, 'cancelled')
+			)
 		);
 	return rows.reduce((sum, row) => sum + row.amount, 0);
 }
@@ -565,7 +632,9 @@ async function commissionBasis(
 		}))
 	);
 	const ownLine = new Set(
-		items.filter((_, index) => owners[index].sellerUserId === affiliate?.userId).map((item) => item.id)
+		items
+			.filter((_, index) => owners[index].sellerUserId === affiliate?.userId)
+			.map((item) => item.id)
 	);
 	const eligibleItemsMinor = items
 		.filter((item) => !ownLine.has(item.id))
@@ -769,6 +838,14 @@ export async function allocateInTransaction(
 		});
 		if (pending) pendingReversals.push(pending);
 	}
+	// The whole dispute fee is split over the sellers assigned here, by their assigned amounts (largest remainder).
+	const assignedEarnings = earnings.filter((earning: { sellerId: number }) =>
+		bySeller.get(earning.sellerId)
+	);
+	const feeParts = apportionMinor(
+		allocation.sellerPaysFee ? allocation.feeMinor : 0,
+		assignedEarnings.map((earning: { sellerId: number }) => bySeller.get(earning.sellerId) ?? 0)
+	);
 	for (const earning of earnings) {
 		const assignedMinor = bySeller.get(earning.sellerId);
 		if (!assignedMinor) continue;
@@ -777,19 +854,14 @@ export async function allocateInTransaction(
 			totalMinor: earning.lineTotalMinor,
 			orderTotalMinor,
 			// A refund allocation is a running total per seller; a dispute allocation happens once.
-			sourceKey: cumulative
-				? `alloc:${allocation.id}:${assignedMinor}`
-				: `alloc:${allocation.id}`,
+			sourceKey: cumulative ? `alloc:${allocation.id}:${assignedMinor}` : `alloc:${allocation.id}`,
 			objectId: `alloc:${allocation.id}`,
 			cumulative,
 			reasonCode,
 			itemsOnly: true,
 			feeMinor: 0,
 			sellerPaysFee: allocation.sellerPaysFee,
-			// The dispute fee follows the assignment: this seller's share of what was assigned in total.
-			feeForEarningMinor: allocation.sellerPaysFee
-				? proportionalShare(allocation.feeMinor, assignedMinor, allocation.refundedMinor)
-				: 0,
+			feeForEarningMinor: feeParts[assignedEarnings.indexOf(earning)],
 			client: input.client,
 			now
 		};
@@ -838,4 +910,3 @@ export async function allocateInTransaction(
 	await closeAllocationHold(tx, allocation.id, now);
 	return { ok: true };
 }
-

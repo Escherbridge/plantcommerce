@@ -231,7 +231,8 @@ async function resumablePayMinor(
 	return { maxPayMinor: earning.netMinor - reversedMinor - debtSettledMinor, debtSettledMinor };
 }
 
-export type SellerTransferApproval = { approvedBy: string };
+/** `earningIds` (always set on the admin path) limits a run to the earnings the admin was shown. */
+export type SellerTransferApproval = { approvedBy: string; earningIds?: Set<string> };
 
 /** Pay released seller earnings. Claim-then-send: a pending row under the idempotency key exists before Stripe is called. */
 export async function runSellerTransfers(
@@ -257,6 +258,7 @@ export async function runSellerTransfers(
 
 	let transferred = 0;
 	for (const earning of released) {
+		if (approval?.earningIds && !approval.earningIds.has(earning.earningId)) continue;
 		const idempotencyKey = `seller-transfer:${earning.earningId}`;
 		const now = new Date();
 
@@ -1124,6 +1126,8 @@ type SellerTransferPreview = {
 	count: number;
 	totalMinor: number;
 	byCurrency: { currency: string; totalMinor: number }[];
+	/** The earnings the approval covers; a run for an approval sends nothing outside this set. */
+	earningIds: string[];
 };
 
 /**
@@ -1149,12 +1153,20 @@ export async function previewSellerTransfers(): Promise<SellerTransferPreview> {
 		.from(table.sellerEarningEvent)
 		.innerJoin(table.sellerEarning, eq(table.sellerEarningEvent.earningId, table.sellerEarning.id))
 		.where(eq(table.sellerEarningEvent.eventType, 'released'));
-	const preview: SellerTransferPreview = { count: 0, totalMinor: 0, byCurrency: [] };
+	const preview: SellerTransferPreview = {
+		count: 0,
+		totalMinor: 0,
+		byCurrency: [],
+		earningIds: []
+	};
 	if (released.length === 0) return preview;
 	const sent = new Set(
 		(
 			await db
-				.select({ key: table.payoutTransfer.idempotencyKey })
+				.select({
+					key: table.payoutTransfer.idempotencyKey,
+					status: table.payoutTransfer.status
+				})
 				.from(table.payoutTransfer)
 				.where(
 					inArray(
@@ -1162,7 +1174,10 @@ export async function previewSellerTransfers(): Promise<SellerTransferPreview> {
 						released.map((row) => `seller-transfer:${row.earningId}`)
 					)
 				)
-		).map((row) => row.key)
+		)
+			// A `pending` row is a claim a run may resume, so it stays in the approved set; any other row is settled.
+			.filter((row) => row.status !== 'pending')
+			.map((row) => row.key)
 	);
 	const accounts = await db
 		.select({
@@ -1209,6 +1224,7 @@ export async function previewSellerTransfers(): Promise<SellerTransferPreview> {
 		if (sent.has(`seller-transfer:${row.earningId}`) || held.has(row.orderId)) continue;
 		if (!payable.has(row.sellerId) || !charged.has(row.orderId)) continue;
 		preview.count += 1;
+		preview.earningIds.push(row.earningId);
 		preview.totalMinor += row.netMinor;
 		totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.netMinor);
 	}
@@ -1224,13 +1240,18 @@ export async function previewSellerTransfers(): Promise<SellerTransferPreview> {
 export async function approveSellerTransfers(
 	source: Record<string, string | undefined>,
 	client: AffiliateTransferClient | null,
-	input: { approvedBy: string; expectedTotalMinor: number }
+	input: { approvedBy: string; expectedByCurrency: Record<string, number> }
 ): Promise<{ skipped: boolean; reason: string; transferred: number }> {
 	const gate = sellerTransferGate(source);
 	if (gate !== 'ready') return { skipped: true, reason: gate, transferred: 0 };
 	if (!client) return { skipped: true, reason: 'no_client', transferred: 0 };
 	const preview = await previewSellerTransfers();
-	if (preview.totalMinor !== input.expectedTotalMinor) {
+	// Per currency, both ways: a new currency or a missing one voids the approval too.
+	const shown = Object.entries(input.expectedByCurrency).filter(([, minor]) => minor > 0);
+	const matches =
+		shown.length === preview.byCurrency.length &&
+		preview.byCurrency.every((part) => input.expectedByCurrency[part.currency] === part.totalMinor);
+	if (!matches) {
 		return { skipped: true, reason: 'needs_approval', transferred: 0 };
 	}
 	if (preview.count === 0) return { skipped: false, reason: 'nothing_due', transferred: 0 };
@@ -1244,7 +1265,10 @@ export async function approveSellerTransfers(
 		});
 		if (!allowed) return { skipped: true, reason: 'float_blocked', transferred: 0 };
 	}
-	return runSellerTransfers(source, client, { approvedBy: input.approvedBy });
+	return runSellerTransfers(source, client, {
+		approvedBy: input.approvedBy,
+		earningIds: new Set(preview.earningIds)
+	});
 }
 
 /** Days after which seller debt is absorbed by the store; unset or invalid means the owner's 180. */
@@ -1255,15 +1279,53 @@ export function sellerDebtAbsorbDays(source: Record<string, string | undefined>)
 
 type DatedEvent = StoredLedgerEvent & { createdAt: Date };
 
+const REPAYMENT_REASONS = new Set(['debt_settled', 'debt_absorbed', 'debt_restored']);
+const CREDIT_TYPES = new Set(['reversal_credited', 'debt_credited', 'fee_credited']);
+
 /**
- * Write off seller debt older than the absorb window. Per seller and currency, under the earning row locks, the debt
- * that is both still owed and made of events older than the cutoff is cancelled by negative `debt` events with reason
- * `debt_absorbed`, spread over the earnings that carry it. A seller with released earnings still waiting to be paid is
- * skipped (the next transfer nets that debt). Idempotent: earlier absorptions count as old, so a rerun finds nothing.
+ * How much of one seller's debt (all earnings, one currency) the store may write off. FIFO: repayments (settled
+ * against transfers, earlier write-offs, less restorations) are applied to the OLDEST debt first, so the old side is
+ * gross debt older than the cutoff minus every repayment to date. Released earnings not yet paid will net the debt
+ * first (oldest first), so only the part they cannot cover is written off.
  */
-export async function absorbOldSellerDebt(
+export function absorbableDebtMinor(input: {
+	lists: DatedEvent[][];
+	unpaidReleasedMinor: number;
+	cutoff: Date;
+}): number {
+	const { lists, cutoff } = input;
+	const owedMinor = lists.reduce((sum, list) => sum + earningBalance(list).nettableDebtMinor, 0);
+	const grossOldMinor = lists.reduce(
+		(sum, list) =>
+			sum +
+			earningBalance(
+				list.filter(
+					(event) =>
+						CREDIT_TYPES.has(event.eventType) ||
+						(event.createdAt < cutoff && !REPAYMENT_REASONS.has(event.reasonCode ?? ''))
+				)
+			).nettableDebtMinor,
+		0
+	);
+	let repaidMinor = 0;
+	for (const event of lists.flat()) {
+		if (event.eventType === 'debt' && REPAYMENT_REASONS.has(event.reasonCode ?? '')) {
+			repaidMinor += -event.amountDeltaMinor;
+		}
+	}
+	const oldRemainingMinor = Math.max(grossOldMinor - repaidMinor, 0);
+	return Math.max(
+		Math.min(owedMinor, oldRemainingMinor - Math.max(input.unpaidReleasedMinor, 0)),
+		0
+	);
+}
+
+type AbsorbMode = { write: false } | { write: true; approvedBy: string };
+
+async function runAbsorption(
 	source: Record<string, string | undefined>,
-	now = new Date()
+	now: Date,
+	mode: AbsorbMode
 ): Promise<{ absorbedMinor: number; sellers: number }> {
 	const cutoff = new Date(now.getTime() - sellerDebtAbsorbDays(source) * 24 * 60 * 60 * 1000);
 	const groups: { sellerId: number; currency: string }[] = await db
@@ -1295,7 +1357,7 @@ export async function absorbOldSellerDebt(
 				.orderBy(table.sellerEarning.id)
 				.for('update');
 			const byEarning = new Map<string, DatedEvent[]>();
-			const awaitingPayment: string[] = [];
+			const released: string[] = [];
 			for (const earning of earnings) {
 				const rows: DatedEvent[] = await tx
 					.select({
@@ -1311,48 +1373,38 @@ export async function absorbOldSellerDebt(
 					.from(table.sellerEarningEvent)
 					.where(eq(table.sellerEarningEvent.earningId, earning.id));
 				byEarning.set(earning.id, rows);
-				if (rows.some((row) => row.eventType === 'released')) awaitingPayment.push(earning.id);
+				if (rows.some((row) => row.eventType === 'released')) released.push(earning.id);
 			}
-			if (awaitingPayment.length > 0) {
-				const sent = await tx
-					.select({ key: table.payoutTransfer.idempotencyKey })
-					.from(table.payoutTransfer)
-					.where(
-						inArray(
-							table.payoutTransfer.idempotencyKey,
-							awaitingPayment.map((id) => `seller-transfer:${id}`)
-						)
-					);
-				const [account] = await tx
-					.select({ id: table.payoutAccount.id })
-					.from(table.payoutAccount)
-					.where(
-						and(
-							eq(table.payoutAccount.sellerId, group.sellerId),
-							eq(table.payoutAccount.transfersActive, true)
-						)
-					)
-					.limit(1);
-				// A payable seller's next transfer nets this debt; one who cannot be paid is exactly who is written off.
-				if (account && sent.length < awaitingPayment.length) return 0;
+			// Released earnings with no transfer row will be paid later, whatever the account state is today.
+			let unpaidReleasedMinor = 0;
+			if (released.length > 0) {
+				const sent = new Set(
+					(
+						await tx
+							.select({ key: table.payoutTransfer.idempotencyKey })
+							.from(table.payoutTransfer)
+							.where(
+								inArray(
+									table.payoutTransfer.idempotencyKey,
+									released.map((id) => `seller-transfer:${id}`)
+								)
+							)
+					).map((row: { key: string }) => row.key)
+				);
+				for (const id of released) {
+					if (sent.has(`seller-transfer:${id}`)) continue;
+					const balance = earningBalance(byEarning.get(id) ?? []);
+					unpaidReleasedMinor += Math.max(balance.netMinor - balance.preTransferReversalMinor, 0);
+				}
 			}
-			const lists = [...byEarning.values()];
-			const owedMinor = lists.reduce(
-				(sum, list) => sum + earningBalance(list).nettableDebtMinor,
-				0
-			);
-			// Old = created before the cutoff, plus every earlier absorption (so absorbed debt is never counted twice).
-			const oldOwedMinor = lists.reduce(
-				(sum, list) =>
-					sum +
-					earningBalance(
-						list.filter((event) => event.createdAt < cutoff || event.reasonCode === 'debt_absorbed')
-					).nettableDebtMinor,
-				0
-			);
-			let remaining = Math.min(owedMinor, oldOwedMinor);
+			let remaining = absorbableDebtMinor({
+				lists: [...byEarning.values()],
+				unpaidReleasedMinor,
+				cutoff
+			});
 			if (remaining <= 0) return 0;
 			const total = remaining;
+			if (!mode.write) return total;
 			for (const earning of earnings) {
 				if (remaining <= 0) break;
 				const list = byEarning.get(earning.id) ?? [];
@@ -1366,6 +1418,7 @@ export async function absorbOldSellerDebt(
 					amountDeltaMinor: -take,
 					currency: group.currency,
 					eventReference: `seller-earning:${earning.id}:debt-absorbed:${earlier + 1}`,
+					causationReference: `admin:${mode.approvedBy}`,
 					reasonCode: 'debt_absorbed',
 					createdAt: now
 				});
@@ -1379,4 +1432,30 @@ export async function absorbOldSellerDebt(
 		}
 	}
 	return { absorbedMinor, sellers };
+}
+
+/** What "write off old debt" would write off right now (shown to the admin, who confirms this exact total). */
+export function previewSellerDebtAbsorption(
+	source: Record<string, string | undefined>,
+	now = new Date()
+): Promise<{ absorbedMinor: number; sellers: number }> {
+	return runAbsorption(source, now, { write: false });
+}
+
+/**
+ * Write off seller debt older than the absorb window, FIFO (see `absorbableDebtMinor`), as negative `debt` events with
+ * reason `debt_absorbed` under the earning row locks; the admin id is stored as the event causation. The admin
+ * confirms the exact total they were shown; a different total writes nothing. Idempotent.
+ */
+export async function absorbOldSellerDebt(
+	source: Record<string, string | undefined>,
+	input: { approvedBy: string; expectedTotalMinor: number },
+	now = new Date()
+): Promise<{ absorbedMinor: number; sellers: number; reason: 'done' | 'needs_approval' }> {
+	const preview = await runAbsorption(source, now, { write: false });
+	if (preview.absorbedMinor !== input.expectedTotalMinor) {
+		return { absorbedMinor: 0, sellers: 0, reason: 'needs_approval' };
+	}
+	const done = await runAbsorption(source, now, { write: true, approvedBy: input.approvedBy });
+	return { ...done, reason: 'done' };
 }

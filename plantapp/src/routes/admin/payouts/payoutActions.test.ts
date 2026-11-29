@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const services = vi.hoisted(() => ({
 	runHoldRelease: vi.fn(async () => ({ skipped: false, delivered: 2, released: 3 })),
 	approveSellerTransfers: vi.fn(async () => ({ skipped: false, reason: 'ready', transferred: 1 })),
-	absorbOldSellerDebt: vi.fn(async () => ({ absorbedMinor: 4200, sellers: 1 })),
+	absorbOldSellerDebt: vi.fn(async () => ({ absorbedMinor: 4200, sellers: 1, reason: 'done' })),
 	runAffiliateBatch: vi.fn(async () => ({ skipped: false, batches: 1 })),
 	sweepReservedDebt: vi.fn(async () => ({ settled: 1, stillReserved: 0 })),
 	allocateRefund: vi.fn(async () => ({ ok: true as const })),
@@ -36,7 +36,8 @@ vi.mock('$lib/server/services/payoutJobs', () => ({
 	runAffiliateBatch: services.runAffiliateBatch,
 	approveSellerTransfers: services.approveSellerTransfers,
 	absorbOldSellerDebt: services.absorbOldSellerDebt,
-	previewSellerTransfers: async () => ({ count: 0, totalMinor: 0, byCurrency: [] }),
+	previewSellerTransfers: async () => ({ count: 0, totalMinor: 0, byCurrency: [], earningIds: [] }),
+	previewSellerDebtAbsorption: async () => ({ absorbedMinor: 0, sellers: 0 }),
 	sellerDebtAbsorbDays: () => 180
 }));
 vi.mock('$lib/server/services/refundAllocation', () => ({ allocateRefund: services.allocateRefund }));
@@ -52,7 +53,7 @@ type PageForm = { action: string | null; fields: Record<string, string> };
 function pageForms(): PageForm[] {
 	const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 	const sampleValue = (name: string) =>
-		name === 'allocationId' ? 'alloc-1' : name === 'expectedTotalMinor' ? '4200' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
+		name === 'allocationId' ? 'alloc-1' : name.startsWith('expected_') ? '4200' : name === 'confirmTotal' ? '42.00' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
 	return [...source.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)].map(([, attributes, body]) => {
 		const fields: Record<string, string> = {};
 		for (const [, literal, template] of body.matchAll(/\bname=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
@@ -129,6 +130,11 @@ describe('admin payouts console forms', () => {
 		const forms = pageForms();
 		await submit(actions as never, forms.find((candidate) => candidate.action === 'transfers')!);
 		expect(services.approveSellerTransfers).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+			approvedBy: 'admin-1',
+			expectedByCurrency: { '1': 4200 }
+		});
+		await submit(actions as never, forms.find((candidate) => candidate.action === 'absorbDebt')!);
+		expect(services.absorbOldSellerDebt).toHaveBeenCalledWith(expect.anything(), {
 			approvedBy: 'admin-1',
 			expectedTotalMinor: 4200
 		});
