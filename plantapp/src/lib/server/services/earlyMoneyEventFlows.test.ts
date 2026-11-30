@@ -15,6 +15,15 @@ vi.mock('$env/dynamic/private', () => ({
 	env: { AFFILIATE_LEDGER_ENABLED: 'true', AFFILIATE_COMMISSION_BPS: '500' }
 }));
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_BASE_URL: 'http://localhost:5173' } }));
+// Disputes here are unstamped objects created before stamping began: Stripe knows the PaymentIntent, no brand on it.
+vi.mock('$lib/server/stripe', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/stripe')>()),
+	getStripeClient: () => ({
+		paymentIntents: {
+			retrieve: async (id: string) => ({ id, created: 1_700_000_000, metadata: {} })
+		}
+	})
+}));
 vi.mock('$lib/server/db', async () => {
 	const url = process.env.FLOW_TEST_DATABASE_URL;
 	if (!url) return { db: {}, sqlClient: null };
