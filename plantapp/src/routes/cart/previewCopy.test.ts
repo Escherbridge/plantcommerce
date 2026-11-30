@@ -35,7 +35,7 @@ describe('checkout wording follows checkout availability', () => {
 
 		const preview = cartBody(false);
 		expect(preview).not.toContain('Secure payment by card.');
-		expect(preview).toContain('Nothing on Aevani is for sale yet.');
+		expect(preview).toContain('Payments are not available yet.');
 	});
 
 	it('shows the preview line on a listing only when it holds preview items', () => {

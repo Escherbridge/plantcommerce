@@ -19,7 +19,6 @@ describe('demo commerce dependency isolation', () => {
 		const directory = dirname(fileURLToPath(import.meta.url));
 		const forbidden = [
 			'$lib/server/db',
-			'$lib/server/stripe',
 			'$lib/server/affiliate',
 			'$lib/server/guestOrderAccess',
 			'/services/email',

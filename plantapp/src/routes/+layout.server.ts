@@ -1,6 +1,6 @@
-import { env } from '$env/dynamic/private';
 import type { LayoutServerLoad } from './$types';
 import { toPublicSession, toPublicSessionUser } from '$lib/server/auth';
+import { CHECKOUT_AVAILABLE } from '$lib/server/commerce/checkoutAvailability';
 import { resolveCommerceMode } from '$lib/server/commerce/runtime';
 
 export const load: LayoutServerLoad = async (event) => {
@@ -9,6 +9,6 @@ export const load: LayoutServerLoad = async (event) => {
 		user: toPublicSessionUser(locals.user),
 		session: toPublicSession(locals.session),
 		commerceMode: resolveCommerceMode(event),
-		checkoutAvailable: env.SECURE_CHECKOUT_ENABLED === 'true'
+		checkoutAvailable: CHECKOUT_AVAILABLE
 	};
 };
