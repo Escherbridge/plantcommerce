@@ -1601,6 +1601,258 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						).toBe('resume_check_failed;order_not_eligible');
 					});
 
+					/** One shared fake Stripe for several senders: per-charge behaviour, and a leg that waits until released. */
+					function legStripe(
+						options: {
+							stallCharge?: string;
+							stallCalls?: number;
+							refuse?: string[];
+							transient?: string[];
+						} = {}
+					) {
+						const stripe = fakeStripe();
+						const create = stripe.client.transfers.create;
+						let release!: () => void;
+						const released = new Promise<void>((resolve) => (release = resolve));
+						let entered!: () => void;
+						const inStall = new Promise<void>((resolve) => (entered = resolve));
+						let stallsLeft = options.stallCalls ?? 1;
+						const keys: string[] = [];
+						stripe.client.transfers.create = async (params, callOptions) => {
+							keys.push(callOptions?.idempotencyKey ?? '');
+							const charge = params.source_transaction ?? '';
+							if (charge === options.stallCharge && stallsLeft > 0) {
+								stallsLeft -= 1;
+								entered();
+								await released;
+							} else if (options.refuse?.includes(charge)) {
+								throw Object.assign(new Error('amount exceeds the charge'), {
+									type: 'StripeInvalidRequestError',
+									statusCode: 400,
+									code: 'amount_too_large'
+								});
+							} else if (options.transient?.includes(charge)) {
+								throw Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' });
+							}
+							return create(params, callOptions);
+						};
+						return { stripe, release, inStall, keys };
+					}
+					const batchRow = async () =>
+						(
+							await sql`SELECT id, status, send_lease_token AS token, send_amount_minor::int AS send FROM affiliate_payout_batch`
+						)[0];
+					const lapseLease = () =>
+						sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '11 minutes'`;
+					const lapseSendWindow = () =>
+						sql`UPDATE affiliate_payout_batch SET send_last_sent_at = now() - interval '11 minutes'`;
+
+					it('the stalled-sender race: the takeover is refused on a leg, settle waits out the window, and the stalled sender creates nothing', async () => {
+						const holds = await import('./payoutHolds');
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						await seedCommission(3); // $5 on ch_1, ch_2, ch_3: one $15 batch, three legs
+						const { stripe, release, inStall } = legStripe({
+							stallCharge: 'ch_1',
+							refuse: ['ch_2']
+						});
+
+						// R1 claims and stalls inside leg A.
+						const r1 = jobs.runAffiliateBatch(holdEnv, stripe.client);
+						await inStall;
+						const firstToken = (await batchRow()).token;
+						// R2 takes the batch over after the lease, sends A (same key) and is refused on B: hold raised.
+						await lapseLease();
+						await jobs.runAffiliateBatch(holdEnv, stripe.client);
+						expect((await batchRow()).token).not.toBe(firstToken);
+						expect(stripe.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1'
+						]);
+						const batch = await batchRow();
+
+						// Inside the window after R2's last send, settle is refused and says how long to wait.
+						const settle = (expectedAmountMinor: number) =>
+							holds.settleBatchOutsideStripe({
+								batchId: batch.id,
+								expectedAmountMinor,
+								reason: 'paid by bank transfer',
+								actorId: admin,
+								client: stripe.client
+							});
+						expect(await settle(1000)).toMatchObject({
+							ok: false,
+							message: expect.stringMatching(/Try again in (9|10) minutes/)
+						});
+
+						await lapseSendWindow();
+						expect(await settle(1000)).toMatchObject({
+							ok: true,
+							unsentMinor: 1000,
+							stripeMinor: 500
+						});
+
+						// R1 wakes: its stalled create replays leg A under the same key, then it stops (token lost).
+						release();
+						await r1;
+
+						expect(stripe.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1'
+						]);
+						const [{ outside }] =
+							await sql`SELECT COALESCE(SUM(amount_minor), 0)::int AS outside FROM payout_transfer WHERE channel = 'outside_stripe'`;
+						const atStripe = stripe.transfers.reduce((sum, transfer) => sum + transfer.amount, 0);
+						expect(atStripe + outside).toBe(1500);
+						expect((await batchRow()).status).toBe('paid');
+						expect(await sql`SELECT 1 FROM affiliate_unrecorded_transfer`).toHaveLength(0);
+					});
+
+					it('a sender that created a leg after the batch was closed holds that leg for an admin, never records or drops it', async () => {
+						const holds = await import('./payoutHolds');
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						await seedCommission(2); // legs on ch_1 and ch_2
+						const { stripe, release, inStall } = legStripe({ stallCharge: 'ch_2' });
+						// R1 creates leg A, passes the gate for B and stalls inside its create (past every check).
+						const r1 = jobs.runAffiliateBatch(holdEnv, stripe.client);
+						await inStall;
+						expect(stripe.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1'
+						]);
+						// R2 takes over and is refused on B (hold); the admin settles after the window.
+						await lapseLease();
+						const r2 = legStripe({ refuse: ['ch_2'] });
+						r2.stripe.transfers.push(...stripe.transfers);
+						await jobs.runAffiliateBatch(holdEnv, r2.stripe.client);
+						await lapseSendWindow();
+						expect(
+							await holds.settleBatchOutsideStripe({
+								batchId: (await batchRow()).id,
+								expectedAmountMinor: 500,
+								reason: 'paid by bank transfer',
+								actorId: admin,
+								client: stripe.client
+							})
+						).toMatchObject({ ok: true, unsentMinor: 500 });
+
+						// R1's create lands after the batch was closed.
+						release();
+						await r1;
+
+						const createdB = stripe.transfers.find(
+							(transfer) => transfer.source_transaction === 'ch_2'
+						)!;
+						expect(
+							await sql`SELECT stripe_transfer_id, amount_minor::int AS amount, reason, status FROM affiliate_unrecorded_transfer`
+						).toEqual([
+							{
+								stripe_transfer_id: createdB.id,
+								amount: 500,
+								reason: 'batch_transfer_unrecordable_manual_review',
+								status: 'open'
+							}
+						]);
+						expect((await batchRow()).status).toBe('paid');
+						expect(
+							await sql`SELECT 1 FROM payout_transfer WHERE stripe_transfer_id = ${createdB.id}`
+						).toHaveLength(0);
+					});
+
+					it('a hold raised mid-run stops the sender before its next leg; the leg it sent is recorded', async () => {
+						await seedCommission(2);
+						const stripe = fakeStripe();
+						const create = stripe.client.transfers.create;
+						stripe.client.transfers.create = async (params, options) => {
+							if (params.source_transaction === 'ch_1') {
+								// An admin-side hold lands while leg A is being sent.
+								const [batch] = await sql`SELECT id FROM affiliate_payout_batch`;
+								await sql`INSERT INTO payout_transfer (id, kind, batch_id, amount_minor, currency, status, failure_reason, idempotency_key)
+									VALUES ('hold-mid', 'affiliate', ${batch.id}, 1000, 'usd', 'failed', 'destination_changed_manual_review', ${'affiliate-batch:' + batch.id + ':review'})`;
+							}
+							return create(params, options);
+						};
+
+						await jobs.runAffiliateBatch(holdEnv, null); // built and approved, not sent
+						const batchId = (await batchRow()).id as string;
+
+						const outcome = await jobs.payApprovedAffiliateBatch(
+							stripe.client,
+							batchId,
+							new Date(),
+							holdEnv
+						);
+
+						expect(outcome).toBe('manual_review');
+
+						expect(stripe.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1'
+						]);
+						expect(
+							await sql`SELECT source_transaction, status FROM payout_transfer WHERE kind = 'affiliate' AND status = 'succeeded'`
+						).toEqual([{ source_transaction: 'ch_1', status: 'succeeded' }]);
+						expect((await batchRow()).status).toBe('sending');
+					});
+
+					it('a takeover after ten minutes resumes and never re-sends a leg Stripe already holds', async () => {
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						await seedCommission(2);
+						const first = legStripe({ transient: ['ch_2'] });
+						await jobs.runAffiliateBatch(holdEnv, first.stripe.client);
+						expect(first.stripe.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1'
+						]);
+						const working = fakeStripe({ honorIdempotency: false });
+						working.transfers.push(...first.stripe.transfers);
+
+						// Inside the lease nothing happens.
+						await jobs.runAffiliateBatch(holdEnv, working.client);
+						expect(working.transfers).toHaveLength(1);
+
+						await lapseLease();
+						await jobs.runAffiliateBatch(holdEnv, working.client);
+
+						expect(working.transfers.map((transfer) => transfer.source_transaction)).toEqual([
+							'ch_1',
+							'ch_2'
+						]);
+						expect((await batchRow()).status).toBe('paid');
+						expect(
+							await sql`SELECT source_transaction FROM payout_transfer WHERE kind = 'affiliate' AND status = 'succeeded' ORDER BY source_transaction`
+						).toEqual([{ source_transaction: 'ch_1' }, { source_transaction: 'ch_2' }]);
+					});
+
+					it('settle re-lists when the batch keeps changing under it, and refuses cleanly after three rounds', async () => {
+						const holds = await import('./payoutHolds');
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						await seedCommission(1);
+						const { stripe } = legStripe({ refuse: ['ch_1'] });
+						await jobs.runAffiliateBatch(holdEnv, stripe.client);
+						await lapseSendWindow();
+						// Every listing is followed by a sender taking the lease: the fingerprint never matches.
+						const list = stripe.client.transfers.list;
+						let listings = 0;
+						stripe.client.transfers.list = async (params) => {
+							listings += 1;
+							await sql`UPDATE affiliate_payout_batch SET send_lease_token = ${'moved-' + listings}`;
+							return list(params);
+						};
+
+						const result = await holds.settleBatchOutsideStripe({
+							batchId: (await batchRow()).id,
+							expectedAmountMinor: 500,
+							reason: 'paid by bank transfer',
+							actorId: admin,
+							client: stripe.client
+						});
+
+						expect(result).toMatchObject({
+							ok: false,
+							message: expect.stringContaining('changed while Stripe was being checked')
+						});
+						expect(listings).toBe(3);
+						expect((await batchRow()).status).toBe('sending');
+						expect(
+							await sql`SELECT 1 FROM payout_transfer WHERE channel = 'outside_stripe'`
+						).toHaveLength(0);
+					});
+
 					it('settling outside Stripe records the leg Stripe already sent, then settles only the confirmed remainder', async () => {
 						const holds = await import('./payoutHolds');
 						await seedCommission(2); // $5 on ch_1 and $5 on ch_2: one $10 batch, two legs
@@ -1620,6 +1872,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						const [batch] = await sql`SELECT id, status FROM affiliate_payout_batch`;
 						expect(batch.status).toBe('sending');
 						expect(stripe.transfers).toHaveLength(1);
+						// The ten-minute window after the run's last leg send has passed.
+						await sql`UPDATE affiliate_payout_batch SET send_last_sent_at = now() - interval '11 minutes'`;
 						const settle = (expectedAmountMinor: number) =>
 							holds.settleBatchOutsideStripe({
 								batchId: batch.id,
@@ -1856,7 +2110,7 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						vi.spyOn(console, 'error').mockImplementation(() => {});
 						await jobs.runAffiliateBatch(holdEnv, refusing.client);
 						const [batch] = await sql`SELECT id FROM affiliate_payout_batch`;
-						await sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '1 hour'`;
+						await sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '1 hour', send_last_sent_at = now() - interval '1 hour'`;
 						return batch.id as string;
 					}
 

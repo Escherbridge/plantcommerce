@@ -222,6 +222,9 @@ async function batchFingerprint(
 		batch.sendAmountMinor,
 		batch.sendStripeAccountId,
 		batch.creditAppliedMinor,
+		batch.sendLeaseToken,
+		batch.sendStartedAt?.toISOString() ?? null,
+		batch.sendLastSentAt?.toISOString() ?? null,
 		recorded.map((row) => row.stripeTransferId ?? '').sort(),
 		destinations
 	]);
@@ -418,6 +421,8 @@ export async function splitCreditFromBatch(input: {
 				}
 
 				// `sending`: the credit is already applied to the affiliate's balance; reconcile before moving it.
+				const splitWait = await batchSendWaitSeconds(tx, batch.id);
+				if (splitWait > 0) return refuse(batchWaitMessage(splitWait));
 				if (!input.client) {
 					return refuse(
 						'Stripe cannot be read, so nothing was changed. Turn affiliate payouts on.'
@@ -520,6 +525,10 @@ export async function retryBatchAfterFix(input: {
 		if ((batch.sendAmountMinor ?? batch.totalMinor) !== input.expectedAmountMinor) {
 			return refuse('The batch changed since this page loaded. Reload and decide again.');
 		}
+		if (batch.status === 'sending') {
+			const retryWait = await batchSendWaitSeconds(tx, batch.id);
+			if (retryWait > 0) return refuse(batchWaitMessage(retryWait));
+		}
 		if (hold.reason === 'transfer_refused_manual_review') {
 			await tx
 				.update(table.affiliatePayoutBatch)
@@ -576,6 +585,8 @@ export async function settleBatchOutsideStripe(input: {
 							'Only a batch that was claimed and then refused can be settled outside Stripe.'
 						);
 					}
+					const settleWait = await batchSendWaitSeconds(tx, batch.id);
+					if (settleWait > 0) return refuse(batchWaitMessage(settleWait));
 					const payout = await batchAffiliate(tx, batch.id);
 					if (!payout) return refuse('This batch has no affiliate.');
 					await lockAffiliateAccount(tx, payout.affiliateId);
@@ -1380,6 +1391,22 @@ async function cancelWaitSeconds(executor: any, paymentId: string): Promise<numb
 		.from(table.affiliateCreditPayment)
 		.where(eq(table.affiliateCreditPayment.id, paymentId));
 	return Number(row?.wait ?? 0);
+}
+
+/** Seconds until 10 minutes have passed since the batch's last leg send (0 when they have, or none was sent). */
+async function batchSendWaitSeconds(executor: any, batchId: string): Promise<number> {
+	const [row] = await executor
+		.select({
+			wait: sql<number>`GREATEST(COALESCE(CEIL(EXTRACT(EPOCH FROM (${table.affiliatePayoutBatch.sendLastSentAt} + make_interval(mins => ${CANCEL_WAIT_MINUTES}) - now()))), 0), 0)::int`
+		})
+		.from(table.affiliatePayoutBatch)
+		.where(eq(table.affiliatePayoutBatch.id, batchId));
+	return Number(row?.wait ?? 0);
+}
+
+function batchWaitMessage(seconds: number): string {
+	const minutes = Math.ceil(seconds / 60);
+	return `Nothing was changed: a transfer for this batch was sent to Stripe less than ${CANCEL_WAIT_MINUTES} minutes ago, and a slow send could still land. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
 }
 
 function cancelWaitMessage(seconds: number): string {

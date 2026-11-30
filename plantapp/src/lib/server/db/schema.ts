@@ -1280,7 +1280,11 @@ export const affiliatePayoutBatch = pgTable(
 		/** The admin who approved this batch (drizzle/0022); null for a batch approved before it existed. */
 		approvedBy: text('approved_by'),
 		/** Bumped by "Retry after fix" so a refused leg is re-sent under a fresh Stripe key (drizzle/0023); null means 0. */
-		sendAttempt: integer('send_attempt')
+		sendAttempt: integer('send_attempt'),
+		/** Lease token (drizzle/0025): written at claim and takeover; a sender creates a leg only while it holds it. */
+		sendLeaseToken: text('send_lease_token'),
+		/** Set just before every leg's Stripe create (drizzle/0025); never cleared. Admin decisions wait 10 min after it. */
+		sendLastSentAt: timestamp('send_last_sent_at', { withTimezone: true, mode: 'date' })
 	},
 	(table) => ({
 		statusIdx: index('affiliate_payout_batch_status_idx').on(table.status)
