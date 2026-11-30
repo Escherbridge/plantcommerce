@@ -14,6 +14,7 @@ import pendingMoneyEventSql from '../../../../drizzle/0021_pending_money_event.s
 import payoutApproverSql from '../../../../drizzle/0022_payout_approver.sql?raw';
 import affiliateCreditItemSql from '../../../../drizzle/0023_affiliate_credit_item.sql?raw';
 import creditReleaseFollowupSql from '../../../../drizzle/0024_credit_release_followup.sql?raw';
+import batchSenderFencingSql from '../../../../drizzle/0025_batch_sender_fencing.sql?raw';
 import { executableMigrationSql } from './additiveMigration';
 
 const migrations = [
@@ -31,7 +32,8 @@ const migrations = [
 	pendingMoneyEventSql,
 	payoutApproverSql,
 	affiliateCreditItemSql,
-	creditReleaseFollowupSql
+	creditReleaseFollowupSql,
+	batchSenderFencingSql
 ];
 
 let pending: Promise<void> | null = null;
