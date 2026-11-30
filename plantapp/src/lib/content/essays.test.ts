@@ -49,7 +49,7 @@ describe('cornerstone essays', () => {
 			if (essay.slug !== 'the-fee-that-didnt-move') {
 				expect(linksPlantGeo, essay.slug).toBe(true);
 			}
-			if (essay.slug !== 'fall-soil-test') {
+			if (essay.slug !== 'fall-soil-test' && !essay.safetyGuide) {
 				expect(linksSell, essay.slug).toBe(true);
 			}
 			expect(html).not.toContain('nofollow');

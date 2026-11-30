@@ -31,6 +31,8 @@ export interface CornerstoneEssay {
 	 * Omitted essays keep the automatic list of the other field notes.
 	 */
 	related?: readonly EssayLink[];
+	/** Safety how-to: carries no seller aside, so it is exempt from the /sell link rule. */
+	safetyGuide?: boolean;
 	body: string;
 }
 
@@ -541,7 +543,7 @@ According to the FAO's *Small-Scale Aquaponic Food Production* manual (Technical
 Instead of risking live fish to feed new biofilter media, circulate aerated water and dose small measured amounts of pure, unscented ammonia while checking water every 2 to 3 days with a standard freshwater test kit (FAO's rhythm; the [week-by-week log](/blog/fishless-cycling-week-by-week-log) has a sheet for it):
 
 - **Weeks 1–2:** Dose to 1–2 mg/L ammonia (FAO's aquaponic target; SRAC 4502's 3–5 mg/L is a recirculating-aquaculture start-up dose), run steady aeration, and keep water temperatures comfortable (cold garage or winter air slows bacterial growth noticeably).
-- **Weeks 2–4:** Watch daily ammonia fall while **nitrite** spikes vivid purple—proof colony one has settled onto your media.
+- **Weeks 2–4:** Watch as ammonia falls while **nitrite** spikes vivid purple—proof colony one has settled onto your media.
 - **Weeks 4–5, or later in cool water:** Wait until a fresh test dose converts all the way down to **zero ammonia and zero nitrite** within 24 hours, showing measurable **nitrate** instead. That aquarium-style finish is stricter on ammonia than FAO's written rule, which the [week-by-week log](/blog/fishless-cycling-week-by-week-log) follows: nitrate steadily rising, nitrite 0 and ammonia below 1 mg/L. Either way, introduce hardy fish slowly.
 
 Use pure ammonia with no detergents, colorants or other additives (FAO). Follow the product label's handling instructions.
@@ -567,6 +569,7 @@ Compare media beds, floating rafts, and NFT channels in [aquaponic system types]
 			"Print a fishless cycling log for an aquaponic loop: FAO's 3 to 5 week timeline, the 1 to 2 mg/L ammonia target, and the readings that clear plants and fish.",
 		publishedAt: '2026-11-29T00:00:00.000Z',
 		tags: ['aquaponics', 'water', 'biofilter', 'printable'],
+		safetyGuide: true,
 		sources: [
 			{
 				label:
@@ -596,7 +599,7 @@ Think of the biofilter as the filter on a tank you have already cycled. The chem
 
 The finish line is where the comparison needs care. An aquarium-style finish is a dose of ammonia that reads zero ammonia and zero nitrite within 24 hours, which is the rule in our earlier post on [cycling your first aquaponics loop](/blog/cycling-your-first-aquaponics-loop). This page follows the rule written in FAO's aquaponics manual instead: nitrate steadily increasing, nitrite 0 mg/L and ammonia below 1 mg/L. Both are defensible. FAO's is the one this log uses because the rest of its numbers come from the same manual.
 
-The comparison breaks in three places. First, nitrate is not waste here. FAO calls it a more accessible nutrient for plants, and the plants take it up. Second, pH. Fishless cycling does not change the target: FAO still gives pH 6 to 7 for an aquaponic system, a compromise with the plants and fish. It also reports that nitrifying bacteria function from pH 6 to 8.5 and work better higher, and that a larger biofilter can offset the lost efficiency. Third, the bacteria set the pace. Their slow growth, 10 to 15 hours to double in population, is FAO's reason that cycling takes weeks.
+The comparison breaks in three places. First, nitrate is not waste here. FAO calls it a more accessible nutrient for plants, and the plants take it up. Second, pH. FAO gives no separate fishless target; its aquaponic target is 6 to 7, a compromise with the plants and fish. It also reports that nitrifying bacteria function from pH 6 to 8.5 and work better higher, and that a larger biofilter can offset the lost efficiency. Third, the bacteria set the pace. Their slow growth, 10 to 15 hours to double in population, is FAO's reason that cycling takes weeks.
 
 ## What to expect
 
@@ -619,20 +622,20 @@ For the ammonia source, finely ground fresh fish food is FAO's best choice, beca
 
 Use it in a ventilated space, never mix it with bleach or any other cleaner, and keep it from children and pets. Poison Help (US): 1-800-222-1222; elsewhere, your national poison centre. The CDC page says household ammonia can release gas when mixed with certain other cleaning products, and lists chlorine bleach among the things ammonia reacts with.
 
-**SRAC worked example.** SRAC's start-up note is written for recirculating aquaculture, so its target is not this page's. Its arithmetic is still a usable starting point. SRAC says 60 ml of clear household ammonia (10% aqueous ammonia) raises the ammonia concentration of 3,785 litres of system water (¼ cup per 1,000 gallons) by about 1.6 mg/L. It says to start with a minimum amount, allow time for thorough mixing through the system, test, and add more in small steps. By simple proportion that is about 1.6 ml per 100 litres for each 1.6 mg/L. Your bottle may be weaker or stronger than 10%, so start below that and let the test kit decide.
+**SRAC worked example.** SRAC's start-up note is written for recirculating aquaculture, so its target is not this page's. Its arithmetic is still a usable starting point. SRAC says 60 ml of clear (not cloudy), unscented household ammonia (10% aqueous ammonia) raises the ammonia concentration of 3,785 litres of system water (¼ cup per 1,000 gallons) by about 1.6 mg/L. It says to start with a minimum amount, allow time for thorough mixing through the system, test, and add more in small steps. Our arithmetic from SRAC's figure, not SRAC's own: about 1.6 ml per 100 litres of 10% ammonia for each 1.6 mg/L. Make your first dose half of that, measured with an oral syringe, in the full volume of the system including sump and media. Check the label: a 5% bottle needs twice the volume and a 20% or stronger one far less. For a tank under about 50 litres the dose is a fraction of a millilitre, so dilute it first. Then test, and add in small steps.
 
 Test before each dose. That is this page's suggestion, not FAO's: the dosing target is 1 to 2 mg/L, while the finish rule needs ammonia below 1, so a dose given on top of a reading you have not checked can overshoot.
 
 ## Rules for ammonia and nitrite
 
-Test at 2 to 3 day intervals and record the levels on a graph, as FAO advises. Take samples from the same place at the same time each day (SRAC). Home test kits read total ammonia nitrogen: FAO notes they cannot tell the ionized form from the unionized one. Add ammonia slowly and steadily. A little too little is better than too much.
+Test at 2 to 3 day intervals and record the levels on a graph, as FAO advises. Take samples from the same place at the same time each day (SRAC). Home test kits read total ammonia nitrogen: FAO notes they cannot tell the ionized form from the unionized one, so a reading can sit slightly below a figure quoted as ammonia. Add ammonia slowly and steadily. A little too little is better than too much.
 
 | Reading | What to do |
 |---|---|
 | Ammonia under 1 mg/L before the cycle has finished | The target while feeding the colony is 1 to 2 mg/L. Add slowly. SRAC's 3 to 5 mg/L is for aquaculture start-up; this log uses FAO's. |
 | Ammonia above 3 mg/L | Do a water exchange to dilute it, so it does not inhibit the bacteria. Use dechlorinated water (see Before day 0). FAO advises not replacing more than 10 percent of the water without testing for and removing chlorine first. |
 | Finish rule met: nitrite 0, ammonia below 1, nitrate rising | Safe to stock. FAO's floor is both below 1 mg/L, but it also says fish are safest when ammonia and nitrite are at zero, and that nitrite can harm fish from 0.25 mg/L. Stock slowly. |
-| After stocking: nitrite above 0.25 mg/L or ammonia above 1 mg/L | Be prepared to do water exchanges. A smaller second spike is not uncommon. |
+| After stocking: nitrite above 0.25 mg/L or ammonia above 1 mg/L | Be prepared to do water exchanges. A smaller second spike is not uncommon. (FAO's trigger is 1 mg/L for both; 0.25 is its lowest harmful nitrite figure.) |
 
 ## The log
 
@@ -670,7 +673,7 @@ Read a stall as you would in a tank: check the conditions before blaming the bac
 
 Plants can go in a little before the cycle ends, with slow growth and deficiencies at first (FAO). Fish wait until the finish rule is met. Before you buy fish, ask the fish and wildlife or agriculture authority where you live about the species you plan to keep.
 
-The [aquaponic biofilter cycling guide](/guides/aquaponic-biofilter-cycling) lists the FAO passages in full. Map where the tank, bed and pump go on [PlantGeo](https://plantgeo.aevani.com/). The [aquaponics catalogue](/products/aquaponics) is a preview, and nothing is for sale yet. Checkout and payouts are not live yet; [applications to sell](/sell) are open.`
+The [aquaponic biofilter cycling guide](/guides/aquaponic-biofilter-cycling) lists the FAO passages in full. Map where the tank, bed and pump go on [PlantGeo](https://plantgeo.aevani.com/). The [aquaponics catalogue](/products/aquaponics) is a preview, and nothing is for sale yet. `
 	},
 	{
 		slug: 'dont-top-up-a-kratky-tub',
@@ -713,7 +716,7 @@ In B.A. Kratky's method the tub is filled nearly to the top once, at transplanti
 
 Both Kratky publications state the rule in the same words: the nutrient solution level "may remain the same or be lowered, but it should not be raised, because submerging the oxygen roots will cause the plant to 'drown.'" Rain can raise it too. VC-1 says rainfall entering an unsheltered tank raises the liquid level, and plants wilt and may die. It says the tanks must be sheltered from rainfall, and that outdoor growing is recommended only for dry locations.
 
-The exception is small and it is in the same publication. If it looks as though the tank will run out before harvest, VC-1 says to add about half an inch to one inch of water or half-strength nutrient solution. VC-1 gives this for a 5½-inch-deep tank. Keep the added water well below the net pots, and do not let it reach the oxygen roots. VC-1 treats this as a stopgap: if it occurs all year long, it says to consider switching to deeper tanks. Otherwise the crop is harvested before the solution is exhausted, and the tank is then cleaned and refilled with fresh solution.
+The exception is small and it is in the same publication. If it looks as though the tank will run out before harvest, VC-1 says to add about half an inch to one inch of water or half-strength nutrient solution. VC-1 gives this for a 5½-inch-deep tank. Keep the added water well below the net pots, and do not let it reach the oxygen roots (this caution is this page's, not VC-1's). VC-1 suggests deeper tanks if this keeps happening. Otherwise the crop is harvested before the solution is exhausted, and the tank is then cleaned and refilled with fresh solution.
 
 ## Think of it as the space at the top of a crock
 
@@ -741,14 +744,14 @@ A warm room will use more. That is a general caution, not a sourced figure. Two 
 ## A check to run today
 
 1. Divide the liters in your tub at the fill line by the number of plants. Under 3 liters: expect to run short. 3 to 4: tight. 4 to 8: the model fill.
-2. Check the crop against the VC-1 list. A crop outside that list, or one that needs more than 2 gallons per plant, is outside what the method was written for.
+2. Check the crop against the VC-1 list. VC-1's list is examples. The test is the 2-gallons-per-plant limit.
 3. Draw a pen line at the fill level on day 0. If the water ever sits above the line, something added water.
 4. If the level is dropping below the line, leave it. That is the gap doing its job. This is where the crock comparison stops: you would top up a crock, and you do not top up this tub.
-5. If the tub is running dry well before harvest, add about half an inch to an inch of water or half-strength nutrient solution (VC-1, for a 5½-inch-deep tank), keeping it well below the net pots. VC-1 treats this as a stopgap. For the next crop, use a deeper tub or fewer plants.
+5. If the tub is running dry well before harvest, add about half an inch to an inch of water or half-strength nutrient solution (VC-1). VC-1's tanks are 5½ inches deep, so an inch there is a large share of the depth. This page's caution, not VC-1's: keep the added water well below the net pots. VC-1 suggests deeper tanks if this keeps happening. For the next crop, use a deeper tub or fewer plants.
 
 Suppose a lidded tub holds 12 liters at the fill line and carries 3 lettuces. That gives 4 liters per plant, the bottom of the model range of 4 to 8 liters. Plant 6 lettuces in the same tub and each gets 2 liters, which is below the typical use. The arithmetic is the whole check: fewer plants or a bigger tub, not a top-up.
 
-VC-1 does not name crops that need a different method. It sets the limit at 2 gallons of water per plant for the season and lists the crops above as suited. For a crop outside that list, start from [choosing crops for a hydroponic system](/guides/hydroponic-crop-choice), and read [DWC vs. Kratky vs. NFT](/blog/dwc-vs-kratky-vs-nft) for the aerated and nutrient film alternatives. The [Kratky method guide](/guides/kratky-method) lists the published limits. Plan the room on [PlantGeo](https://plantgeo.aevani.com/). The [hydroponics catalogue](/products/hydroponics) is a preview, and nothing is for sale yet. Checkout and payouts are not live yet; [applications to sell](/sell) are open.`
+VC-1 does not name crops that need a different method. It sets the limit at 2 gallons of water per plant for the season and gives the crops above as examples. For a crop outside that list, start from [choosing crops for a hydroponic system](/guides/hydroponic-crop-choice), and read [DWC vs. Kratky vs. NFT](/blog/dwc-vs-kratky-vs-nft) for the aerated and nutrient film alternatives. The [Kratky method guide](/guides/kratky-method) lists the published limits. Plan the room on [PlantGeo](https://plantgeo.aevani.com/). The [hydroponics catalogue](/products/hydroponics) is a preview, and nothing is for sale yet. Checkout and payouts are not live yet; [applications to sell](/sell) are open.`
 	}
 ];
 

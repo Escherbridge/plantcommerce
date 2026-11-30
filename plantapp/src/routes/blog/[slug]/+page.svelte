@@ -92,7 +92,10 @@
 	}}
 />
 
-<section class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8" aria-labelledby="note-title">
+<section
+	class="blog-note mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8"
+	aria-labelledby="note-title"
+>
 	<nav class="mb-8 text-sm" aria-label="Breadcrumb">
 		<a class="link" href="/blog">Field notes</a>
 		<span aria-hidden="true"> / </span>
@@ -199,10 +202,10 @@
 
 	/* Printed notes drop the site chrome and give blank log rows room to write in. */
 	@media print {
-		:global(.aevani-header),
-		:global(.aevani-footer),
-		:global(.skip-link),
-		:global(.drawer-overlay) {
+		:global(body:has(.blog-note) .aevani-header),
+		:global(body:has(.blog-note) .aevani-footer),
+		:global(body:has(.blog-note) .skip-link),
+		:global(body:has(.blog-note) .drawer-overlay) {
 			display: none !important;
 		}
 		.prose :global(table) {
