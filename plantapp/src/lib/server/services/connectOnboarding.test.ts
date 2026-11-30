@@ -30,7 +30,6 @@ describe('hosted Connect onboarding switch', () => {
 			beginOnboarding({
 				enabled: false,
 				userId: 'user_1',
-				email: 'seller@example.com',
 				role: 'seller',
 				owner: 'seller',
 				refreshUrl: 'https://aevani.com/seller/payouts/refresh',

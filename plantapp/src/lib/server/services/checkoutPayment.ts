@@ -21,6 +21,8 @@ const ACTIVE_ATTEMPT_STATUSES = [
 	'paid'
 ] as const;
 const STRIPE_SESSION_SAFETY_MARGIN_MS = 31 * 60 * 1000;
+/** A session create is bounded by Stripe's ~80 s request timeout; a pending attempt older than this is abandoned. */
+const PENDING_ATTEMPT_TIMEOUT_MS = 3 * 60 * 1000;
 
 export interface CheckoutSessionResult {
 	draftId: string;
@@ -565,17 +567,26 @@ export class CheckoutPaymentService {
 				)
 				.orderBy(desc(table.checkoutPaymentAttempt.attemptNumber))
 				.limit(1);
+			const pastExpiry = draft.expiresAt.getTime() <= Date.now();
 			if (!attempt) {
 				await CheckoutDraftService.releaseReservations(draft.id, 'expired');
 			} else if (attempt.status === 'checkout_created' && attempt.stripeSessionId) {
-				if (await this.expireAtStripe(attempt.stripeSessionId)) {
+				// A session is never payable past the draft's expiry (its own expires_at is at most the draft's).
+				if (pastExpiry || (await this.expireAtStripe(attempt.stripeSessionId))) {
 					await this.releaseConfirmedExpiredAttempt(attempt.id);
 				} else {
 					blocked = true;
 				}
-			} else {
-				blocked = true;
+			} else if (attempt.status === 'pending_session') {
+				// No session id is recorded, so there is nothing to pay or expire here. In flight (under the timeout) blocks;
+				// past the draft's expiry or the timeout the attempt failed ambiguously and is released.
+				if (pastExpiry || Date.now() - attempt.updatedAt.getTime() > PENDING_ATTEMPT_TIMEOUT_MS) {
+					await this.failPendingAttempt(attempt.id, 'stale_pending_attempt');
+				} else {
+					blocked = true;
+				}
 			}
+			// A paid or quarantined attempt is already owned by the webhook / reconciliation; it never blocks a new cart.
 		}
 		return { blocked };
 	}

@@ -214,3 +214,29 @@ export function expireCheckoutSession(
 ): Promise<Stripe.Checkout.Session> {
 	return client.checkout.sessions.expire(sessionId);
 }
+
+export type AccountReader = {
+	accounts: {
+		list: (params: { limit: number; starting_after?: string }) => Promise<{
+			data: { id: string; metadata?: Record<string, string> | null }[];
+			has_more: boolean;
+		}>;
+		retrieve: (id: string) => Promise<unknown>;
+	};
+};
+
+/** One page of connected accounts, newest first (the API has no metadata filter). */
+export function listConnectedAccounts(client: AccountReader, startingAfter?: string) {
+	return client.accounts.list({
+		limit: 100,
+		...(startingAfter ? { starting_after: startingAfter } : {})
+	});
+}
+
+/** Reads one connected account, for readiness when no webhook arrived. */
+export function retrieveConnectedAccount(
+	client: AccountReader,
+	accountId: string
+): Promise<unknown> {
+	return client.accounts.retrieve(accountId);
+}

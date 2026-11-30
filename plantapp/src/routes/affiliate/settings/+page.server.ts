@@ -3,7 +3,7 @@ import { payoutSetupStatus, runPayoutSetup } from '$lib/server/services/payoutSe
 
 export const load: PageServerLoad = async ({ locals }) => ({
 	notice: null as string | null,
-	payoutStatus: await payoutSetupStatus(locals.user, 'affiliate')
+	payoutStatus: await payoutSetupStatus(locals.user, 'affiliate', 'if_stale')
 });
 
 export const actions: Actions = {

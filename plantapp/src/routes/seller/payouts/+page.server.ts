@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user.role !== 'seller') throw redirect(303, '/');
 	return {
 		notice: null as string | null,
-		payoutStatus: await payoutSetupStatus(locals.user, 'seller')
+		payoutStatus: await payoutSetupStatus(locals.user, 'seller', 'if_stale')
 	};
 };
 

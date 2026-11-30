@@ -28,17 +28,24 @@ export type FakeConnectStripe = ReturnType<typeof createConnectStripeFake>;
 
 export function createConnectStripeFake() {
 	const accounts: { id: string; params: CreateParams }[] = [];
+	const reported = new Map<string, Record<string, unknown>>();
 	const byKey = new Map<string, { id: string; fingerprint: string }>();
 	const accountLinkCalls: Record<string, unknown>[] = [];
 	const loginLinkCalls: string[] = [];
 	const v2Calls: { create: unknown[]; accountLink: unknown[] } = { create: [], accountLink: [] };
 
+	const retrieveCalls: string[] = [];
 	const known = (id: string) => accounts.find((account) => account.id === id);
 
 	return {
 		accounts,
 		accountLinkCalls,
 		loginLinkCalls,
+		retrieveCalls,
+		/** Stripe forgets idempotency keys after 24 hours. */
+		forgetIdempotencyKeys: () => byKey.clear(),
+		/** What Stripe reports for an account from now on (the body of an account.updated). */
+		report: (id: string, account: Record<string, unknown>) => void reported.set(id, account),
 		v2Calls,
 		client: {
 			accounts: {
@@ -79,6 +86,33 @@ export function createConnectStripeFake() {
 					accounts.push({ id, params });
 					if (options?.idempotencyKey) byKey.set(options.idempotencyKey, { id, fingerprint });
 					return { id, type: 'none', controller: { type: 'application' } };
+				},
+				list: async (params: { limit: number; starting_after?: string }) => {
+					const newestFirst = [...accounts].reverse();
+					const start = params.starting_after
+						? newestFirst.findIndex((account) => account.id === params.starting_after) + 1
+						: 0;
+					const page = newestFirst.slice(start, start + params.limit);
+					return {
+						data: page.map((account) => ({
+							id: account.id,
+							metadata: account.params.metadata ?? null
+						})),
+						has_more: start + params.limit < newestFirst.length
+					};
+				},
+				retrieve: async (id: string) => {
+					retrieveCalls.push(id);
+					if (!known(id)) throw refusal('resource_missing', `No such account: '${id}'`);
+					return (
+						reported.get(id) ?? {
+							id,
+							object: 'account',
+							country: 'US',
+							capabilities: { transfers: 'inactive' },
+							requirements: { currently_due: ['external_account'], disabled_reason: null }
+						}
+					);
 				},
 				createLoginLink: async (id: string) => {
 					loginLinkCalls.push(id);

@@ -9,6 +9,8 @@ import {
 	type AccountCreator,
 	type AccountLinkCreator,
 	type AccountLinkParams,
+	type AccountReader,
+	listConnectedAccounts,
 	type ConnectAccountParams
 } from '$lib/server/stripeBrand';
 import { AffiliateService } from './affiliate';
@@ -25,16 +27,10 @@ export const CONNECT_ACCOUNT_RESPONSIBILITIES = {
 
 /** v1 account with Stripe-managed risk and the Express dashboard. US only. */
 export function connectedAccountCreateParams(input: {
-	contactEmail: string;
 	metadata: Record<string, string>;
 }): ConnectAccountParams {
-	const email = input.contactEmail.trim().toLowerCase();
-	if (!email.includes('@') || email.length > 200) {
-		throw new Error('Payout setup needs an email address on the account');
-	}
 	return {
 		country: 'US',
-		email,
 		controller: {
 			stripe_dashboard: { type: CONNECT_ACCOUNT_RESPONSIBILITIES.dashboard },
 			requirement_collection: CONNECT_ACCOUNT_RESPONSIBILITIES.requirementCollection,
@@ -81,7 +77,8 @@ export type PayoutSetupResult =
 	| { kind: 'redirect'; url: string };
 
 type ConnectClient = AccountCreator &
-	AccountLinkCreator & {
+	AccountLinkCreator &
+	AccountReader & {
 		accounts: { createLoginLink: (id: string) => Promise<{ url: string }> };
 	};
 
@@ -147,11 +144,32 @@ function clientOrNull(explicit: ConnectClient | null | undefined): ConnectClient
 	}
 }
 
+const ACCOUNT_LOOKUP_PAGE_LIMIT = 10;
+
+/** The Aevani connected account stamped with this payout account id, searching up to 1000 accounts. */
+async function findAccountForPayoutAccount(
+	stripe: AccountReader,
+	payoutAccountId: string
+): Promise<string | null> {
+	let startingAfter: string | undefined;
+	for (let page = 0; page < ACCOUNT_LOOKUP_PAGE_LIMIT; page += 1) {
+		const result = await listConnectedAccounts(stripe, startingAfter);
+		const hit = result.data.find(
+			(account) =>
+				account.metadata?.payout_account_id === payoutAccountId &&
+				account.metadata?.eb_brand === 'aevani'
+		);
+		if (hit) return hit.id;
+		if (!result.has_more || result.data.length === 0) return null;
+		startingAfter = result.data[result.data.length - 1].id;
+	}
+	return null;
+}
+
 /** Opens Stripe hosted onboarding. Does nothing, and does not call Stripe, when onboarding is off. */
 export async function beginOnboarding(input: {
 	enabled: boolean;
 	userId: string;
-	email: string;
 	role: string;
 	owner: 'seller' | 'affiliate';
 	refreshUrl: string;
@@ -167,11 +185,19 @@ export async function beginOnboarding(input: {
 
 	let stripeAccountId = record.stripeAccountId;
 	if (!stripeAccountId) {
+		// A create whose attach was lost may be older than Stripe's 24 h idempotency window: adopt it, never make a second.
+		const found = await stripeSetupCall('account lookup', async () => ({
+			id: await findAccountForPayoutAccount(stripe, record.id)
+		}));
+		if (!found) return { kind: 'unavailable' };
+		stripeAccountId = found.id;
+		if (stripeAccountId) await PayoutAccountService.attachStripeAccount(record.id, stripeAccountId);
+	}
+	if (!stripeAccountId) {
 		const created = await stripeSetupCall('account creation', () =>
 			createConnectedAccount(
 				stripe,
 				connectedAccountCreateParams({
-					contactEmail: input.email,
 					metadata: { payout_account_id: record.id, owner_type: owner.ownerType }
 				}),
 				{ ref: `payout_account:${record.id}`, kind: 'connect_account' },

@@ -154,7 +154,6 @@ describe.skipIf(!databaseUrl)('payout setup and readiness', { timeout: 60_000 },
 		expect(fake.accounts).toHaveLength(1);
 		expect(fake.accounts[0].params).toEqual({
 			country: 'US',
-			email: 'seller@example.com',
 			controller: {
 				stripe_dashboard: { type: 'express' },
 				requirement_collection: 'stripe',
@@ -182,14 +181,10 @@ describe.skipIf(!databaseUrl)('payout setup and readiness', { timeout: 60_000 },
 		expect(await pageStatus('seller')).toBe('setting_up');
 	});
 
-	it('the seller is created with the name the applicant gave, not "Seller"', async () => {
-		await submit('seller', 'setup');
-		const [seller] = await sql`SELECT display_name FROM seller`;
-		expect(seller.display_name).toBe('North Glasshouse');
-	});
-
-	it('a seller with no application is named by their username', async () => {
-		await sql`DELETE FROM seller_application`;
+	it('a seller is named by their username, and an application by a stranger under their email changes nothing', async () => {
+		// /sell needs no login: anyone can submit an application under any email address.
+		await sql`INSERT INTO seller_application (name, email, business_name, offerings, location, message)
+			VALUES ('Mallory', 'seller@example.com', 'Totally Official Store', 'x', 'y', 'z')`;
 		await submit('seller', 'setup');
 		const [seller] = await sql`SELECT display_name FROM seller`;
 		expect(seller.display_name).toBe('northglass');
@@ -207,6 +202,48 @@ describe.skipIf(!databaseUrl)('payout setup and readiness', { timeout: 60_000 },
 		expect(fake.accounts).toHaveLength(1);
 		const [row] = await sql`SELECT stripe_account_id FROM payout_account`;
 		expect(row.stripe_account_id).toBe('acct_fake_1');
+	});
+
+	it('a lost attach after the idempotency window adopts the account Stripe already has', async () => {
+		const first = await submit('seller', 'setup');
+		await sql`UPDATE payout_account SET stripe_account_id = NULL`;
+		fake.forgetIdempotencyKeys();
+		expect(await submit('seller', 'setup')).toEqual(first);
+		expect(fake.accounts).toHaveLength(1);
+		const [row] = await sql`SELECT stripe_account_id FROM payout_account`;
+		expect(row.stripe_account_id).toBe('acct_fake_1');
+	});
+
+	it.each(['seller', 'affiliate'] as const)(
+		'returning from onboarding reads the account from Stripe when no webhook arrived (%s)',
+		async (page) => {
+			await submit(page, 'setup');
+			fake.report('acct_fake_1', { id: 'acct_fake_1', object: 'account', ...ready });
+			expect(await adminStillSettingUp()).toEqual([page]);
+
+			const route =
+				page === 'seller'
+					? await import('./seller/payouts/return/+page.server')
+					: await import('./affiliate/payouts/return/+page.server');
+			const data = (await route.load({
+				locals: { user: page === 'seller' ? sellerUser : affiliateUser }
+			} as never)) as { payoutStatus: string };
+
+			expect(data.payoutStatus).toBe('ready');
+			expect(fake.retrieveCalls).toEqual(['acct_fake_1']);
+			expect(await adminStillSettingUp()).toEqual([]);
+		}
+	);
+
+	it('the payout page catches up on its own once the account has gone quiet, and not before', async () => {
+		await submit('seller', 'setup');
+		fake.report('acct_fake_1', { id: 'acct_fake_1', object: 'account', ...ready });
+		expect(await pageStatus('seller')).toBe('setting_up');
+		expect(fake.retrieveCalls).toEqual([]);
+
+		await sql`UPDATE payout_account SET updated_at = now() - interval '5 minutes'`;
+		expect(await pageStatus('seller')).toBe('ready');
+		expect(fake.retrieveCalls).toEqual(['acct_fake_1']);
 	});
 
 	it('the Express dashboard link opens for an account that was set up', async () => {

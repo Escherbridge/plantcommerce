@@ -68,6 +68,7 @@ describe.skipIf(!databaseUrl)(
 			async (_label, reason) => {
 				stripeFake.client = {
 					accounts: {
+						list: async () => ({ data: [], has_more: false }),
 						create: async () => {
 							throw stripeRefusal(reason);
 						},
@@ -99,9 +100,33 @@ describe.skipIf(!databaseUrl)(
 			expect(errorLog).toHaveBeenCalledTimes(1);
 		});
 
+		it('a Stripe idempotency mismatch is not silent: setup is unavailable and the log names the error', async () => {
+			stripeFake.client = {
+				accounts: {
+					list: async () => ({ data: [], has_more: false }),
+					create: async () => {
+						throw new Stripe.errors.StripeIdempotencyError({
+							type: 'idempotency_error',
+							code: 'idempotency_key_in_use',
+							message: 'Keys for idempotent requests can only be used with the same parameters.',
+							statusCode: 400
+						});
+					},
+					createLoginLink: async () => ({ url: 'x' })
+				},
+				accountLinks: { create: async () => ({ url: 'x' }) }
+			};
+			const result = (await submit('setup')) as { notice: string };
+			expect(result.notice).toBe('Payout setup is not available yet.');
+			expect(String(errorLog.mock.calls[0][0])).toMatch(
+				/StripeIdempotencyError idempotency_key_in_use .*same parameters/
+			);
+		});
+
 		it('an error that is not Stripe is not swallowed', async () => {
 			stripeFake.client = {
 				accounts: {
+					list: async () => ({ data: [], has_more: false }),
 					create: async () => {
 						throw new TypeError('our bug');
 					},

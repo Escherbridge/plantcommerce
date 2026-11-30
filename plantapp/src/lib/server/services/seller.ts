@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as table from '$lib/server/db/schema';
 
 export function normalizeSellerDisplayName(value: string): string {
@@ -17,19 +17,13 @@ export function snapshotSellerId(sellerId: number | null | undefined): number | 
 	return sellerId ?? null;
 }
 
-/** The business name the applicant gave on /sell (latest application for their email), else their username. */
-async function applicantName(
-	tx: any,
-	account: { email: string; username: string }
-): Promise<string> {
-	const [application] = await tx
-		.select({ businessName: table.sellerApplication.businessName })
-		.from(table.sellerApplication)
-		.where(sql`lower(${table.sellerApplication.email}) = ${account.email.toLowerCase()}`)
-		.orderBy(desc(table.sellerApplication.createdAt))
-		.limit(1);
-	// The application form allows 160 characters; a seller name is capped at 80.
-	return (application?.businessName ?? account.username).trim().slice(0, 80) || account.username;
+/** The default storefront name is the account's own username. /sell applications are unauthenticated, so they never name a seller. */
+function defaultSellerName(username: string): string {
+	try {
+		return normalizeSellerDisplayName(username);
+	} catch {
+		return 'Seller';
+	}
 }
 
 export class SellerService {
@@ -42,7 +36,6 @@ export class SellerService {
 			.select({
 				id: table.user.id,
 				role: table.user.role,
-				email: table.user.email,
 				username: table.user.username
 			})
 			.from(table.user)
@@ -52,7 +45,7 @@ export class SellerService {
 			throw new Error('Only a seller account can own products');
 		}
 		const displayName = normalizeSellerDisplayName(
-			input.displayName ?? (await applicantName(tx, account))
+			input.displayName ?? defaultSellerName(account.username)
 		);
 
 		const [existing] = await tx
