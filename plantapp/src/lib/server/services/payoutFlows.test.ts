@@ -587,6 +587,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 			await jobs.runAffiliateBatch(batchEnv, null);
 			await sql`UPDATE affiliate_payout_batch SET status = 'sending', send_amount_minor = 500,
 				send_stripe_account_id = 'acct_old', send_started_at = now() - interval '1 hour'`;
+			const [claimed] = await sql`SELECT id FROM affiliate_payout_batch`;
+			await sql`INSERT INTO affiliate_payout_batch_line (batch_id, commission_id, sent_minor) VALUES (${claimed.id}, 'c0', 500)`;
 			const stripe = fakeStripe({ honorIdempotency: false });
 
 			await jobs.runAffiliateBatch(batchEnv, stripe.client);
@@ -616,13 +618,11 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				VALUES ('cr1', 'c0', 'reversal_credited', 500, 'usd', 'commission:c0:reversal:chargeback:dp_1:credit', 'dispute_won')`;
 			await addApprovedCommission(2);
 			await jobs.runAffiliateBatch(batchEnv, stripe.client);
-			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500, 1000]);
-
-			// Replayed runs add nothing further: the credit was recorded on the batch it rode with.
-			await jobs.runAffiliateBatch(batchEnv, stripe.client);
-			await addApprovedCommission(3);
-			await jobs.runAffiliateBatch(batchEnv, stripe.client);
-			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500, 1000, 500]);
+			// The credit rides with this batch, and no charge of this batch funded it: held for a person, nothing sent.
+			expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([500]);
+			const [held] =
+				await sql`SELECT failure_reason FROM payout_transfer WHERE kind = 'affiliate' AND status = 'failed'`;
+			expect(held.failure_reason).toBe('credit_unbound_manual_review');
 		});
 
 		describe('H-A: a credit is gated like any other money in the batch', () => {
@@ -662,11 +662,18 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 					await sql`SELECT id, status, total_minor::int AS total, credit_planned_minor::int AS credit FROM affiliate_payout_batch WHERE id <> 'old'`;
 				expect(waiting).toMatchObject({ status: 'pending_approval', total: 2060, credit: 2000 });
 
+				// The credit is not funded by any charge of this batch, so even approved it is held for a person.
 				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
-				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2060]);
+				expect(stripe.transfers).toHaveLength(0);
+				const [held] =
+					await sql`SELECT status, failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
+				expect(held).toEqual({ status: 'failed', failure_reason: 'credit_unbound_manual_review' });
+				expect(
+					(await sql`SELECT status FROM affiliate_payout_batch WHERE id = ${waiting.id}`)[0].status
+				).toBe('approved');
 			});
 
-			it('a credit-only balance at or above the minimum produces a batch and is paid', async () => {
+			it('a credit-only balance at or above the minimum produces a batch that is held, never bound to some charge', async () => {
 				await seedCommission(0);
 				await owedCredit(2000);
 				await commissionOf(0, 60, false); // the affiliate has a commission, but nothing is due
@@ -677,7 +684,70 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 					stripe.client
 				);
 
-				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2000]);
+				// Another funded order appears later; a recomputed "latest charge" must not matter, and nothing is sent.
+				await orderIdFor(60);
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' },
+					stripe.client
+				);
+				expect(stripe.transfers).toHaveLength(0);
+				const [held] =
+					await sql`SELECT failure_reason FROM payout_transfer WHERE kind = 'affiliate'`;
+				expect(held.failure_reason).toBe('credit_unbound_manual_review');
+			});
+
+			it('a credit-only batch whose transfer reached Stripe before a crash is adopted on resume, not paid twice', async () => {
+				await seedCommission(0);
+				await owedCredit(2000);
+				await commissionOf(0, 60, false);
+				await jobs.runAffiliateBatch({ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' }, null);
+				const [batch] = await sql`SELECT id FROM affiliate_payout_batch WHERE id <> 'old'`;
+				await sql`UPDATE affiliate_payout_batch SET status = 'sending', send_amount_minor = 2000, credit_applied_minor = 2000,
+					send_stripe_account_id = 'acct_2', send_started_at = now() - interval '1 hour' WHERE id = ${batch.id}`;
+				const stripe = fakeStripe({ honorIdempotency: false });
+				// Run 1 sent the credit on ch_1 and died before the database transaction; then a newer order appeared.
+				stripe.transfers.push({
+					id: 'tr_credit',
+					amount: 2000,
+					destination: 'acct_2',
+					source_transaction: 'ch_1',
+					metadata: { batch_id: batch.id, source_charge: 'ch_1' }
+				});
+				await orderIdFor(60);
+
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' },
+					stripe.client
+				);
+
+				expect(stripe.transfers).toHaveLength(1);
+				expect(
+					(await sql`SELECT status FROM affiliate_payout_batch WHERE id = ${batch.id}`)[0].status
+				).toBe('paid');
+				const [row] =
+					await sql`SELECT stripe_transfer_id FROM payout_transfer WHERE kind = 'affiliate' AND status = 'succeeded'`;
+				expect(row.stripe_transfer_id).toBe('tr_credit');
+			});
+
+			it('a credit in EUR is never bound to a USD charge', async () => {
+				await seedCommission(0);
+				const [affiliate] = await sql`SELECT id FROM affiliate LIMIT 1`;
+				await sql`INSERT INTO affiliate_payout (id, affiliate_id, payout_reference, currency, amount_minor) VALUES ('po-old', ${affiliate.id}, 'batch:old', 'eur', 1)`;
+				await sql`INSERT INTO affiliate_payout_batch (id, currency, total_minor, status, debt_applied_minor) VALUES ('old', 'eur', 1, 'paid', 2000)`;
+				await sql`INSERT INTO affiliate_commission_ledger (id, affiliate_id, affiliate_link_id, source_order_id, source_checkout_draft_id,
+					source_stripe_webhook_event_id, source_reference, currency, quoted_amount_minor, commission_rate_bps, draft_snapshot_hash,
+					tier_code, tier_version, terms_version, disclosure_version)
+					VALUES ('keur', ${affiliate.id}, 1, ${await orderIdFor(0)}, 'kd', 'kw', 'kr', 'eur', 60, 500, ${'a'.repeat(64)}, 'unset', 0, 't', 'd')`;
+				await sql`INSERT INTO affiliate_commission_ledger_event (id, commission_id, event_type, amount_delta_minor, currency, event_reference, reason_code)
+					VALUES ('kpe', 'keur', 'pending', 60, 'eur', 'commission:keur:pending', 'initial_accrual')`;
+				const stripe = fakeStripe();
+
+				await jobs.runAffiliateBatch(
+					{ ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' },
+					stripe.client
+				);
+
+				expect(stripe.transfers).toHaveLength(0);
 			});
 
 			it('a credit-only balance below the minimum creates no batch and stays owed', async () => {
@@ -741,24 +811,15 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				const stripe = fakeStripe();
 				await jobs.runAffiliateBatch(gateEnv, stripe.client);
 				const [waiting] = await sql`SELECT id FROM affiliate_payout_batch WHERE id <> 'old'`;
-				// Another dispute is won while the batch waits: the credit grows to 2500.
+				// Another dispute is won while the batch waits: the credit grows to 2500. Approval still sends nothing.
 				await sql`UPDATE affiliate_payout_batch SET debt_applied_minor = 2500 WHERE id = 'old'`;
 
 				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client);
 
-				expect(stripe.transfers).toHaveLength(0);
-				const [back] =
-					await sql`SELECT status, total_minor::int AS total, blocked_reason FROM affiliate_payout_batch WHERE id = ${waiting.id}`;
-				expect(back).toEqual({
-					status: 'pending_approval',
-					total: 2560,
-					blocked_reason: 'credit_changed'
-				});
-				await jobs.approveAffiliateBatch(waiting.id, gateEnv, stripe.client, new Date(), 'admin-7');
-				expect(stripe.transfers.map((transfer) => transfer.amount)).toEqual([2560]);
-				const [approver] =
-					await sql`SELECT approved_by FROM affiliate_payout_batch WHERE id = ${waiting.id}`;
-				expect(approver.approved_by).toBe('admin-7');
+				expect(stripe.transfers).toHaveLength(0); // credit is held for review, never sent unbound
+				const [held] =
+					await sql`SELECT failure_reason FROM payout_transfer WHERE kind = 'affiliate' AND status = 'failed'`;
+				expect(held.failure_reason).toBe('credit_unbound_manual_review');
 			});
 		});
 
@@ -868,6 +929,44 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				await sql`SELECT source_transaction, stripe_transfer_id FROM payout_transfer WHERE kind = 'affiliate' ORDER BY source_transaction`;
 			expect(rows.map((row) => row.stripe_transfer_id)).toEqual(['tr_leg1', 'tr_2']);
 			expect((await sql`SELECT status FROM affiliate_payout_batch`)[0].status).toBe('paid');
+		});
+
+		it('a leg Stripe definitively refuses holds the batch for a person and is not retried', async () => {
+			await seedCommission(1);
+			const refusing = fakeStripe();
+			let attempts = 0;
+			refusing.client.transfers.create = async () => {
+				attempts += 1;
+				throw Object.assign(new Error('amount exceeds the charge'), {
+					type: 'StripeInvalidRequestError',
+					statusCode: 400,
+					code: 'amount_too_large'
+				});
+			};
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			await jobs.runAffiliateBatch(batchEnv, refusing.client);
+			await sql`UPDATE affiliate_payout_batch SET send_started_at = now() - interval '1 hour'`;
+			await jobs.runAffiliateBatch(batchEnv, refusing.client);
+
+			expect(attempts).toBe(1);
+			const [held] =
+				await sql`SELECT failure_reason FROM payout_transfer WHERE kind = 'affiliate' AND status = 'failed'`;
+			expect(held.failure_reason).toBe('transfer_refused_manual_review');
+		});
+
+		it('a pending row under the pre-leg key is superseded when the legs are written', async () => {
+			await seedCommission(1);
+			await jobs.runAffiliateBatch(batchEnv, null);
+			const [batch] = await sql`SELECT id FROM affiliate_payout_batch`;
+			await sql`INSERT INTO payout_transfer (id, kind, batch_id, amount_minor, currency, status, failure_reason, idempotency_key)
+				VALUES ('pt-old', 'affiliate', ${batch.id}, 500, 'usd', 'pending', 'transfer_failed;x', ${'affiliate-batch:' + batch.id})`;
+
+			await jobs.runAffiliateBatch(batchEnv, fakeStripe().client);
+
+			const [old] =
+				await sql`SELECT status, failure_reason FROM payout_transfer WHERE id = 'pt-old'`;
+			expect(old).toEqual({ status: 'skipped', failure_reason: 'superseded_by_legs' });
 		});
 
 		it('a commission whose order has no recorded charge cannot be bound: the batch is held for a person and nothing is sent', async () => {

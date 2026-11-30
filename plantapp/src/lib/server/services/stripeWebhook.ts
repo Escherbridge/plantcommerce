@@ -177,8 +177,10 @@ async function ignoredBeforeClaim(event: Stripe.Event): Promise<PreClaimVerdict>
 	}
 	const object = event.data?.object;
 	const type = event.type as string;
-	const isMoney = type === 'charge.refunded' || type.startsWith('charge.dispute.');
-	if (isMoney && moneyEventFacts(type, object)?.chargeId) {
+	// refund.* is gated too: a dashboard Refund carries no stamp, so it resolves through its charge / PaymentIntent.
+	const isMoney =
+		type === 'charge.refunded' || type.startsWith('charge.dispute.') || type.startsWith('refund.');
+	if (isMoney && (type.startsWith('refund.') || moneyEventFacts(type, object)?.chargeId)) {
 		const { ownership, basis } = await classifyMoneyEvent(object);
 		if (ownership === 'error') throw new Error('Stripe event ownership could not be established');
 		if (ownership === 'foreign') {
@@ -248,9 +250,19 @@ export class StripeWebhookService {
 			const session = await StripeCheckoutService.getCheckoutSession(sessionId);
 			const payment = await this.findPaymentBySession(session.id);
 			if (!payment) {
-				if (session.metadata?.checkout_draft_reference) {
+				// Ours (stamped aevani, or naming a draft we hold) and unapplicable is an error; anything else is another brand's.
+				const draftReference = session.metadata?.checkout_draft_reference;
+				const [knownDraft] = draftReference
+					? await db
+							.select({ id: table.checkoutDraft.id })
+							.from(table.checkoutDraft)
+							.where(eq(table.checkoutDraft.reference, draftReference))
+							.limit(1)
+					: [];
+				if (brandVerdict(session.metadata) === 'ours' || knownDraft) {
 					throw new Error('Stripe Checkout Session references an unknown checkout draft');
 				}
+				console.info('[Stripe Webhook] Ignoring foreign checkout session', event.id, session.id);
 				await this.finishEvent(event.id, 'ignored');
 				return 'ignored';
 			}

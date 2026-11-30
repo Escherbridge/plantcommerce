@@ -57,7 +57,7 @@ function versioned(options?: { idempotencyKey?: string }) {
 	return { ...options, idempotencyKey: `${options.idempotencyKey}:${STRIPE_REQUEST_VERSION}` };
 }
 
-type CheckoutParams = NonNullable<
+export type CheckoutParams = NonNullable<
 	Parameters<InstanceType<typeof Stripe>['checkout']['sessions']['create']>[0]
 >;
 

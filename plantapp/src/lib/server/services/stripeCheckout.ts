@@ -1,10 +1,8 @@
 import { getStripeClient } from '$lib/server/stripe';
-import { createCheckoutSession, draftRef } from '$lib/server/stripeBrand';
+import { createCheckoutSession, draftRef, type CheckoutParams } from '$lib/server/stripeBrand';
 import Stripe from 'stripe';
 
-type CheckoutSessionCreateParams = NonNullable<
-	Parameters<InstanceType<typeof Stripe>['checkout']['sessions']['create']>[0]
->;
+type CheckoutSessionCreateParams = CheckoutParams;
 
 export interface CheckoutLineItem {
 	name: string;

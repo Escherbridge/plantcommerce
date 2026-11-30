@@ -100,9 +100,35 @@ describe('card statement suffix', () => {
 describe('the only door', () => {
 	const sourceRoot = join(import.meta.dirname, '..', '..');
 	const allowed = new Set(['lib/server/stripeBrand.ts']);
-	// Money objects only: accounts and onboarding links carry no money.
-	const direct =
-		/\.(?:checkout\.sessions|paymentIntents|setupIntents|refunds|transfers)\s*\.\s*(?:create|createReversal)\s*\(/;
+	// Money objects only: accounts and onboarding links carry no money. Guards against accidents, not deliberate bypass.
+	const names = 'checkout|sessions|paymentIntents|setupIntents|refunds|transfers|charges|payouts|paymentLinks|invoices';
+	const patterns = [
+		// stripe.transfers.create( / client?.checkout.sessions.create( / .createReversal(
+		/\.\s*(?:transfers|paymentIntents|setupIntents|refunds|charges|payouts|paymentLinks|invoices)\s*\??\.\s*(?:create|createReversal)\s*\(/,
+		/\.\s*checkout\s*\??\.\s*sessions\s*\??\.\s*create\s*\(/,
+		// stripe['transfers'], stripe["checkout"]
+		new RegExp(String.raw`\[\s*['"](?:${names})['"]\s*\]`),
+		// const { transfers } = stripe;  const { checkout: c } = getStripeClient();
+		new RegExp(String.raw`\{[^}]*\b(?:${names})\b[^}]*\}\s*=\s*[\w.]*(?:stripe|client)`, 'i')
+	];
+	const isDirect = (source: string) => patterns.some((pattern) => pattern.test(source));
+
+	it('recognises the direct, destructured and bracket forms', () => {
+		for (const bypass of [
+			'await stripe.transfers.create(x)',
+			'await client.transfers.createReversal(id, p)',
+			'await stripe.checkout.sessions.create(x)',
+			'await stripe.invoices.create(x)',
+			'await stripe.paymentLinks\n\t.create(x)',
+			'const { transfers } = stripe;',
+			'const { checkout: c, refunds } = getStripeClient();',
+			"stripe['transfers'].create(x)",
+			'stripe["payouts"]'
+		]) {
+			expect(isDirect(bypass), bypass).toBe(true);
+		}
+		expect(isDirect('const { id } = stripeClient; account.payoutsEnabled')).toBe(false);
+	});
 
 	function sourceFiles(directory: string): string[] {
 		return readdirSync(directory).flatMap((name) => {
@@ -116,7 +142,7 @@ describe('the only door', () => {
 		const offenders = sourceFiles(sourceRoot)
 			.map((path) => relative(sourceRoot, path).split(sep).join('/'))
 			.filter((path) => !allowed.has(path))
-			.filter((path) => direct.test(readFileSync(join(sourceRoot, path), 'utf8')));
+			.filter((path) => isDirect(readFileSync(join(sourceRoot, path), 'utf8')));
 		expect(offenders).toEqual([]);
 	});
 });

@@ -1,8 +1,9 @@
 import { encodeTransferFailure, redactSecrets } from '$lib/server/logRedaction';
-import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { createTransfer, orderRef } from '$lib/server/stripeBrand';
+import { isDefinitiveStripeRefusal } from './refundCore';
 import { apportionMinor } from './sellerEarnings';
 import { AffiliateCommissionService } from './affiliateCommission';
 import {
@@ -843,6 +844,10 @@ export async function payApprovedAffiliateBatch(
 			return 'nothing_due';
 		}
 		if (!account?.stripeAccountId) return 'no_account';
+		// Credit is not funded by any charge of this batch, so it is never sent automatically.
+		if (batch.creditPlannedMinor > 0) {
+			return await flagCreditUnbound(batchId, batch.totalMinor, batch.currency);
+		}
 		// Before anything is claimed: nothing to release if the platform balance would drop below the reserve.
 		// The send can be at most the due commission plus any credit owed to the affiliate (debt only lowers it).
 		const creditEstimateMinor = Math.max(
@@ -985,19 +990,9 @@ export async function payApprovedAffiliateBatch(
 	}
 
 	// One transfer per funding charge, each bound to it (source_transaction), so no leg can draw on another brand.
-	const legs = await fundingLegs(db, payout.affiliateId, await loadBatchLines(db, batchId));
+	// Legs come only from the lines fixed at claim time, never from a fresh query, so a resume sees the same legs.
+	const legs = await fundingLegs(db, await loadBatchLines(db, batchId));
 	if (!legs) return await flagUnbound(batchId, amountMinor, batch.currency);
-	const legAmounts = apportionMinor(
-		amountMinor,
-		legs.map((leg) => leg.weightMinor)
-	);
-	const sendLegs = legs
-		.map((leg, index) => ({
-			...leg,
-			amountMinor: legAmounts[index],
-			key: `affiliate-batch:${batchId}:${leg.chargeId}`
-		}))
-		.filter((leg) => leg.amountMinor > 0);
 
 	let existing: FoundTransfer[] = [];
 	if (batch.status === 'sending') {
@@ -1013,11 +1008,44 @@ export async function payApprovedAffiliateBatch(
 	}
 	// A transfer sent before bound transfers existed carries no source_charge and covers the whole batch.
 	const wholeBatch = existing.find((transfer) => !transfer.metadata?.source_charge);
+	// No commission lines (credit only): any transfer carrying this batch id already covers it.
+	const coveringTransfer = wholeBatch ?? (legs.length === 0 ? existing[0] : undefined);
+	let sendLegs: (FundingLeg & { amountMinor: number; key: string })[];
 	const transferIds = new Map<string, string>();
-	for (const leg of sendLegs) {
-		const found =
-			wholeBatch ?? existing.find((transfer) => transfer.metadata?.source_charge === leg.chargeId);
-		if (found) transferIds.set(leg.chargeId, found.id);
+	if (coveringTransfer && legs.length === 0) {
+		sendLegs = [
+			{
+				chargeId: coveringTransfer.metadata?.source_charge ?? '',
+				orderId: 0,
+				weightMinor: 0,
+				amountMinor,
+				key: `affiliate-batch:${batchId}`
+			}
+		];
+		transferIds.set(sendLegs[0].chargeId, coveringTransfer.id);
+	} else {
+		// Credit (money no charge of this batch funded) is never bound to an unrelated charge: hold it for a person.
+		if ((batch.status === 'sending' ? batch.creditAppliedMinor : 0) > 0 || legs.length === 0) {
+			if (!coveringTransfer) return await flagCreditUnbound(batchId, amountMinor, batch.currency);
+		}
+		// Each leg is at most its own commissions: the bound amount is the send amount, which carries no credit here.
+		const legAmounts = apportionMinor(
+			amountMinor,
+			legs.map((leg) => leg.weightMinor)
+		);
+		sendLegs = legs
+			.map((leg, index) => ({
+				...leg,
+				amountMinor: legAmounts[index],
+				key: `affiliate-batch:${batchId}:${leg.chargeId}`
+			}))
+			.filter((leg) => leg.amountMinor > 0);
+		for (const leg of sendLegs) {
+			const found =
+				wholeBatch ??
+				existing.find((transfer) => transfer.metadata?.source_charge === leg.chargeId);
+			if (found) transferIds.set(leg.chargeId, found.id);
+		}
 	}
 	const missing = sendLegs.filter((leg) => !transferIds.has(leg.chargeId));
 	if (missing.length > 0 && batch.status === 'sending' && sentTo !== account.stripeAccountId) {
@@ -1033,6 +1061,18 @@ export async function payApprovedAffiliateBatch(
 		return 'manual_review';
 	}
 	if (missing.length > 0) {
+		// A leg Stripe refused earlier is held for a person; it is never created again by a later sweep.
+		const [refused] = await db
+			.select({ id: table.payoutTransfer.id })
+			.from(table.payoutTransfer)
+			.where(
+				and(
+					eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}:review`),
+					eq(table.payoutTransfer.failureReason, 'transfer_refused_manual_review')
+				)
+			)
+			.limit(1);
+		if (refused) return 'manual_review';
 		// A resumed claim that Stripe does not hold yet is about to create its transfers: same float rule applies.
 		if (
 			!(await affiliateFloatAllows(client, {
@@ -1064,7 +1104,16 @@ export async function payApprovedAffiliateBatch(
 				);
 				transferIds.set(leg.chargeId, transfer.id);
 			} catch (error) {
-				// The batch stays `sending`; the next run finds the legs Stripe already holds before creating any.
+				// A leg Stripe definitively refuses (not a low balance) will never succeed: hold the batch for a person.
+				if (isUnrecoverableLegRefusal(error)) {
+					console.error(
+						'[Affiliate batch] Transfer refused',
+						batchId,
+						redactSecrets(String((error as Error)?.message ?? error))
+					);
+					return await flagLegRefused(batchId, amountMinor, batch.currency);
+				}
+				// Transient: the batch stays `sending`; the next run finds the legs Stripe already holds before creating any.
 				console.error(
 					'[Affiliate batch] Transfer failed; batch left in sending',
 					batchId,
@@ -1124,7 +1173,7 @@ export async function payApprovedAffiliateBatch(
 					status: 'succeeded',
 					idempotencyKey: leg.key,
 					stripeTransferId,
-					sourceTransaction: leg.chargeId,
+					sourceTransaction: leg.chargeId || null,
 					createdAt: now,
 					updatedAt: sql`now()`
 				})
@@ -1133,6 +1182,16 @@ export async function payApprovedAffiliateBatch(
 					set: { status: 'succeeded', stripeTransferId, failureReason: null, updatedAt: sql`now()` }
 				});
 		}
+		// A `pending` row under the pre-leg key (written before per-leg keys) is superseded by the legs just written.
+		await tx
+			.update(table.payoutTransfer)
+			.set({ status: 'skipped', failureReason: 'superseded_by_legs', updatedAt: sql`now()` })
+			.where(
+				and(
+					eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}`),
+					eq(table.payoutTransfer.status, 'pending')
+				)
+			);
 		await tx
 			.update(table.affiliatePayoutBatch)
 			.set({ status: 'paid', blockedReason: null, blockedAt: null })
@@ -1157,30 +1216,12 @@ async function loadBatchLines(executor: any, batchId: string): Promise<BatchLine
 
 /**
  * The charges that fund a batch, weighted by what each contributed (sorted, so a resume sees the same legs).
- * A batch with no commission (credit only) falls back to the affiliate's latest funded order. Null when any
- * contributing order has no charge: that batch cannot be bound, so nothing is sent.
+ * Empty when the batch has no commission (credit only). Null when any contributing order has no charge: that
+ * batch cannot be bound, so nothing is sent.
  */
-async function fundingLegs(
-	executor: any,
-	affiliateId: number,
-	lines: BatchLine[]
-): Promise<FundingLeg[] | null> {
+async function fundingLegs(executor: any, lines: BatchLine[]): Promise<FundingLeg[] | null> {
 	const weighted = lines.filter((line) => line.sentMinor > 0);
-	if (weighted.length === 0) {
-		const [latest] = await executor
-			.select({ orderId: table.order.id, chargeId: table.order.stripeChargeId })
-			.from(table.affiliateCommissionLedger)
-			.innerJoin(table.order, eq(table.order.id, table.affiliateCommissionLedger.sourceOrderId))
-			.where(
-				and(
-					eq(table.affiliateCommissionLedger.affiliateId, affiliateId),
-					isNotNull(table.order.stripeChargeId)
-				)
-			)
-			.orderBy(desc(table.order.createdAt))
-			.limit(1);
-		return latest ? [{ chargeId: latest.chargeId, orderId: latest.orderId, weightMinor: 1 }] : null;
-	}
+	if (weighted.length === 0) return [];
 	const rows: { commissionId: string; orderId: number; chargeId: string | null }[] = await executor
 		.select({
 			commissionId: table.affiliateCommissionLedger.id,
@@ -1209,6 +1250,38 @@ async function fundingLegs(
 		byCharge.set(row.chargeId, leg);
 	}
 	return [...byCharge.values()].sort((a, b) => (a.chargeId < b.chargeId ? -1 : 1));
+}
+
+/** Stripe refused a leg for a reason retrying cannot fix (a low platform balance is not one). */
+function isUnrecoverableLegRefusal(error: unknown): boolean {
+	return (
+		isDefinitiveStripeRefusal(error) &&
+		(error as { code?: unknown }).code !== 'balance_insufficient'
+	);
+}
+
+async function flagCreditUnbound(batchId: string, amountMinor: number, currency: string) {
+	await flagForManualReview({
+		key: `affiliate-batch:${batchId}`,
+		kind: 'affiliate',
+		reason: 'credit_unbound_manual_review',
+		batchId,
+		amountMinor,
+		currency
+	});
+	return 'manual_review' as const;
+}
+
+async function flagLegRefused(batchId: string, amountMinor: number, currency: string) {
+	await flagForManualReview({
+		key: `affiliate-batch:${batchId}`,
+		kind: 'affiliate',
+		reason: 'transfer_refused_manual_review',
+		batchId,
+		amountMinor,
+		currency
+	});
+	return 'manual_review' as const;
 }
 
 /** A batch whose funding charge is unknown is held for a person: sending it unbound could spend another brand's money. */

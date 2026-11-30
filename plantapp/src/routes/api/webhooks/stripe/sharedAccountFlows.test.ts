@@ -264,6 +264,58 @@ describe.skipIf(!databaseUrl)(
 				}
 			);
 
+			it('a refund.* event of another brand is acknowledged with no row, like charge.refunded', async () => {
+				await startCheckout();
+				hoisted.retrieve.mockResolvedValue({ id: 'pi_x', created: nowSeconds(), metadata: {} });
+				vi.spyOn(console, 'info').mockImplementation(() => {});
+
+				expect(
+					await deliver('refund.created', {
+						id: 're_x',
+						charge: 'ch_x',
+						payment_intent: 'pi_x',
+						amount: 500
+					})
+				).toBe(200);
+
+				await nothingWritten();
+			});
+
+			describe('checkout.session.* of another brand', () => {
+				const draftKey = { checkout_draft_reference: 'someone-elses-draft' };
+
+				it('an unstamped session that names a draft we do not hold is ignored, not an error', async () => {
+					sessions.set('cs_foreign', { id: 'cs_foreign', mode: 'payment', metadata: draftKey });
+					vi.spyOn(console, 'info').mockImplementation(() => {});
+
+					expect(await deliver('checkout.session.completed', { id: 'cs_foreign' })).toBe(200);
+
+					expect(await count(sql`SELECT count(*)::int AS n FROM "order"`)).toBe(0);
+				});
+
+				it('a session stamped glitxz is dropped before anything is claimed', async () => {
+					vi.spyOn(console, 'info').mockImplementation(() => {});
+					expect(
+						await deliver('checkout.session.completed', {
+							id: 'cs_g',
+							metadata: { eb_brand: 'glitxz' }
+						})
+					).toBe(200);
+					expect(await count(sql`SELECT count(*)::int AS n FROM stripe_webhook_event`)).toBe(0);
+				});
+
+				it('a session stamped aevani that names an unknown draft is still an error', async () => {
+					sessions.set('cs_ours', {
+						id: 'cs_ours',
+						mode: 'payment',
+						metadata: { ...draftKey, eb_brand: 'aevani' }
+					});
+					vi.spyOn(console, 'error').mockImplementation(() => {});
+
+					expect(await deliver('checkout.session.completed', { id: 'cs_ours' })).toBe(500);
+				});
+			});
+
 			it('an event whose ownership cannot be established answers non-2xx so Stripe retries', async () => {
 				await startCheckout();
 				hoisted.retrieve.mockRejectedValue(new Error('connection reset'));
