@@ -57,6 +57,13 @@ export type AffiliateTransferClient = TransferClient & {
  * Always judged and stamped with the database clock (`now()`), never a caller's run-wide timestamp.
  */
 const STALE_CLAIM_SQL = sql`now() - interval '2 minutes'`;
+/**
+ * Affiliate batch lease: a claim or takeover less than ten minutes old belongs to a live sender. Longer than the seller
+ * lease because one batch sends its legs one after another, each bounded at about 61 s (AGENTS.md "Held money").
+ */
+const BATCH_LEASE_SQL = sql`now() - interval '10 minutes'`;
+/** A sender that found its batch taken over or closed after it created a leg: the leg is held for an admin. */
+export const BATCH_UNRECORDABLE_HOLD = 'batch_transfer_unrecordable_manual_review';
 
 /**
  * The affiliate's SIGNED running balance (no clamp): positive is what they still owe back, negative is a credit owed
@@ -897,6 +904,8 @@ export async function payApprovedAffiliateBatch(
 		.limit(1);
 
 	let amountMinor: number;
+	/** This sender's lease token on the batch (fencing token): written at claim or takeover, checked before each leg. */
+	let leaseToken = '';
 	// The destination fixed at claim time, not the affiliate's current account, is what a prior send used.
 	let sentTo: string | null = account?.stripeAccountId ?? null;
 	if (batch.status === 'approved') {
@@ -942,6 +951,7 @@ export async function payApprovedAffiliateBatch(
 		const stripeAccountId = account.stripeAccountId;
 		// Claim under the affiliate's payout-account lock so two batches cannot net the same debt twice.
 		const claimed = await db.transaction(async (tx) => {
+			leaseToken = crypto.randomUUID();
 			await tx
 				.select({ id: table.payoutAccount.id })
 				.from(table.payoutAccount)
@@ -1002,7 +1012,8 @@ export async function payApprovedAffiliateBatch(
 					blockedReason: null,
 					blockedAt: null,
 					sendStartedAt: sql`now()`,
-					sendStripeAccountId: stripeAccountId
+					sendStripeAccountId: stripeAccountId,
+					sendLeaseToken: leaseToken
 				})
 				.where(
 					and(
@@ -1038,23 +1049,30 @@ export async function payApprovedAffiliateBatch(
 				await tx
 					.update(table.affiliatePayoutBatch)
 					.set({ status: 'paid', blockedReason: null, blockedAt: null })
-					.where(eq(table.affiliatePayoutBatch.id, batchId));
+					.where(
+						and(
+							eq(table.affiliatePayoutBatch.id, batchId),
+							eq(table.affiliatePayoutBatch.status, 'sending'),
+							eq(table.affiliatePayoutBatch.sendLeaseToken, leaseToken)
+						)
+					);
 			});
 			return 'paid';
 		}
 	} else {
 		if (batch.sendAmountMinor === null || !account?.stripeAccountId) return 'no_account';
 		// Take over only a stale claim; the conditional UPDATE lets exactly one resumer through.
+		leaseToken = crypto.randomUUID();
 		const takenOver = await db
 			.update(table.affiliatePayoutBatch)
-			.set({ sendStartedAt: sql`now()` })
+			.set({ sendStartedAt: sql`now()`, sendLeaseToken: leaseToken })
 			.where(
 				and(
 					eq(table.affiliatePayoutBatch.id, batchId),
 					eq(table.affiliatePayoutBatch.status, 'sending'),
 					or(
 						isNull(table.affiliatePayoutBatch.sendStartedAt),
-						sql`${table.affiliatePayoutBatch.sendStartedAt} < ${STALE_CLAIM_SQL}`
+						sql`${table.affiliatePayoutBatch.sendStartedAt} < ${BATCH_LEASE_SQL}`
 					)
 				)
 			)
@@ -1148,7 +1166,25 @@ export async function payApprovedAffiliateBatch(
 			await markBatchBlocked(batchId, 'float');
 			return 'float_blocked';
 		}
+		// Legs this sender created in this run: recorded, or held for an admin, but never dropped.
+		const created: CreatedLeg[] = [];
+		const park = () =>
+			recordLegsOrHold({
+				batchId,
+				leaseToken,
+				payoutId: payout.id,
+				affiliateId: payout.affiliateId,
+				currency: batch.currency,
+				destination: account.stripeAccountId as string,
+				legs: created,
+				now
+			});
 		for (const leg of missing) {
+			// Per-leg gate: still `sending`, still this sender's token, no open hold. Otherwise create nothing more.
+			if (!(await batchLegGate(batchId, leaseToken))) {
+				await park();
+				return 'manual_review';
+			}
 			try {
 				const transfer = await createTransfer(
 					client,
@@ -1168,6 +1204,13 @@ export async function payApprovedAffiliateBatch(
 					{ idempotencyKey: batch.sendAttempt ? `${leg.key}:r${batch.sendAttempt}` : leg.key }
 				);
 				transferIds.set(leg.chargeId, transfer.id);
+				const actualMinor = (transfer as { amount?: unknown }).amount;
+				created.push({
+					chargeId: leg.chargeId,
+					key: leg.key,
+					transferId: transfer.id,
+					amountMinor: typeof actualMinor === 'number' ? actualMinor : leg.amountMinor
+				});
 			} catch (error) {
 				// A leg Stripe definitively refuses (not a low balance) will never succeed: hold the batch for a person.
 				if (isUnrecoverableLegRefusal(error)) {
@@ -1176,6 +1219,7 @@ export async function payApprovedAffiliateBatch(
 						batchId,
 						redactSecrets(String((error as Error)?.message ?? error))
 					);
+					await park();
 					return await flagLegRefused(batchId, amountMinor, batch.currency);
 				}
 				// Transient: the batch stays `sending`; the next run finds the legs Stripe already holds before creating any.
@@ -1208,11 +1252,25 @@ export async function payApprovedAffiliateBatch(
 						target: table.payoutTransfer.idempotencyKey,
 						set: { failureReason: encodeTransferFailure(error), updatedAt: sql`now()` }
 					});
+				await park();
 				return 'no_account';
 			}
 		}
 	}
-	await db.transaction(async (tx) => {
+	// Conditional close: only while this sender still holds the batch (row count checked); everything else rolls back.
+	const closed = await db.transaction(async (tx) => {
+		const rows = await tx
+			.update(table.affiliatePayoutBatch)
+			.set({ status: 'paid', blockedReason: null, blockedAt: null })
+			.where(
+				and(
+					eq(table.affiliatePayoutBatch.id, batchId),
+					eq(table.affiliatePayoutBatch.status, 'sending'),
+					eq(table.affiliatePayoutBatch.sendLeaseToken, leaseToken)
+				)
+			)
+			.returning({ id: table.affiliatePayoutBatch.id });
+		if (rows.length === 0) return false;
 		for (const commissionId of dueIds) {
 			await AffiliateCommissionService.recordLifecycleEvent(tx, {
 				commissionId,
@@ -1257,12 +1315,149 @@ export async function payApprovedAffiliateBatch(
 					eq(table.payoutTransfer.status, 'pending')
 				)
 			);
+		return true;
+	});
+	if (!closed) {
+		// Lost the batch (taken over, or closed by an admin) after creating legs: hold them, never drop them.
+		await recordLegsOrHold({
+			batchId,
+			leaseToken,
+			payoutId: payout.id,
+			affiliateId: payout.affiliateId,
+			currency: batch.currency,
+			destination: account.stripeAccountId,
+			legs: missing.flatMap((leg) => {
+				const transferId = transferIds.get(leg.chargeId);
+				return transferId
+					? [{ chargeId: leg.chargeId, key: leg.key, transferId, amountMinor: leg.amountMinor }]
+					: [];
+			}),
+			now
+		});
+		return 'manual_review';
+	}
+	return 'paid';
+}
+
+type CreatedLeg = { chargeId: string; key: string; transferId: string; amountMinor: number };
+
+/**
+ * The batch per-leg send gate (fencing token), one committed transaction right before each leg's Stripe create: the
+ * batch row is locked and the sender proceeds only if the batch is still `sending`, still carries its token and has no
+ * open review hold. Stamps `send_last_sent_at`, which nothing clears.
+ */
+async function batchLegGate(batchId: string, leaseToken: string): Promise<boolean> {
+	return await db.transaction(async (tx) => {
+		const [batch] = await tx
+			.select({
+				status: table.affiliatePayoutBatch.status,
+				token: table.affiliatePayoutBatch.sendLeaseToken
+			})
+			.from(table.affiliatePayoutBatch)
+			.where(eq(table.affiliatePayoutBatch.id, batchId))
+			.for('update');
+		if (!batch || batch.status !== 'sending' || !leaseToken || batch.token !== leaseToken) {
+			return false;
+		}
+		const [hold] = await tx
+			.select({ id: table.payoutTransfer.id })
+			.from(table.payoutTransfer)
+			.where(
+				and(
+					eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}:review`),
+					eq(table.payoutTransfer.status, 'failed')
+				)
+			)
+			.limit(1);
+		if (hold) return false;
 		await tx
 			.update(table.affiliatePayoutBatch)
-			.set({ status: 'paid', blockedReason: null, blockedAt: null })
+			.set({ sendLastSentAt: sql`now()` })
 			.where(eq(table.affiliatePayoutBatch.id, batchId));
+		return true;
 	});
-	return 'paid';
+}
+
+/**
+ * Legs a sender created but has not recorded. While it still holds the batch (same token, still `sending`) they are
+ * recorded as succeeded legs. If another sender now holds it, that sender adopts them by listing. If the batch was
+ * closed meanwhile (paid, settled outside Stripe), each becomes an unrecorded-transfer hold for an admin (count as paid,
+ * or reversed at Stripe). A transfer some payout_transfer row already records is left alone.
+ */
+async function recordLegsOrHold(input: {
+	batchId: string;
+	leaseToken: string;
+	payoutId: string;
+	affiliateId: number;
+	currency: string;
+	destination: string;
+	legs: CreatedLeg[];
+	now: Date;
+}): Promise<void> {
+	if (input.legs.length === 0) return;
+	await db.transaction(async (tx) => {
+		const [batch] = await tx
+			.select({
+				status: table.affiliatePayoutBatch.status,
+				token: table.affiliatePayoutBatch.sendLeaseToken
+			})
+			.from(table.affiliatePayoutBatch)
+			.where(eq(table.affiliatePayoutBatch.id, input.batchId))
+			.for('update');
+		const holdsBatch = batch?.status === 'sending' && batch.token === input.leaseToken;
+		for (const leg of input.legs) {
+			if (holdsBatch) {
+				await tx
+					.insert(table.payoutTransfer)
+					.values({
+						id: crypto.randomUUID(),
+						kind: 'affiliate',
+						batchId: input.batchId,
+						payoutId: input.payoutId,
+						stripeAccountId: input.destination,
+						amountMinor: leg.amountMinor,
+						currency: input.currency,
+						status: 'succeeded',
+						idempotencyKey: leg.key,
+						stripeTransferId: leg.transferId,
+						sourceTransaction: leg.chargeId,
+						createdAt: input.now,
+						updatedAt: sql`now()`
+					})
+					.onConflictDoUpdate({
+						target: table.payoutTransfer.idempotencyKey,
+						set: {
+							status: 'succeeded',
+							stripeTransferId: leg.transferId,
+							failureReason: null,
+							updatedAt: sql`now()`
+						}
+					});
+				continue;
+			}
+			// Still sending under another sender: it finds this leg by listing and records it (a hold would count it twice).
+			if (batch?.status === 'sending') continue;
+			const [recorded] = await tx
+				.select({ id: table.payoutTransfer.id })
+				.from(table.payoutTransfer)
+				.where(eq(table.payoutTransfer.stripeTransferId, leg.transferId))
+				.limit(1);
+			if (recorded) continue;
+			await tx
+				.insert(table.affiliateUnrecordedTransfer)
+				.values({
+					id: crypto.randomUUID(),
+					stripeTransferId: leg.transferId,
+					affiliateId: input.affiliateId,
+					currency: input.currency,
+					amountMinor: leg.amountMinor,
+					destination: input.destination,
+					batchId: input.batchId,
+					reason: BATCH_UNRECORDABLE_HOLD
+				})
+				.onConflictDoNothing();
+		}
+	});
 }
 
 type BatchLine = { commissionId: string; sentMinor: number };

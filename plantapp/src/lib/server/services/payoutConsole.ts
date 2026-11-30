@@ -4,7 +4,7 @@ import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
-import { affiliateBalanceMinor } from './payoutJobs';
+import { BATCH_UNRECORDABLE_HOLD, affiliateBalanceMinor } from './payoutJobs';
 import {
 	CREDIT_AFTER_CLOSE_HOLD,
 	CREDIT_AMOUNT_HOLD,
@@ -508,7 +508,9 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			text:
 				row.reason === CREDIT_AFTER_CLOSE_HOLD
 					? 'Stripe sent this for a credit payment attempt that had already been closed, so it is not recorded and the credit is blocked.'
-					: 'Stripe holds this transfer with our metadata, but nothing records it.'
+					: row.reason === BATCH_UNRECORDABLE_HOLD
+						? 'A batch sender created this leg after another run or an admin had taken the batch over, so it is not recorded.'
+						: 'Stripe holds this transfer with our metadata, but nothing records it.'
 		})),
 		autoResolved,
 		moneyEventsNeedingAttention,
