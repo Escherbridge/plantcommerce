@@ -1,6 +1,7 @@
 import { and, eq, inArray, like } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
+import { createTransferReversal } from '$lib/server/stripeBrand';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { clawbackDelta, proportionalShare } from './refundClawback';
 import { clawbackRows, earningBalance, loadEarningEvents } from './sellerLedgerBalance';
@@ -83,7 +84,8 @@ export async function clawbackEarning(
 	const events = await loadEarningEvents(tx, earning.id);
 	const balance = earningBalance(events);
 	const clawbacks = clawbackRows(events);
-	const takenOf = (rows: { takenMinor: number }[]) => rows.reduce((sum, row) => sum + row.takenMinor, 0);
+	const takenOf = (rows: { takenMinor: number }[]) =>
+		rows.reduce((sum, row) => sum + row.takenMinor, 0);
 	let clawback: number;
 	if (ctx.shippingMinor !== undefined) {
 		const room = Math.min(
@@ -94,7 +96,9 @@ export async function clawbackEarning(
 	} else {
 		const counted = ctx.itemsOnly ? clawbacks.filter((row) => !isShippingRow(row)) : clawbacks;
 		clawback = clawbackDelta({
-			baseMinor: ctx.itemsOnly ? earning.netMinor - earning.shippingPassthroughMinor : earning.netMinor,
+			baseMinor: ctx.itemsOnly
+				? earning.netMinor - earning.shippingPassthroughMinor
+				: earning.netMinor,
 			refundedMinor: ctx.refundedMinor,
 			totalMinor: ctx.totalMinor,
 			alreadyAllMinor: takenOf(counted),
@@ -356,9 +360,11 @@ export async function settleReservedDebt(
 				const key = `reversal:${work.earningId}:${sourceKey}`;
 				try {
 					// 2. Create under a stable key.
-					const created = await client.transfers.createReversal(
+					const created = await createTransferReversal(
+						client,
 						work.transferId,
 						{ amount: reverseMinor, metadata: { earning_id: work.earningId, source: sourceKey } },
+						{ ref: `earning:${work.earningId}`, kind: 'transfer_reversal' },
 						{ idempotencyKey: key }
 					);
 					recovered = { id: created.id, amount: reverseMinor };

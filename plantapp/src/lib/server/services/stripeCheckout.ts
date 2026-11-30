@@ -1,4 +1,5 @@
 import { getStripeClient } from '$lib/server/stripe';
+import { createCheckoutSession, draftRef } from '$lib/server/stripeBrand';
 import Stripe from 'stripe';
 
 type CheckoutSessionCreateParams = NonNullable<
@@ -99,8 +100,10 @@ export class StripeCheckoutService {
 			}
 		}
 
-		const session = await stripe.checkout.sessions.create(
+		const session = await createCheckoutSession(
+			stripe,
 			buildCheckoutSessionCreateParams(params, expiresAtSeconds),
+			{ ref: draftRef(draftReference), kind: 'checkout' },
 			{ idempotencyKey }
 		);
 

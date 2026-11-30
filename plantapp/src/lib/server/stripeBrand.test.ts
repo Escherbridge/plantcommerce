@@ -1,0 +1,122 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockEnv = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+vi.mock('$env/dynamic/private', () => ({ env: mockEnv }));
+
+import {
+	BRAND,
+	createRefund,
+	createTransfer,
+	createTransferReversal,
+	statementDescriptorSuffix
+} from './stripeBrand';
+
+beforeEach(() => {
+	for (const key of Object.keys(mockEnv)) delete mockEnv[key];
+});
+
+describe('stamp', () => {
+	it('is written last, so a caller cannot claim another brand, and every create names its kind and reference', async () => {
+		const transfers = { create: vi.fn(async () => ({ id: 'tr_1' })) };
+		await createTransfer(
+			{ transfers },
+			{
+				amount: 100,
+				currency: 'usd',
+				destination: 'acct_1',
+				source_transaction: 'ch_1',
+				metadata: { eb_brand: 'glitxz', eb_kind: 'checkout', earning_id: 'e1' }
+			},
+			{ ref: 'order:7', kind: 'seller_transfer' },
+			{ idempotencyKey: 'seller-transfer:e1' }
+		);
+		const [params, options] = transfers.create.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+			{ idempotencyKey: string }
+		];
+		expect(params.metadata).toEqual({
+			earning_id: 'e1',
+			eb_brand: BRAND,
+			eb_ref: 'order:7',
+			eb_kind: 'seller_transfer'
+		});
+		expect(params).not.toHaveProperty('transfer_group');
+		// A changed request shape must never reuse an old key (Stripe rejects the same key with new parameters).
+		expect(options.idempotencyKey).toBe('seller-transfer:e1:v2');
+	});
+
+	it('refuses a transfer that names no funding charge', () => {
+		expect(() =>
+			createTransfer(
+				{ transfers: { create: vi.fn() } },
+				{ amount: 1, currency: 'usd', destination: 'acct_1', source_transaction: '' },
+				{ ref: 'order:1', kind: 'seller_transfer' }
+			)
+		).toThrow(/source_transaction/);
+	});
+
+	it('also lands on refunds and transfer reversals', async () => {
+		const refunds = { create: vi.fn(async () => ({ id: 're_1' })) };
+		await createRefund(
+			{ refunds } as never,
+			{ charge: 'ch_1', metadata: { eb_brand: 'azoa' } },
+			{ ref: 'order:3', kind: 'refund' }
+		);
+		expect((refunds.create.mock.calls[0] as unknown[])[0]).toMatchObject({
+			metadata: { eb_brand: BRAND, eb_ref: 'order:3', eb_kind: 'refund' }
+		});
+		const transfers = { createReversal: vi.fn(async () => ({ id: 'trr_1' })) };
+		await createTransferReversal(
+			{ transfers },
+			'tr_1',
+			{ amount: 5 },
+			{ ref: 'earning:e1', kind: 'transfer_reversal' }
+		);
+		expect((transfers.createReversal.mock.calls[0] as unknown[])[1]).toMatchObject({
+			metadata: { eb_brand: BRAND, eb_ref: 'earning:e1', eb_kind: 'transfer_reversal' }
+		});
+	});
+});
+
+describe('card statement suffix', () => {
+	it('defaults to AEVANI and fits the 22-character descriptor after "ESCHERBRID* "', () => {
+		expect(statementDescriptorSuffix()).toBe('AEVANI');
+		expect('ESCHERBRID* '.length + statementDescriptorSuffix().length).toBeLessThanOrEqual(22);
+	});
+
+	it.each([
+		['GARDEN', 'GARDEN'],
+		['TOO LONG FOR IT', 'AEVANI'],
+		['A*B', 'AEVANI'],
+		['1234', 'AEVANI']
+	])('override %j gives %j', (configured, expected) => {
+		mockEnv.STRIPE_STATEMENT_DESCRIPTOR_SUFFIX = configured;
+		expect(statementDescriptorSuffix()).toBe(expected);
+	});
+});
+
+describe('the only door', () => {
+	const sourceRoot = join(import.meta.dirname, '..', '..');
+	const allowed = new Set(['lib/server/stripeBrand.ts']);
+	// Money objects only: accounts and onboarding links carry no money.
+	const direct =
+		/\.(?:checkout\.sessions|paymentIntents|setupIntents|refunds|transfers)\s*\.\s*(?:create|createReversal)\s*\(/;
+
+	function sourceFiles(directory: string): string[] {
+		return readdirSync(directory).flatMap((name) => {
+			const path = join(directory, name);
+			if (statSync(path).isDirectory()) return sourceFiles(path);
+			return /\.(?:ts|svelte|js)$/.test(name) && !/\.test\./.test(name) ? [path] : [];
+		});
+	}
+
+	it('no Stripe money object is created anywhere except stripeBrand.ts', () => {
+		const offenders = sourceFiles(sourceRoot)
+			.map((path) => relative(sourceRoot, path).split(sep).join('/'))
+			.filter((path) => !allowed.has(path))
+			.filter((path) => direct.test(readFileSync(join(sourceRoot, path), 'utf8')));
+		expect(offenders).toEqual([]);
+	});
+});
