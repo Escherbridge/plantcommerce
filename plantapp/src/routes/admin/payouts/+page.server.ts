@@ -16,7 +16,9 @@ import { describeBatchReason, loadPayoutConsole } from '$lib/server/services/pay
 import { dollarsToMinor, formatMinor } from '$lib/server/services/ledgerBuckets';
 import { runHoldRelease } from '$lib/server/services/sellerEarningLedger';
 import {
+	cancelCreditAttempt,
 	payCreditItem,
+	previewCreditPayment,
 	retryBatchAfterFix,
 	settleBatchOutsideStripe,
 	splitCreditFromBatch,
@@ -114,11 +116,20 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...row,
 			reasonText: describeBatchReason(row.reason),
 			amount: formatMinor(row.amountMinor),
+			unsent: formatMinor(row.unsentMinor),
 			credit: formatMinor(row.creditMinor)
 		})),
 		heldCredits: consoleData.heldCredits.map((row) => ({
 			...row,
-			remaining: formatMinor(row.remainingMinor)
+			remaining: formatMinor(row.remainingMinor),
+			inFlight: row.inFlight
+				? { ...row.inFlight, amount: formatMinor(row.inFlight.amountMinor) }
+				: null
+		})),
+		creditTotals: consoleData.creditTotals.map((row) => ({
+			currency: row.currency,
+			paid: formatMinor(row.paidMinor),
+			writtenOff: formatMinor(row.writtenOffMinor)
 		})),
 		blockedBatches: consoleData.blockedBatches.map((row) => ({
 			id: row.id,
@@ -267,7 +278,9 @@ export const actions: Actions = {
 			summary:
 				result.batchStatus === 'skipped'
 					? 'The credit is set aside and still owed. Pay it against an order below.'
-					: 'The commissions were released and the credit is set aside, still owed.'
+					: result.batchStatus === 'paid'
+						? 'Stripe already held the commissions for this batch; it is recorded as paid. What is still owed of the credit is set aside below.'
+						: 'The commissions were released and the credit is set aside, still owed.'
 		};
 	},
 	retryHold: async ({ request, locals }) => {
@@ -286,17 +299,22 @@ export const actions: Actions = {
 		const batchId = data.get('batchId');
 		const expectedAmountMinor = wholeMinor(data.get('expectedAmount'));
 		if (typeof batchId !== 'string' || expectedAmountMinor === null) return fail(400, reload);
+		// Settling reconciles with Stripe first, so it needs a client even though it sends nothing.
 		const result = await settleBatchOutsideStripe({
 			batchId,
 			expectedAmountMinor,
 			reason: String(data.get('reason') ?? ''),
-			actorId: actor.id
+			actorId: actor.id,
+			client: stripeIfReady(affiliateBatchGate(env).action === 'pay')
 		});
 		if (!result.ok) return fail(400, { summary: result.message });
-		return { summary: 'Marked settled outside Stripe. The commissions are recorded as paid.' };
+		return {
+			summary: `Marked settled outside Stripe: ${formatMinor(result.unsentMinor)}. ${formatMinor(result.stripeMinor)} had already gone through Stripe. The commissions are recorded as paid.`
+		};
 	},
-	payCredit: async ({ request, locals }) => {
-		const actor = requireAdminUser(locals.user);
+	// Step 1 of 2: nothing is sent; the page shows exactly what would be and asks to confirm it.
+	previewCredit: async ({ request, locals }) => {
+		requireAdminUser(locals.user);
 		const data = await request.formData();
 		const creditId = data.get('creditId');
 		const expectedRemainingMinor = wholeMinor(data.get('expectedRemaining'));
@@ -306,6 +324,45 @@ export const actions: Actions = {
 		if (!Number.isSafeInteger(orderId) || amountMinor === null) {
 			return fail(400, { summary: 'Choose an order and enter the amount in dollars, like 12.50.' });
 		}
+		const preview = await previewCreditPayment({
+			creditId,
+			orderId,
+			amountMinor,
+			expectedRemainingMinor
+		});
+		if (!preview.ok) return fail(400, { summary: preview.message });
+		return {
+			summary: 'Nothing sent yet. Confirm the payment below.',
+			creditPreview: {
+				creditId,
+				amountMinor: preview.amountMinor,
+				amount: formatMinor(preview.amountMinor),
+				currency: preview.currency.toUpperCase(),
+				orderId: preview.orderId,
+				orderNumber: preview.orderNumber,
+				destinationLast4: preview.destinationLast4,
+				expectedRemainingMinor: preview.expectedRemainingMinor
+			}
+		};
+	},
+	// Step 2 of 2: posts the exact minor amount, order and destination the admin confirmed.
+	payCredit: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const data = await request.formData();
+		const creditId = data.get('creditId');
+		const expectedRemainingMinor = wholeMinor(data.get('expectedRemaining'));
+		const orderId = Number(data.get('orderId'));
+		const amountMinor = wholeMinor(data.get('amountMinor'));
+		const destinationLast4 = data.get('destinationLast4');
+		if (
+			typeof creditId !== 'string' ||
+			expectedRemainingMinor === null ||
+			typeof destinationLast4 !== 'string' ||
+			!Number.isSafeInteger(orderId) ||
+			amountMinor === null
+		) {
+			return fail(400, reload);
+		}
 		const client = stripeIfReady(affiliateBatchGate(env).action === 'pay');
 		if (!client) return fail(400, { summary: 'Affiliate payouts are not turned on.' });
 		const result = await payCreditItem({
@@ -313,12 +370,35 @@ export const actions: Actions = {
 			orderId,
 			amountMinor,
 			expectedRemainingMinor,
+			expectedDestinationLast4: destinationLast4,
 			actorId: actor.id,
 			client,
 			source: env
 		});
 		if (!result.ok) return fail(400, { summary: result.message });
+		if (result.resumed) {
+			return {
+				summary: `An earlier payment of this credit was finished: ${formatMinor(result.paidMinor)} sent. The amount you entered was not used. Still owed: ${formatMinor(result.remainingMinor)}.`
+			};
+		}
 		return { summary: `Credit paid: ${formatMinor(result.paidMinor)}.` };
+	},
+	cancelCreditAttempt: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const data = await request.formData();
+		const creditId = data.get('creditId');
+		const expectedAttempt = wholeMinor(data.get('attempt'));
+		if (typeof creditId !== 'string' || expectedAttempt === null) return fail(400, reload);
+		const result = await cancelCreditAttempt({
+			creditId,
+			expectedAttempt,
+			actorId: actor.id,
+			client: stripeIfReady(affiliateBatchGate(env).action === 'pay')
+		});
+		if (!result.ok) return fail(400, { summary: result.message });
+		return {
+			summary: 'Attempt cancelled: Stripe holds no transfer for it. The credit can be paid again.'
+		};
 	},
 	writeOffCredit: async ({ request, locals }) => {
 		const actor = requireAdminUser(locals.user);

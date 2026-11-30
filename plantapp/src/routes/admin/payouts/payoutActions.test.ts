@@ -26,14 +26,26 @@ const services = vi.hoisted(() => ({
 		paidMinor: 1250,
 		remainingMinor: 0
 	})),
-	writeOffCredit: vi.fn(async () => ({ ok: true as const }))
+	writeOffCredit: vi.fn(async () => ({ ok: true as const })),
+	previewCreditPayment: vi.fn(async () => ({
+		ok: true as const,
+		amountMinor: 1250,
+		currency: 'usd',
+		orderId: 7,
+		orderNumber: 'A-7',
+		destinationLast4: 'ct_2',
+		expectedRemainingMinor: 4200
+	})),
+	cancelCreditAttempt: vi.fn(async () => ({ ok: true as const }))
 }));
 vi.mock('$lib/server/services/payoutHolds', () => ({
 	splitCreditFromBatch: services.splitCreditFromBatch,
 	retryBatchAfterFix: services.retryBatchAfterFix,
 	settleBatchOutsideStripe: services.settleBatchOutsideStripe,
 	payCreditItem: services.payCreditItem,
-	writeOffCredit: services.writeOffCredit
+	writeOffCredit: services.writeOffCredit,
+	previewCreditPayment: services.previewCreditPayment,
+	cancelCreditAttempt: services.cancelCreditAttempt
 }));
 
 vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
@@ -88,17 +100,23 @@ function pageForms(): PageForm[] {
 						? 'paid by cheque'
 						: name === 'expectedCredit' || name === 'expectedAmount' || name === 'expectedRemaining'
 							? '4200'
-							: name.startsWith('expected_')
-								? '4200'
-								: name === 'confirmTotal'
-									? '42.00'
-									: name === 'batchId'
-										? 'batch-1'
-										: name === 'tax'
-											? '5.84'
-											: name === 'shipping'
-												? '5.00'
-												: '12.50';
+							: name === 'amountMinor'
+								? '1250'
+								: name === 'destinationLast4'
+									? 'ct_2'
+									: name === 'attempt'
+										? '1'
+										: name.startsWith('expected_')
+											? '4200'
+											: name === 'confirmTotal'
+												? '42.00'
+												: name === 'batchId'
+													? 'batch-1'
+													: name === 'tax'
+														? '5.84'
+														: name === 'shipping'
+															? '5.00'
+															: '12.50';
 	return [...source.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)].map(([, attributes, body]) => {
 		const fields: Record<string, string> = {};
 		for (const [, literal, template] of body.matchAll(/\bname=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
@@ -154,7 +172,9 @@ describe('admin payouts console forms', () => {
 		['splitCredit', () => services.splitCreditFromBatch],
 		['retryHold', () => services.retryBatchAfterFix],
 		['settleHold', () => services.settleBatchOutsideStripe],
+		['previewCredit', () => services.previewCreditPayment],
 		['payCredit', () => services.payCreditItem],
+		['cancelCreditAttempt', () => services.cancelCreditAttempt],
 		['writeOffCredit', () => services.writeOffCredit]
 	])('the %s form reaches its service and answers with a summary', async (name, service) => {
 		const { actions } = await import('./+page.server');
@@ -216,12 +236,23 @@ describe('admin payouts console forms', () => {
 			expect.objectContaining({ batchId: 'batch-1', expectedCreditMinor: 4200, actorId: 'admin-1' })
 		);
 		await run('settleHold');
-		expect(services.settleBatchOutsideStripe).toHaveBeenCalledWith({
-			batchId: 'batch-1',
-			expectedAmountMinor: 4200,
-			reason: 'paid by cheque',
-			actorId: 'admin-1'
+		expect(services.settleBatchOutsideStripe).toHaveBeenCalledWith(
+			expect.objectContaining({
+				batchId: 'batch-1',
+				expectedAmountMinor: 4200,
+				reason: 'paid by cheque',
+				actorId: 'admin-1'
+			})
+		);
+		// Step 1 parses the typed dollars; step 2 posts the exact minor amount and destination that step 1 showed.
+		await run('previewCredit');
+		expect(services.previewCreditPayment).toHaveBeenCalledWith({
+			creditId: 'credit-1',
+			orderId: 7,
+			amountMinor: 1250,
+			expectedRemainingMinor: 4200
 		});
+		expect(services.payCreditItem).not.toHaveBeenCalled();
 		await run('payCredit');
 		expect(services.payCreditItem).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -229,8 +260,13 @@ describe('admin payouts console forms', () => {
 				orderId: 7,
 				amountMinor: 1250,
 				expectedRemainingMinor: 4200,
+				expectedDestinationLast4: 'ct_2',
 				actorId: 'admin-1'
 			})
+		);
+		await run('cancelCreditAttempt');
+		expect(services.cancelCreditAttempt).toHaveBeenCalledWith(
+			expect.objectContaining({ creditId: 'credit-1', expectedAttempt: 1, actorId: 'admin-1' })
 		);
 		await run('writeOffCredit');
 		expect(services.writeOffCredit).toHaveBeenCalledWith({
