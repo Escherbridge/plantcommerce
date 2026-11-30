@@ -114,9 +114,11 @@ export async function affiliateBalanceMinor(
 				inArray(table.affiliatePayoutBatch.status, ['sending', 'paid'])
 			)
 		);
-	// Credit an admin paid or wrote off through a credit item is applied just like credit sent with a batch.
+	// Credit an item paid (settled_minor, money sent) or waived (written_off_minor) is no longer owed either way.
 	const [settled] = await executor
-		.select({ total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.settledMinor}), 0)` })
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.settledMinor} + ${table.affiliateCreditItem.writtenOffMinor}), 0)`
+		})
 		.from(table.affiliateCreditItem)
 		.where(
 			and(
@@ -147,12 +149,13 @@ export async function affiliateFloatAllows(
 	}
 }
 
-/** Credit already planned by batches still waiting to be sent (not yet applied, so not in the balance). */
-async function openPlannedCreditMinor(
+/** Credit already planned by batches still waiting to be sent (not yet applied, so not in the balance), plus held items. */
+export async function openPlannedCreditMinor(
 	executor: any,
 	affiliateId: number,
 	currency: string,
-	exceptBatchId?: string
+	exceptBatchId?: string,
+	options: { includeItems?: boolean } = {}
 ): Promise<number> {
 	const [row] = await executor
 		.select({
@@ -171,10 +174,11 @@ async function openPlannedCreditMinor(
 				exceptBatchId ? ne(table.affiliatePayoutBatch.id, exceptBatchId) : undefined
 			)
 		);
+	if (options.includeItems === false) return Number(row?.total ?? 0);
 	// Credit set aside as an item is still owed, but no batch may plan it again.
 	const [held] = await executor
 		.select({
-			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.amountMinor} - ${table.affiliateCreditItem.settledMinor}), 0)`
+			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.amountMinor} - ${table.affiliateCreditItem.settledMinor} - ${table.affiliateCreditItem.writtenOffMinor}), 0)`
 		})
 		.from(table.affiliateCreditItem)
 		.where(
@@ -267,10 +271,14 @@ async function findTransferByMetadata(
 	}
 }
 
-/** Every transfer to a destination whose metadata carries `key = value` (all pages; throws if Stripe cannot be read). */
+/**
+ * Every transfer to a destination whose metadata carries `key = value` and none of `excludeKeys` (all pages; throws
+ * if Stripe cannot be read). Batch lookups exclude `credit_id`, credit lookups exclude `batch_id`, so neither kind of
+ * transfer is ever adopted as the other.
+ */
 export async function listTransfersByMetadata(
 	client: TransferClient,
-	input: { destination: string; key: string; value: string }
+	input: { destination: string; key: string; value: string; excludeKeys?: string[] }
 ): Promise<FoundTransfer[]> {
 	const hits: FoundTransfer[] = [];
 	let startingAfter: string | undefined;
@@ -280,7 +288,13 @@ export async function listTransfersByMetadata(
 			limit: 100,
 			...(startingAfter ? { starting_after: startingAfter } : {})
 		});
-		hits.push(...page.data.filter((transfer) => transfer.metadata?.[input.key] === input.value));
+		hits.push(
+			...page.data.filter(
+				(transfer) =>
+					transfer.metadata?.[input.key] === input.value &&
+					!(input.excludeKeys ?? []).some((key) => transfer.metadata?.[key] !== undefined)
+			)
+		);
 		if (!page.has_more || page.data.length === 0) return hits;
 		startingAfter = page.data[page.data.length - 1].id;
 	}
@@ -1043,7 +1057,8 @@ export async function payApprovedAffiliateBatch(
 			existing = await listTransfersByMetadata(client, {
 				destination: sentTo ?? account.stripeAccountId,
 				key: 'batch_id',
-				value: batchId
+				value: batchId,
+				excludeKeys: ['credit_id']
 			});
 		} catch {
 			return 'no_account';

@@ -125,7 +125,7 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 		await sql.unsafe(
 			`TRUNCATE "order", "user", seller, payout_account, seller_earning, seller_earning_event,
 			 order_balance_hold, payout_transfer, affiliate, affiliate_commission_ledger,
-			 affiliate_commission_ledger_event, affiliate_payout, affiliate_payout_batch, affiliate_credit_item CASCADE`
+			 affiliate_commission_ledger_event, affiliate_payout, affiliate_payout_batch, affiliate_credit_item, affiliate_credit_payment CASCADE`
 		);
 		await sql`INSERT INTO "user" (id, username, email, password_hash) VALUES ('u1','seller','s@example.com','x')`;
 		const [seller] =
@@ -841,7 +841,7 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 				}
 				const itemRow = async () =>
 					(
-						await sql`SELECT status, amount_minor::int AS amount, settled_minor::int AS settled, hold_note, closed_by, closed_reason FROM affiliate_credit_item`
+						await sql`SELECT status, amount_minor::int AS amount, settled_minor::int AS settled, written_off_minor::int AS written_off, hold_note, closed_by, closed_reason FROM affiliate_credit_item`
 					)[0];
 				const balance = async () => {
 					const [affiliate] = await sql`SELECT id FROM affiliate LIMIT 1`;
@@ -958,10 +958,14 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 							source_transaction: 'ch_51',
 							metadata: {
 								credit_id: creditId,
+								credit_attempt: '1',
 								source_charge: 'ch_51',
 								eb_kind: 'affiliate_transfer'
 							}
 						});
+						// The source batch rides as `source_batch_id`: a batch resume adopts anything carrying `batch_id`.
+						expect(stripe.transfers[0].metadata?.batch_id).toBeUndefined();
+						expect(stripe.transfers[0].metadata?.source_batch_id).toBeTruthy();
 						expect(stripe.transfers[0].transfer_group).toBeUndefined();
 						expect(await itemRow()).toMatchObject({ status: 'paid', settled: 1500 });
 						expect(await balance()).toBe(0);
@@ -970,26 +974,455 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						expect(stripe.transfers).toHaveLength(1);
 					});
 
-					it('after a crash that left the transfer at Stripe, a retry adopts it whatever order or amount is chosen', async () => {
+					/** A payment whose request died before Stripe confirmed it: the attempt stays in flight. */
+					async function leaveInFlight(
+						holds: typeof import('./payoutHolds'),
+						creditId: string,
+						amountMinor: number,
+						options: { created?: boolean; honorIdempotency?: boolean } = {}
+					) {
+						const stripe = fakeStripe({ honorIdempotency: options.honorIdempotency });
+						const create = stripe.client.transfers.create;
+						stripe.client.transfers.create = async (params, callOptions) => {
+							if (options.created) await create(params, callOptions);
+							throw Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' });
+						};
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						expect((await pay(holds, creditId, stripe.client, { amountMinor })).ok).toBe(false);
+						expect(
+							await sql`SELECT attempt, status, amount_minor::int AS amount FROM affiliate_credit_payment`
+						).toEqual([{ attempt: 1, status: 'sending', amount: amountMinor }]);
+						return { stripe, restore: () => (stripe.client.transfers.create = create) };
+					}
+					const creditTransferRows = () =>
+						sql`SELECT amount_minor::int AS amount, stripe_transfer_id, source_transaction FROM payout_transfer WHERE idempotency_key LIKE 'affiliate-credit:%'`;
+
+					it('two admins paying different amounts at once: one transfer, recorded as sent, the other refused', async () => {
 						const { holds, creditId } = await setAside();
+						// No idempotency at the fake: only the database claim can stop a second transfer.
 						const stripe = fakeStripe({ honorIdempotency: false });
-						stripe.transfers.push({
-							id: 'tr_credit_crash',
-							amount: 1500,
-							destination: 'acct_2',
-							source_transaction: 'ch_51',
-							metadata: { credit_id: creditId, credit_settled_before: '0', source_charge: 'ch_51' }
+
+						const results = await Promise.all([
+							pay(holds, creditId, stripe.client, { amountMinor: 1000 }),
+							pay(holds, creditId, stripe.client, { amountMinor: 1500 })
+						]);
+
+						expect(stripe.transfers).toHaveLength(1);
+						const sent = stripe.transfers[0];
+						expect(results.filter((result) => result.ok)).toEqual([
+							expect.objectContaining({ paidMinor: sent.amount, transferId: sent.id })
+						]);
+						const refused = results.find((result) => !result.ok) as { message: string };
+						expect(refused.message).toMatch(/already in progress|changed since this page loaded/);
+						expect((await itemRow()).settled).toBe(sent.amount);
+						expect(await creditTransferRows()).toEqual([
+							{ amount: sent.amount, stripe_transfer_id: sent.id, source_transaction: 'ch_51' }
+						]);
+					});
+
+					it('a payment in flight blocks writing off and a new payment', async () => {
+						const { holds, creditId } = await setAside();
+						await leaveInFlight(holds, creditId, 1000);
+
+						const writeOff = await holds.writeOffCredit({
+							creditId,
+							expectedRemainingMinor: 1500,
+							reason: 'waived by owner',
+							actorId: admin
 						});
 
-						const retry = await pay(holds, creditId, stripe.client, { amountMinor: 1000 });
+						expect(writeOff).toMatchObject({
+							ok: false,
+							message: expect.stringContaining('in flight')
+						});
+						expect(await itemRow()).toMatchObject({ status: 'held', settled: 0, written_off: 0 });
+						const preview = await holds.previewCreditPayment({
+							creditId,
+							orderId: await orderIdFor(50),
+							amountMinor: 500,
+							expectedRemainingMinor: 1500
+						});
+						expect(preview.ok).toBe(false);
+					});
+
+					it('a claim whose request died before Stripe is finished later with the amount and order it claimed, once', async () => {
+						const { holds, creditId } = await setAside();
+						const { stripe, restore } = await leaveInFlight(holds, creditId, 1000);
+						restore();
+						await commissionOf(1, 100, false);
+						const different = { amountMinor: 1500, orderId: await orderIdFor(51) };
+						// Still leased to a live request: a second request sends nothing.
+						await sql`UPDATE affiliate_credit_payment SET started_at = now()`;
+						expect(await pay(holds, creditId, stripe.client, different)).toMatchObject({
+							ok: false,
+							message: expect.stringContaining('already in progress')
+						});
+						expect(stripe.transfers).toHaveLength(0);
+
+						// The lease lapses: the retry sends the claimed $10 on the claimed order, not what it names.
+						await sql`UPDATE affiliate_credit_payment SET started_at = now() - interval '1 hour'`;
+						const retry = await pay(holds, creditId, stripe.client, different);
 
 						expect(retry).toMatchObject({
 							ok: true,
-							transferId: 'tr_credit_crash',
-							paidMinor: 1500
+							paidMinor: 1000,
+							remainingMinor: 500,
+							resumed: true
+						});
+						expect(
+							stripe.transfers.map((transfer) => [transfer.amount, transfer.source_transaction])
+						).toEqual([[1000, 'ch_51']]);
+						expect(await itemRow()).toMatchObject({ status: 'held', settled: 1000 });
+						expect((await pay(holds, creditId, stripe.client, different)).ok).toBe(false);
+						expect(stripe.transfers).toHaveLength(1);
+					});
+
+					it('a transfer Stripe created before the request died is adopted at its actual amount, whatever the retry names', async () => {
+						const { holds, creditId } = await setAside();
+						const { stripe, restore } = await leaveInFlight(holds, creditId, 1000, {
+							created: true,
+							honorIdempotency: false
+						});
+						restore();
+						expect(stripe.transfers).toHaveLength(1);
+						await commissionOf(1, 100, false);
+
+						const retry = await pay(holds, creditId, stripe.client, {
+							amountMinor: 500,
+							orderId: await orderIdFor(51)
+						});
+
+						expect(retry).toMatchObject({
+							ok: true,
+							transferId: stripe.transfers[0].id,
+							paidMinor: 1000,
+							resumed: true
 						});
 						expect(stripe.transfers).toHaveLength(1);
-						expect(await itemRow()).toMatchObject({ status: 'paid', settled: 1500 });
+						expect(await itemRow()).toMatchObject({ status: 'held', settled: 1000 });
+						expect(await creditTransferRows()).toEqual([
+							{
+								amount: 1000,
+								stripe_transfer_id: stripe.transfers[0].id,
+								source_transaction: 'ch_51'
+							}
+						]);
+					});
+
+					it('a payout account changed mid-payment: nothing is sent, the attempt is held, and cancel works once Stripe shows no transfer', async () => {
+						const { holds, creditId } = await setAside();
+						const { stripe, restore } = await leaveInFlight(holds, creditId, 1000);
+						restore();
+						await sql`UPDATE payout_account SET stripe_account_id = 'acct_new' WHERE affiliate_id IS NOT NULL`;
+
+						const blocked = await pay(holds, creditId, stripe.client);
+
+						expect(blocked).toMatchObject({
+							ok: false,
+							message: expect.stringContaining('changed')
+						});
+						expect(stripe.transfers).toHaveLength(0);
+						expect(await sql`SELECT status, review_reason FROM affiliate_credit_payment`).toEqual([
+							{ status: 'sending', review_reason: 'credit_destination_changed_manual_review' }
+						]);
+						expect((await itemRow()).hold_note).toBe('credit_destination_changed_manual_review');
+
+						const unreadable = fakeStripe();
+						unreadable.client.transfers.list = async () => {
+							throw new Error('stripe down');
+						};
+						expect(
+							(
+								await holds.cancelCreditAttempt({
+									creditId,
+									expectedAttempt: 1,
+									actorId: admin,
+									client: unreadable.client
+								})
+							).ok
+						).toBe(false);
+						const cancelled = await holds.cancelCreditAttempt({
+							creditId,
+							expectedAttempt: 1,
+							actorId: admin,
+							client: stripe.client
+						});
+
+						expect(cancelled.ok).toBe(true);
+						expect(await sql`SELECT status, closed_by FROM affiliate_credit_payment`).toEqual([
+							{ status: 'cancelled', closed_by: admin }
+						]);
+						// Free again: the next payment is a new attempt, to the new account.
+						expect(await pay(holds, creditId, stripe.client)).toMatchObject({
+							ok: true,
+							paidMinor: 1500
+						});
+						expect(
+							stripe.transfers.map((transfer) => [
+								transfer.destination,
+								transfer.metadata?.credit_attempt
+							])
+						).toEqual([['acct_new', '2']]);
+					});
+
+					it('cancel is refused when Stripe holds the attempt at its recorded account; that transfer is recorded instead', async () => {
+						const { holds, creditId } = await setAside();
+						const { stripe, restore } = await leaveInFlight(holds, creditId, 1000);
+						restore();
+						await sql`UPDATE payout_account SET stripe_account_id = 'acct_new' WHERE affiliate_id IS NOT NULL`;
+						await pay(holds, creditId, stripe.client);
+						// The first request was only slow: its transfer lands at the old account after the hold.
+						stripe.transfers.push({
+							id: 'tr_late',
+							amount: 1000,
+							destination: 'acct_2',
+							source_transaction: 'ch_51',
+							metadata: { credit_id: creditId, credit_attempt: '1', source_charge: 'ch_51' }
+						});
+
+						const cancelled = await holds.cancelCreditAttempt({
+							creditId,
+							expectedAttempt: 1,
+							actorId: admin,
+							client: stripe.client
+						});
+
+						expect(cancelled).toMatchObject({
+							ok: false,
+							message: expect.stringContaining('recorded as paid')
+						});
+						expect(
+							await sql`SELECT status, stripe_transfer_id FROM affiliate_credit_payment`
+						).toEqual([{ status: 'succeeded', stripe_transfer_id: 'tr_late' }]);
+						expect(await itemRow()).toMatchObject({
+							status: 'held',
+							settled: 1000,
+							hold_note: null
+						});
+						expect(stripe.transfers).toHaveLength(1);
+					});
+
+					it('a transfer carrying a batch id is never adopted as a credit payment', async () => {
+						const { holds, creditId } = await setAside();
+						const { stripe, restore } = await leaveInFlight(holds, creditId, 1000);
+						restore();
+						stripe.transfers.push({
+							id: 'tr_leg',
+							amount: 1000,
+							destination: 'acct_2',
+							source_transaction: 'ch_51',
+							metadata: {
+								batch_id: 'some-batch',
+								credit_id: creditId,
+								credit_attempt: '1',
+								source_charge: 'ch_51'
+							}
+						});
+
+						const retry = await pay(holds, creditId, stripe.client);
+
+						expect(retry).toMatchObject({ ok: true, paidMinor: 1000 });
+						expect((retry as { transferId: string }).transferId).not.toBe('tr_leg');
+						expect(stripe.transfers).toHaveLength(2);
+					});
+
+					it('a payment is capped at what the affiliate is owed now: a clawback after the split lowers it', async () => {
+						const { holds, creditId } = await setAside();
+						// $10 of the commission paid with the batch is refunded: the affiliate now owes it back.
+						await sql`INSERT INTO affiliate_commission_ledger_event (id, commission_id, event_type, amount_delta_minor, currency, event_reference, reason_code)
+						VALUES ('rvk', 'k0', 'reversed', -1000, 'usd', 'commission:k0:reversal:refund:ch_x', 'refund')`;
+						expect(await balance()).toBe(-500);
+						const stripe = fakeStripe();
+
+						const over = await pay(holds, creditId, stripe.client);
+
+						expect(over).toMatchObject({ ok: false, message: expect.stringContaining('$5.00') });
+						expect(stripe.transfers).toHaveLength(0);
+						expect(await pay(holds, creditId, stripe.client, { amountMinor: 500 })).toMatchObject({
+							ok: true,
+							paidMinor: 500,
+							remainingMinor: 1000
+						});
+						expect(await balance()).toBe(0);
+					});
+
+					it('a fully refunded order is not offered and is refused if posted', async () => {
+						const { holds, creditId } = await setAside();
+						const [affiliate] = await sql`SELECT id FROM affiliate LIMIT 1`;
+						const { db } = await import('$lib/server/db');
+						const offered = async () =>
+							(await holds.creditEligibleOrders(db, affiliate.id, 'usd')).map(
+								(order) => order.chargeId
+							);
+						expect(await offered()).toEqual(['ch_51']);
+						await sql`UPDATE "order" SET status = 'refunded' WHERE stripe_charge_id = 'ch_51'`;
+						const stripe = fakeStripe();
+
+						expect(await offered()).toEqual([]);
+						expect((await pay(holds, creditId, stripe.client)).ok).toBe(false);
+						expect(stripe.transfers).toHaveLength(0);
+					});
+
+					it('the database refuses a second payment in flight on one item, and more settled than the credit', async () => {
+						const { creditId } = await setAside();
+						const attemptRow = (attempt: number) =>
+							sql`INSERT INTO affiliate_credit_payment (id, credit_id, attempt, status, amount_minor, currency, order_id, source_charge, destination, created_by)
+							VALUES (${'pay-' + attempt}, ${creditId}, ${attempt}, 'sending', 500, 'usd', 1, 'ch_51', 'acct_2', ${admin})`;
+						await attemptRow(1);
+
+						await expect(attemptRow(2)).rejects.toThrow(/affiliate_credit_payment_in_flight_idx/);
+						await expect(
+							sql`UPDATE affiliate_credit_item SET settled_minor = 1600 WHERE id = ${creditId}`
+						).rejects.toThrow(/affiliate_credit_item_settled_check/);
+						await expect(
+							sql`UPDATE affiliate_credit_item SET settled_minor = 1000, written_off_minor = 600 WHERE id = ${creditId}`
+						).rejects.toThrow(/affiliate_credit_item_written_off_check/);
+					});
+
+					it.each([
+						['zero', 0],
+						['negative', -100],
+						['fractional', 10.5],
+						['not a number', Number('abc')],
+						['above what is owed', 1600]
+					])(
+						'refuses an amount that is %s, and claims and sends nothing',
+						async (_label, amountMinor) => {
+							const { holds, creditId } = await setAside();
+							const stripe = fakeStripe();
+
+							expect((await pay(holds, creditId, stripe.client, { amountMinor })).ok).toBe(false);
+
+							expect(stripe.transfers).toHaveLength(0);
+							expect(await sql`SELECT 1 FROM affiliate_credit_payment`).toHaveLength(0);
+						}
+					);
+
+					it('settling outside Stripe records the leg Stripe already sent, then settles only the confirmed remainder', async () => {
+						const holds = await import('./payoutHolds');
+						await seedCommission(2); // $5 on ch_1 and $5 on ch_2: one $10 batch, two legs
+						const stripe = fakeStripe();
+						const create = stripe.client.transfers.create;
+						// Leg 1 reaches Stripe; leg 2 is refused, so the run holds the batch before recording leg 1.
+						stripe.client.transfers.create = async (params, options) => {
+							if (params.source_transaction === 'ch_1') return create(params, options);
+							throw Object.assign(new Error('amount exceeds the charge'), {
+								type: 'StripeInvalidRequestError',
+								statusCode: 400,
+								code: 'amount_too_large'
+							});
+						};
+						vi.spyOn(console, 'error').mockImplementation(() => {});
+						await jobs.runAffiliateBatch(holdEnv, stripe.client);
+						const [batch] = await sql`SELECT id, status FROM affiliate_payout_batch`;
+						expect(batch.status).toBe('sending');
+						expect(stripe.transfers).toHaveLength(1);
+						const settle = (expectedAmountMinor: number) =>
+							holds.settleBatchOutsideStripe({
+								batchId: batch.id,
+								expectedAmountMinor,
+								reason: 'paid by bank transfer',
+								actorId: admin,
+								client: stripe.client
+							});
+
+						const wrong = await settle(1000);
+
+						expect(wrong).toMatchObject({ ok: false, message: expect.stringContaining('$5.00') });
+						const stripeLegs = () =>
+							sql`SELECT source_transaction, amount_minor::int AS amount, stripe_transfer_id, channel FROM payout_transfer WHERE kind = 'affiliate' AND status = 'succeeded' AND channel = 'stripe'`;
+						expect(await stripeLegs()).toEqual([
+							{
+								source_transaction: 'ch_1',
+								amount: 500,
+								stripe_transfer_id: stripe.transfers[0].id,
+								channel: 'stripe'
+							}
+						]);
+
+						const done = await settle(500);
+
+						expect(done).toMatchObject({ ok: true, unsentMinor: 500, stripeMinor: 500 });
+						expect(
+							await sql`SELECT amount_minor::int AS amount, stripe_transfer_id, approved_by FROM payout_transfer WHERE channel = 'outside_stripe'`
+						).toEqual([{ amount: 500, stripe_transfer_id: null, approved_by: admin }]);
+						expect(stripe.transfers).toHaveLength(1);
+						expect((await sql`SELECT status FROM affiliate_payout_batch`)[0].status).toBe('paid');
+						expect(
+							(
+								await sql`SELECT count(*)::int AS n FROM affiliate_commission_ledger_event WHERE event_type = 'paid'`
+							)[0].n
+						).toBe(2);
+					});
+
+					it('a credit batch already sending when the credit hold was raised is released: credit set aside, commissions sent', async () => {
+						const holds = await import('./payoutHolds');
+						const { stripe, batchId } = await heldWithCredit();
+						// Claimed (credit applied, line fixed) by an earlier run before the hold was raised.
+						await sql`UPDATE affiliate_payout_batch SET status = 'sending', credit_applied_minor = 1500, send_amount_minor = 7500,
+						send_stripe_account_id = 'acct_2', send_started_at = now() - interval '1 hour' WHERE id = ${batchId}`;
+						await sql`INSERT INTO affiliate_payout_batch_line (batch_id, commission_id, sent_minor) VALUES (${batchId}, 'k0', 6000)`;
+						expect(
+							(
+								await holds.retryBatchAfterFix({
+									batchId,
+									expectedAmountMinor: 7500,
+									actorId: admin
+								})
+							).ok
+						).toBe(false);
+
+						const result = await holds.splitCreditFromBatch({
+							batchId,
+							expectedCreditMinor: 1500,
+							actorId: admin,
+							client: stripe.client,
+							source: holdEnv
+						});
+
+						expect(result).toMatchObject({ ok: true, batchStatus: 'sending' });
+						expect(
+							stripe.transfers.map((transfer) => [transfer.amount, transfer.source_transaction])
+						).toEqual([[6000, 'ch_51']]);
+						expect(
+							(await sql`SELECT status FROM affiliate_payout_batch WHERE id = ${batchId}`)[0].status
+						).toBe('paid');
+						expect(await itemRow()).toMatchObject({ status: 'held', amount: 1500, settled: 0 });
+						expect(await balance()).toBe(-1500);
+					});
+
+					it('a credit payment carrying its source batch id is never adopted as that batch payout', async () => {
+						await seedCommission(0);
+						await owedCredit(2000);
+						await commissionOf(0, 60, false);
+						const env = { ...batchEnv, AFFILIATE_PAYOUT_MINIMUM_MINOR: '1000' };
+						await jobs.runAffiliateBatch(env, null);
+						const [batch] = await sql`SELECT id FROM affiliate_payout_batch WHERE id <> 'old'`;
+						await sql`UPDATE affiliate_payout_batch SET status = 'sending', send_amount_minor = 2000, credit_applied_minor = 2000,
+						send_stripe_account_id = 'acct_2', send_started_at = now() - interval '1 hour' WHERE id = ${batch.id}`;
+						const stripe = fakeStripe({ honorIdempotency: false });
+						// Worst case: a credit payment that also carries the batch id (the shape before the rename).
+						stripe.transfers.push({
+							id: 'tr_credit_item',
+							amount: 2000,
+							destination: 'acct_2',
+							source_transaction: 'ch_51',
+							metadata: { credit_id: 'credit-1', batch_id: batch.id, source_charge: 'ch_51' }
+						});
+
+						await jobs.runAffiliateBatch(env, stripe.client);
+
+						expect(stripe.transfers).toHaveLength(1);
+						expect(
+							(await sql`SELECT status FROM affiliate_payout_batch WHERE id = ${batch.id}`)[0]
+								.status
+						).toBe('sending');
+						expect(
+							await sql`SELECT 1 FROM payout_transfer WHERE stripe_transfer_id = 'tr_credit_item'`
+						).toHaveLength(0);
+						const [held] =
+							await sql`SELECT failure_reason FROM payout_transfer WHERE kind = 'affiliate' AND status = 'failed'`;
+						expect(held.failure_reason).toBe('credit_unbound_manual_review');
 					});
 
 					it('refuses another affiliate’s order, an order in another currency, and more than is owed', async () => {
@@ -1045,6 +1478,20 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						expect(
 							await sql`SELECT 1 FROM payout_transfer WHERE idempotency_key LIKE 'affiliate-credit:%'`
 						).toHaveLength(0);
+						expect(
+							await sql`SELECT attempt, status FROM affiliate_credit_payment ORDER BY attempt`
+						).toEqual([{ attempt: 1, status: 'failed' }]);
+
+						// The refusal freed the item: the next payment is a new attempt under a new key.
+						const working = fakeStripe();
+						const keys: string[] = [];
+						const create = working.client.transfers.create;
+						working.client.transfers.create = async (params, options) => {
+							keys.push(options?.idempotencyKey ?? '');
+							return create(params, options);
+						};
+						expect(await pay(holds, creditId, working.client)).toMatchObject({ ok: true });
+						expect(keys).toEqual([`affiliate-credit:${creditId}:2:v2`]);
 					});
 
 					it('writing it off needs a reason, records who and why, and clears what is owed', async () => {
@@ -1072,7 +1519,9 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 						expect(done.ok).toBe(true);
 						expect(await itemRow()).toMatchObject({
 							status: 'written_off',
-							settled: 1500,
+							// Waived, not sent: written off is kept apart from what was paid.
+							settled: 0,
+							written_off: 1500,
 							closed_by: admin,
 							closed_reason: 'goodwill waived by owner'
 						});
@@ -1163,6 +1612,7 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 					it('"Mark settled outside Stripe" needs a reason, pays the commissions and closes the batch', async () => {
 						const holds = await import('./payoutHolds');
 						const batchId = await refusedBatch();
+						const stripe = fakeStripe();
 
 						expect(
 							(
@@ -1170,7 +1620,20 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 									batchId,
 									expectedAmountMinor: 500,
 									reason: '',
-									actorId: admin
+									actorId: admin,
+									client: stripe.client
+								})
+							).ok
+						).toBe(false);
+						// Without Stripe the legs already sent cannot be checked, so nothing is settled.
+						expect(
+							(
+								await holds.settleBatchOutsideStripe({
+									batchId,
+									expectedAmountMinor: 500,
+									reason: 'paid by bank transfer',
+									actorId: admin,
+									client: null
 								})
 							).ok
 						).toBe(false);
@@ -1178,7 +1641,8 @@ describe.skipIf(!databaseUrl)('payout flows on Postgres', { timeout: 30_000 }, (
 							batchId,
 							expectedAmountMinor: 500,
 							reason: 'paid by bank transfer',
-							actorId: admin
+							actorId: admin,
+							client: stripe.client
 						});
 
 						expect(done.ok).toBe(true);
