@@ -1,5 +1,10 @@
 import { getStripeClient } from '$lib/server/stripe';
-import { createCheckoutSession, draftRef, type CheckoutParams } from '$lib/server/stripeBrand';
+import {
+	createCheckoutSession,
+	draftRef,
+	expireCheckoutSession,
+	type CheckoutParams
+} from '$lib/server/stripeBrand';
 import Stripe from 'stripe';
 
 type CheckoutSessionCreateParams = CheckoutParams;
@@ -118,10 +123,9 @@ export class StripeCheckoutService {
 		});
 	}
 
-	/** Expire a hosted Checkout Session only after a server-side integrity failure. */
+	/** Expire a hosted Checkout Session (integrity failure, or its cart changed) so it can no longer be paid. */
 	static async expireCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
-		const stripe = getStripeClient();
-		return await stripe.checkout.sessions.expire(sessionId);
+		return await expireCheckoutSession(getStripeClient(), sessionId);
 	}
 
 	/**

@@ -17,6 +17,13 @@ const databaseModule = async () => {
 	return { sqlClient, db: drizzle(sqlClient, { schema }) };
 };
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_BASE_URL: 'http://localhost:5173' } }));
+vi.mock('$app/environment', () => ({
+	dev: true,
+	building: false,
+	browser: false,
+	version: 'test'
+}));
 
 /** The Stripe edge: sessions are created and retrieved from memory. */
 const sessions = new Map<string, Record<string, unknown>>();

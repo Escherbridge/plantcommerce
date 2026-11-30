@@ -1,7 +1,7 @@
 import { dev } from '$app/environment';
 import { env as publicEnv } from '$env/dynamic/public';
 import { encodeBase64url } from '@oslojs/encoding';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
@@ -21,6 +21,8 @@ const ACTIVE_ATTEMPT_STATUSES = [
 	'paid'
 ] as const;
 const STRIPE_SESSION_SAFETY_MARGIN_MS = 31 * 60 * 1000;
+/** A session create is bounded by Stripe's ~80 s request timeout; a pending attempt older than this is abandoned. */
+const PENDING_ATTEMPT_TIMEOUT_MS = 3 * 60 * 1000;
 
 export interface CheckoutSessionResult {
 	draftId: string;
@@ -175,6 +177,20 @@ export class CheckoutPaymentService {
 		allowDraftRefresh = true
 	): Promise<CheckoutSessionResult> {
 		assertPublicCatalogAvailable();
+		const [cart] = await db
+			.select({ id: table.cart.id })
+			.from(table.cart)
+			.where(
+				buyer.kind === 'user'
+					? eq(table.cart.userId, buyer.userId)
+					: and(isNull(table.cart.userId), eq(table.cart.sessionId, buyer.guestCartSessionId))
+			)
+			.limit(1);
+		if (cart && (await this.supersedeStaleCheckout(cart.id)).blocked) {
+			throw new Error(
+				'Your earlier checkout is still being confirmed. Please try again in a moment.'
+			);
+		}
 		const snapshot = await CheckoutDraftService.createFromCart({ buyer });
 		if (snapshot.status === 'paid' || snapshot.status === 'fulfilled') {
 			throw new Error('This checkout has already been paid and is awaiting fulfillment');
@@ -487,27 +503,92 @@ export class CheckoutPaymentService {
 		return this.toSessionResult(draft, attempt, session);
 	}
 
+	/** Asks Stripe to expire a session; true only when Stripe confirms it is expired (not paid, not unknown). */
+	private static async expireAtStripe(stripeSessionId: string): Promise<boolean> {
+		try {
+			const expiredSession = await StripeCheckoutService.expireCheckoutSession(stripeSessionId);
+			return expiredSession.status === 'expired';
+		} catch {
+			try {
+				const retrievedSession = await StripeCheckoutService.getCheckoutSession(stripeSessionId);
+				return retrievedSession.status === 'expired';
+			} catch {
+				return false;
+			}
+		}
+	}
+
 	private static async expireQuarantinedSession(
 		attemptId: string,
 		stripeSessionId: string
 	): Promise<void> {
-		try {
-			const expiredSession = await StripeCheckoutService.expireCheckoutSession(stripeSessionId);
-			if (expiredSession.status !== 'expired') {
-				return;
-			}
-		} catch {
-			try {
-				const retrievedSession = await StripeCheckoutService.getCheckoutSession(stripeSessionId);
-				if (retrievedSession.status !== 'expired') {
-					return;
-				}
-			} catch {
-				return;
-			}
+		if (await this.expireAtStripe(stripeSessionId)) {
+			await this.releaseConfirmedExpiredAttempt(attemptId);
 		}
+	}
 
-		await this.releaseConfirmedExpiredAttempt(attemptId);
+	/**
+	 * A cart changed after a draft was frozen from it: expire that draft's open Checkout Session at Stripe and release
+	 * the draft, so the next checkout is built from the current cart. `blocked` means a stale draft is still open
+	 * (payment may be in progress, or Stripe could not confirm the expiry), so it must not be reused.
+	 */
+	static async supersedeStaleCheckout(cartId: number): Promise<{ blocked: boolean }> {
+		const [cart] = await db
+			.select({ updatedAt: table.cart.updatedAt })
+			.from(table.cart)
+			.where(eq(table.cart.id, cartId))
+			.limit(1);
+		if (!cart) return { blocked: false };
+		const drafts = await db
+			.select()
+			.from(table.checkoutDraft)
+			.where(
+				and(
+					eq(table.checkoutDraft.sourceCartId, cartId),
+					inArray(table.checkoutDraft.status, ['pending_session', 'checkout_created'])
+				)
+			);
+		let blocked = false;
+		for (const draft of drafts) {
+			if (
+				!draft.sourceCartUpdatedAt ||
+				draft.sourceCartUpdatedAt.getTime() === cart.updatedAt.getTime()
+			) {
+				continue;
+			}
+			const [attempt] = await db
+				.select()
+				.from(table.checkoutPaymentAttempt)
+				.where(
+					and(
+						eq(table.checkoutPaymentAttempt.draftId, draft.id),
+						inArray(table.checkoutPaymentAttempt.status, [...ACTIVE_ATTEMPT_STATUSES])
+					)
+				)
+				.orderBy(desc(table.checkoutPaymentAttempt.attemptNumber))
+				.limit(1);
+			const pastExpiry = draft.expiresAt.getTime() <= Date.now();
+			if (!attempt) {
+				await CheckoutDraftService.releaseReservations(draft.id, 'expired');
+			} else if (attempt.status === 'checkout_created' && attempt.stripeSessionId) {
+				// A session is never payable past the draft's expiry (its own expires_at is at most the draft's).
+				if (pastExpiry || (await this.expireAtStripe(attempt.stripeSessionId))) {
+					await this.releaseConfirmedExpiredAttempt(attempt.id);
+				} else {
+					blocked = true;
+				}
+			} else if (attempt.status === 'pending_session') {
+				// No session id is recorded, so there is nothing to pay or expire here. In flight (under the timeout) blocks;
+				// past the draft's expiry or the timeout the attempt failed ambiguously and is released.
+				if (pastExpiry || Date.now() - attempt.updatedAt.getTime() > PENDING_ATTEMPT_TIMEOUT_MS) {
+					await this.failPendingAttempt(attempt.id, 'stale_pending_attempt');
+				} else {
+					blocked = true;
+				}
+			}
+			// A paid or quarantined attempt is already owned by the webhook / reconciliation; it never blocks a new cart.
+		}
+		return { blocked };
 	}
 
 	private static async releaseConfirmedExpiredAttempt(attemptId: string): Promise<boolean> {

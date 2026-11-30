@@ -309,8 +309,8 @@ export class StripeWebhookService {
 			const connectedAccount =
 				'account' in event && typeof event.account === 'string' ? event.account : null;
 			if (type.startsWith('v2.')) {
-				// Accounts v2 sends thin events with no data object. Fetching the account is a later design, so acknowledge
-				// instead of throwing into a retry loop. Transfers stay inactive until an account.updated snapshot arrives.
+				// Our accounts are v1 (AGENTS.md "Connected accounts"); a v2 thin event has no data object, so acknowledge it
+				// instead of throwing into a retry loop. Readiness only ever comes from a v1 account.updated snapshot.
 				console.info('[Stripe Connect] Ignoring v2 thin event', event.id, type);
 				await this.finishEvent(event.id, 'ignored');
 				return 'ignored';

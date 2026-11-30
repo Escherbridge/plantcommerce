@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The seller's "Set up payouts" and "Open payout dashboard" forms, submitted to the real page actions on real
-// Postgres, while Stripe answers the way an account without Connect / Accounts v2 does. Skipped without
+// Postgres, while Stripe answers the way an account without Connect does. Skipped without
 // FLOW_TEST_DATABASE_URL.
 const databaseUrl = process.env.FLOW_TEST_DATABASE_URL;
 
@@ -56,8 +56,8 @@ describe.skipIf(!databaseUrl)(
 
 		it.each([
 			[
-				'Accounts v2 is not enabled',
-				`Accounts v2 is not enabled for this account (key ${['rk', 'test', 'Zy9Xw8Vu7Ts6Rq5Po4Nm'].join('_')}). Contact support.`
+				'the platform may not create these accounts',
+				`This platform cannot create connected accounts (key ${['rk', 'test', 'Zy9Xw8Vu7Ts6Rq5Po4Nm'].join('_')}). Contact support.`
 			],
 			[
 				'Connect is not signed up',
@@ -67,21 +67,18 @@ describe.skipIf(!databaseUrl)(
 			'%s: the seller gets a plain notice, not a 500, and the reason is logged once',
 			async (_label, reason) => {
 				stripeFake.client = {
-					v2: {
-						core: {
-							accounts: {
-								create: async () => {
-									throw stripeRefusal(reason);
-								}
-							},
-							accountLinks: { create: async () => ({ url: 'x' }) }
-						}
+					accounts: {
+						list: async () => ({ data: [], has_more: false }),
+						create: async () => {
+							throw stripeRefusal(reason);
+						},
+						createLoginLink: async () => ({ url: 'x' })
 					},
-					accounts: { createLoginLink: async () => ({ url: 'x' }) }
+					accountLinks: { create: async () => ({ url: 'x' }) }
 				};
 				const result = (await submit('setup')) as { notice: string };
 				expect(result.notice).toBe('Payout setup is not available yet.');
-				expect(result.notice).not.toMatch(/stripe|connect|v2/i);
+				expect(result.notice).not.toMatch(/stripe|connect/i);
 				expect(errorLog).toHaveBeenCalledTimes(1);
 				expect(String(errorLog.mock.calls[0][0])).toContain(reason.slice(0, 30));
 				expect(String(errorLog.mock.calls[0][0])).not.toContain('Zy9Xw8Vu7Ts6Rq5Po4Nm');
@@ -94,7 +91,7 @@ describe.skipIf(!databaseUrl)(
 			stripeFake.client = {
 				accounts: {
 					createLoginLink: async () => {
-						throw stripeRefusal('Accounts v2 is not enabled');
+						throw stripeRefusal('Connect is not enabled');
 					}
 				}
 			};
@@ -103,19 +100,39 @@ describe.skipIf(!databaseUrl)(
 			expect(errorLog).toHaveBeenCalledTimes(1);
 		});
 
+		it('a Stripe idempotency mismatch is not silent: setup is unavailable and the log names the error', async () => {
+			stripeFake.client = {
+				accounts: {
+					list: async () => ({ data: [], has_more: false }),
+					create: async () => {
+						throw new Stripe.errors.StripeIdempotencyError({
+							type: 'idempotency_error',
+							code: 'idempotency_key_in_use',
+							message: 'Keys for idempotent requests can only be used with the same parameters.',
+							statusCode: 400
+						});
+					},
+					createLoginLink: async () => ({ url: 'x' })
+				},
+				accountLinks: { create: async () => ({ url: 'x' }) }
+			};
+			const result = (await submit('setup')) as { notice: string };
+			expect(result.notice).toBe('Payout setup is not available yet.');
+			expect(String(errorLog.mock.calls[0][0])).toMatch(
+				/StripeIdempotencyError idempotency_key_in_use .*same parameters/
+			);
+		});
+
 		it('an error that is not Stripe is not swallowed', async () => {
 			stripeFake.client = {
-				v2: {
-					core: {
-						accounts: {
-							create: async () => {
-								throw new TypeError('our bug');
-							}
-						},
-						accountLinks: { create: async () => ({ url: 'x' }) }
-					}
+				accounts: {
+					list: async () => ({ data: [], has_more: false }),
+					create: async () => {
+						throw new TypeError('our bug');
+					},
+					createLoginLink: async () => ({ url: 'x' })
 				},
-				accounts: { createLoginLink: async () => ({ url: 'x' }) }
+				accountLinks: { create: async () => ({ url: 'x' }) }
 			};
 			await expect(submit('setup')).rejects.toThrow('our bug');
 		});

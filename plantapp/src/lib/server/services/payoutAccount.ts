@@ -7,6 +7,8 @@ export type PayoutOwner =
 	| { ownerType: 'seller'; sellerId: number }
 	| { ownerType: 'affiliate'; affiliateId: number };
 
+export type PayoutSetupStatus = 'not_started' | 'setting_up' | 'ready';
+
 /** Local Connect record. Creating it does not call Stripe. */
 export class PayoutAccountService {
 	static async ensureLocal(
@@ -38,6 +40,24 @@ export class PayoutAccountService {
 			})
 			.returning();
 		return created;
+	}
+
+	/** Read-only: no account yet, an account still onboarding, or one ready for payouts. */
+	static async statusFor(owner: PayoutOwner): Promise<PayoutSetupStatus> {
+		const [row] = await db
+			.select({
+				stripeAccountId: table.payoutAccount.stripeAccountId,
+				transfersActive: table.payoutAccount.transfersActive
+			})
+			.from(table.payoutAccount)
+			.where(
+				owner.ownerType === 'seller'
+					? eq(table.payoutAccount.sellerId, owner.sellerId)
+					: eq(table.payoutAccount.affiliateId, owner.affiliateId)
+			)
+			.limit(1);
+		if (!row?.stripeAccountId) return 'not_started';
+		return row.transfersActive ? 'ready' : 'setting_up';
 	}
 
 	static async attachStripeAccount(

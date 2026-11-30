@@ -12,7 +12,8 @@ export type StripeKind =
 	| 'refund'
 	| 'seller_transfer'
 	| 'affiliate_transfer'
-	| 'transfer_reversal';
+	| 'transfer_reversal'
+	| 'connect_account';
 
 /** Bumped when the request parameters of any create call change (Stripe rejects a reused key with new parameters). */
 export const STRIPE_REQUEST_VERSION = 'v2';
@@ -168,4 +169,74 @@ export function createRefund(
 		{ ...params, metadata: stamped(params.metadata as Record<string, string> | undefined, stamp) },
 		versioned(options)
 	);
+}
+
+export type ConnectAccountParams = Stripe.AccountCreateParams;
+export type AccountCreator = {
+	accounts: {
+		create: (
+			params: ConnectAccountParams,
+			options?: { idempotencyKey?: string }
+		) => Promise<{ id: string }>;
+	};
+};
+
+/** Creates a v1 connected account with brand metadata; moves no money. */
+export function createConnectedAccount(
+	client: AccountCreator,
+	params: ConnectAccountParams,
+	stamp: BrandStamp,
+	options?: { idempotencyKey?: string }
+): Promise<{ id: string }> {
+	return client.accounts.create(
+		{ ...params, metadata: stamped(params.metadata as Record<string, string> | undefined, stamp) },
+		versioned(options)
+	);
+}
+
+export type AccountLinkParams = Stripe.AccountLinkCreateParams;
+export type AccountLinkCreator = {
+	accountLinks: { create: (params: AccountLinkParams) => Promise<{ url: string }> };
+};
+
+/** Creates a v1 hosted onboarding link; the link object carries no metadata. */
+export function createAccountLink(
+	client: AccountLinkCreator,
+	params: AccountLinkParams
+): Promise<{ url: string }> {
+	return client.accountLinks.create(params);
+}
+
+/** Expires an open Checkout Session so it can no longer be paid. */
+export function expireCheckoutSession(
+	client: Pick<Stripe, 'checkout'>,
+	sessionId: string
+): Promise<Stripe.Checkout.Session> {
+	return client.checkout.sessions.expire(sessionId);
+}
+
+export type AccountReader = {
+	accounts: {
+		list: (params: { limit: number; starting_after?: string }) => Promise<{
+			data: { id: string; metadata?: Record<string, string> | null }[];
+			has_more: boolean;
+		}>;
+		retrieve: (id: string) => Promise<unknown>;
+	};
+};
+
+/** One page of connected accounts, newest first (the API has no metadata filter). */
+export function listConnectedAccounts(client: AccountReader, startingAfter?: string) {
+	return client.accounts.list({
+		limit: 100,
+		...(startingAfter ? { starting_after: startingAfter } : {})
+	});
+}
+
+/** Reads one connected account, for readiness when no webhook arrived. */
+export function retrieveConnectedAccount(
+	client: AccountReader,
+	accountId: string
+): Promise<unknown> {
+	return client.accounts.retrieve(accountId);
 }

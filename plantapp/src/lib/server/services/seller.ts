@@ -17,21 +17,36 @@ export function snapshotSellerId(sellerId: number | null | undefined): number | 
 	return sellerId ?? null;
 }
 
+/** The default storefront name is the account's own username. /sell applications are unauthenticated, so they never name a seller. */
+function defaultSellerName(username: string): string {
+	try {
+		return normalizeSellerDisplayName(username);
+	} catch {
+		return 'Seller';
+	}
+}
+
 export class SellerService {
 	/** Open a seller row for a user who already has the seller role. Does not change the role. */
 	static async createForSellerUser(
 		tx: any,
-		input: { userId: string; displayName: string; now?: Date }
+		input: { userId: string; displayName?: string; now?: Date }
 	): Promise<typeof table.seller.$inferSelect> {
-		const displayName = normalizeSellerDisplayName(input.displayName);
 		const [account] = await tx
-			.select({ id: table.user.id, role: table.user.role })
+			.select({
+				id: table.user.id,
+				role: table.user.role,
+				username: table.user.username
+			})
 			.from(table.user)
 			.where(eq(table.user.id, input.userId))
 			.limit(1);
 		if (!account || account.role !== 'seller') {
 			throw new Error('Only a seller account can own products');
 		}
+		const displayName = normalizeSellerDisplayName(
+			input.displayName ?? defaultSellerName(account.username)
+		);
 
 		const [existing] = await tx
 			.select()

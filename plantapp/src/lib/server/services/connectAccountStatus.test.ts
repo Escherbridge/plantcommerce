@@ -41,7 +41,30 @@ describe('Connect account status', () => {
 		).toMatchObject({ transfersActive: false, requirementsDue: true });
 	});
 
-	it('reads an Accounts v2 recipient capability', () => {
+	it.each([
+		['something is still due', { transfers: 'active' }, { currently_due: ['external_account'] }],
+		[
+			'Stripe disabled the account',
+			{ transfers: 'active' },
+			{ currently_due: [], disabled_reason: 'rejected.fraud' }
+		],
+		['the requirements are unreadable', { transfers: 'active' }, {}]
+	])(
+		'an active transfers capability is not ready when %s',
+		(_label, capabilities, requirements) => {
+			expect(
+				connectAccountSnapshot({
+					id: 'acct_1',
+					object: 'account',
+					country: 'US',
+					capabilities,
+					requirements
+				})?.transfersActive
+			).toBe(false);
+		}
+	);
+
+	it('never trusts a v2-shaped account', () => {
 		expect(
 			connectAccountSnapshot({
 				id: 'acct_v2',
@@ -53,12 +76,7 @@ describe('Connect account status', () => {
 					}
 				},
 				requirements: { entries: [] }
-			})
-		).toMatchObject({
-			stripeAccountId: 'acct_v2',
-			country: 'US',
-			transfersActive: true,
-			requirementsDue: false
-		});
+			})?.transfersActive
+		).toBe(false);
 	});
 });

@@ -1,3 +1,7 @@
+<script lang="ts">
+	let { data } = $props();
+</script>
+
 <svelte:head>
 	<title>Payout setup | Aevani</title>
 	<meta name="robots" content="noindex, nofollow" />
@@ -5,6 +9,11 @@
 
 <main>
 	<h1>Back from payout setup</h1>
+	{#if data.payoutStatus === 'ready'}
+		<p data-testid="payout-status">Payouts are ready.</p>
+	{:else}
+		<p data-testid="payout-status">Finish setting up to get paid.</p>
+	{/if}
 	<p>If Stripe still needs information, use Set up payouts again.</p>
 	<p><a href="/seller/payouts">Return to payouts</a></p>
 </main>

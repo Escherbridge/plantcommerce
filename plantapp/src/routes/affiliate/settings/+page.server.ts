@@ -1,9 +1,10 @@
 import type { Actions, PageServerLoad } from './$types';
-import { runPayoutSetup } from '$lib/server/services/payoutSetupPage';
+import { payoutSetupStatus, runPayoutSetup } from '$lib/server/services/payoutSetupPage';
 
-export const load: PageServerLoad = async () => {
-	return { notice: null as string | null };
-};
+export const load: PageServerLoad = async ({ locals }) => ({
+	notice: null as string | null,
+	payoutStatus: await payoutSetupStatus(locals.user, 'affiliate', 'if_stale')
+});
 
 export const actions: Actions = {
 	setup: async ({ locals, url }) =>
