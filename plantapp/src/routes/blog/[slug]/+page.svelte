@@ -92,7 +92,10 @@
 	}}
 />
 
-<section class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8" aria-labelledby="note-title">
+<section
+	class="blog-note mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8"
+	aria-labelledby="note-title"
+>
 	<nav class="mb-8 text-sm" aria-label="Breadcrumb">
 		<a class="link" href="/blog">Field notes</a>
 		<span aria-hidden="true"> / </span>
@@ -195,6 +198,32 @@
 	.prose :global(table) {
 		display: block;
 		overflow-x: auto;
+	}
+
+	/* Printed notes drop the site chrome and give blank log rows room to write in. */
+	@media print {
+		:global(body:has(.blog-note) .aevani-header),
+		:global(body:has(.blog-note) .aevani-footer),
+		:global(body:has(.blog-note) .skip-link),
+		:global(body:has(.blog-note) .drawer-overlay) {
+			display: none !important;
+		}
+		.prose :global(table) {
+			display: table;
+			width: 100%;
+			overflow: visible;
+			font-size: 9pt;
+			border-collapse: collapse;
+		}
+		.prose :global(th),
+		.prose :global(td) {
+			border: 1px solid #999;
+			padding: 2pt 4pt;
+		}
+		.prose :global(tr) {
+			height: 20pt;
+			break-inside: avoid;
+		}
 	}
 
 	/* Long bare URLs in essay lists must wrap inside the clipped page shell. */

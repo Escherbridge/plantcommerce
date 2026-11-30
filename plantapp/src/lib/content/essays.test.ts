@@ -19,7 +19,9 @@ describe('cornerstone essays', () => {
 			'dwc-vs-kratky-vs-nft',
 			'raised-beds-for-heavy-clay-and-hot-summers',
 			'pre-spring-grower-checklist',
-			'cycling-your-first-aquaponics-loop'
+			'cycling-your-first-aquaponics-loop',
+			'fishless-cycling-week-by-week-log',
+			'dont-top-up-a-kratky-tub'
 		]);
 		expect(essayRedirectTarget('nothing-for-sale-yet')).toBe(
 			'/blog/cooling-can-use-more-water-than-the-crop'
@@ -47,7 +49,7 @@ describe('cornerstone essays', () => {
 			if (essay.slug !== 'the-fee-that-didnt-move') {
 				expect(linksPlantGeo, essay.slug).toBe(true);
 			}
-			if (essay.slug !== 'fall-soil-test') {
+			if (essay.slug !== 'fall-soil-test' && !essay.safetyGuide) {
 				expect(linksSell, essay.slug).toBe(true);
 			}
 			expect(html).not.toContain('nofollow');
