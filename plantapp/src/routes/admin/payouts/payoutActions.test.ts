@@ -36,7 +36,14 @@ const services = vi.hoisted(() => ({
 		destinationLast4: 'ct_2',
 		expectedRemainingMinor: 4200
 	})),
-	cancelCreditAttempt: vi.fn(async () => ({ ok: true as const }))
+	cancelCreditAttempt: vi.fn(async () => ({ ok: true as const })),
+	findUnrecordedTransfers: vi.fn(async () => ({ ok: true as const, raised: 1, checked: 3 })),
+	countUnrecordedTransferAsPaid: vi.fn(async () => ({
+		ok: true as const,
+		appliedMinor: 1000,
+		debtMinor: 0
+	})),
+	markUnrecordedTransferReversed: vi.fn(async () => ({ ok: true as const }))
 }));
 vi.mock('$lib/server/services/payoutHolds', () => ({
 	splitCreditFromBatch: services.splitCreditFromBatch,
@@ -45,7 +52,10 @@ vi.mock('$lib/server/services/payoutHolds', () => ({
 	payCreditItem: services.payCreditItem,
 	writeOffCredit: services.writeOffCredit,
 	previewCreditPayment: services.previewCreditPayment,
-	cancelCreditAttempt: services.cancelCreditAttempt
+	cancelCreditAttempt: services.cancelCreditAttempt,
+	findUnrecordedTransfers: services.findUnrecordedTransfers,
+	countUnrecordedTransferAsPaid: services.countUnrecordedTransferAsPaid,
+	markUnrecordedTransferReversed: services.markUnrecordedTransferReversed
 }));
 
 vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
@@ -175,6 +185,9 @@ describe('admin payouts console forms', () => {
 		['previewCredit', () => services.previewCreditPayment],
 		['payCredit', () => services.payCreditItem],
 		['cancelCreditAttempt', () => services.cancelCreditAttempt],
+		['checkUnrecorded', () => services.findUnrecordedTransfers],
+		['countTransferPaid', () => services.countUnrecordedTransferAsPaid],
+		['markTransferReversed', () => services.markUnrecordedTransferReversed],
 		['writeOffCredit', () => services.writeOffCredit]
 	])('the %s form reaches its service and answers with a summary', async (name, service) => {
 		const { actions } = await import('./+page.server');

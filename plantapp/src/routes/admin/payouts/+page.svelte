@@ -102,7 +102,7 @@
 			</ul>
 		{/if}
 	</div>
-	{#if data.heldBatches.length > 0 || data.heldCredits.length > 0}
+	{#if data.heldBatches.length > 0 || data.heldCredits.length > 0 || data.unrecordedTransfers.length > 0}
 		<div class="platform-card">
 			<h2>Needs a decision</h2>
 			<ul>
@@ -137,6 +137,26 @@
 								</form>
 							{/if}
 						{/if}
+					</li>
+				{/each}
+				{#each data.unrecordedTransfers as transfer (transfer.id)}
+					<li>
+						Unrecorded transfer of {transfer.amount} ({transfer.currency}) to the account ending {transfer.destinationLast4},
+						affiliate {transfer.affiliateId}: {transfer.text}
+						<form method="POST" action="?/countTransferPaid">
+							<input type="hidden" name="holdId" value={transfer.id} />
+							<input type="hidden" name="expectedAmount" value={transfer.amountMinor} />
+							<button class="platform-action-btn" type="submit">Count this transfer as paid</button>
+						</form>
+						<form method="POST" action="?/markTransferReversed">
+							<input type="hidden" name="holdId" value={transfer.id} />
+							<input type="hidden" name="expectedAmount" value={transfer.amountMinor} />
+							<label>
+								Reason
+								<input name="reason" autocomplete="off" required />
+							</label>
+							<button class="platform-action-btn" type="submit">Reversed at Stripe</button>
+						</form>
 					</li>
 				{/each}
 				{#each data.heldCredits as credit (credit.id)}
@@ -340,6 +360,9 @@
 		</form>
 		<form method="POST" action="?/batch">
 			<button class="platform-action-btn" type="submit">Run affiliate batch</button>
+		</form>
+		<form method="POST" action="?/checkUnrecorded">
+			<button class="platform-action-btn" type="submit">Check for unrecorded transfers</button>
 		</form>
 		{#if form?.summary}
 			<p>{form.summary}</p>
