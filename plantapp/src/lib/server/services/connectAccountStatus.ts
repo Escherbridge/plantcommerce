@@ -1,6 +1,7 @@
 export type ConnectAccountSnapshot = {
 	stripeAccountId: string;
 	country: 'US' | null;
+	/** Ready for payouts: US, `transfers` capability active, nothing currently due, no disabled reason. */
 	transfersActive: boolean;
 	requirementsDue: boolean;
 	disabledReason: string | null;
@@ -22,33 +23,12 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Read transfer status from an account.updated or v2.core.account payload.
- * Transfers stay inactive unless the payload says the capability is active.
- * Non-US countries are not stored.
+ * Read payout readiness from a v1 `account.updated` payload (see AGENTS.md "Connected accounts").
+ * Fails closed: a missing or unreadable field means not ready. Non-US countries are not stored.
  */
 export function connectAccountSnapshot(object: unknown): ConnectAccountSnapshot | null {
 	const account = asRecord(object);
 	if (!account || typeof account.id !== 'string' || !account.id.startsWith('acct_')) return null;
-
-	if (account.object === 'v2.core.account') {
-		const configuration = asRecord(account.configuration);
-		const recipient = asRecord(configuration?.recipient);
-		const capabilities = asRecord(recipient?.capabilities);
-		const balance = asRecord(capabilities?.stripe_balance);
-		const transfers = asRecord(balance?.stripe_transfers);
-		const identity = asRecord(account.identity);
-		const requirements = asRecord(account.requirements);
-		const entries = Array.isArray(requirements?.entries) ? requirements.entries : null;
-		const closed = account.closed === true;
-		const country = countryCode(identity?.country);
-		return {
-			stripeAccountId: account.id,
-			country,
-			transfersActive: !closed && country === 'US' && transfers?.status === 'active',
-			requirementsDue: entries === null || entries.length > 0 || closed,
-			disabledReason: closed ? 'closed' : null
-		};
-	}
 
 	const capabilities = asRecord(account.capabilities);
 	const requirements = asRecord(account.requirements);
@@ -56,11 +36,17 @@ export function connectAccountSnapshot(object: unknown): ConnectAccountSnapshot 
 		? requirements.currently_due
 		: null;
 	const country = countryCode(account.country);
+	const disabledReason = reasonCode(requirements?.disabled_reason);
+	const requirementsDue = currentlyDue === null || currentlyDue.length > 0;
 	return {
 		stripeAccountId: account.id,
 		country,
-		transfersActive: country === 'US' && capabilities?.transfers === 'active',
-		requirementsDue: currentlyDue === null || currentlyDue.length > 0,
-		disabledReason: reasonCode(requirements?.disabled_reason)
+		transfersActive:
+			country === 'US' &&
+			capabilities?.transfers === 'active' &&
+			!requirementsDue &&
+			(requirements?.disabled_reason ?? null) === null,
+		requirementsDue,
+		disabledReason
 	};
 }

@@ -1,77 +1,65 @@
 import { redactSecrets } from '$lib/server/logRedaction';
 import { eq } from 'drizzle-orm';
-import Stripe from 'stripe';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { getStripeClient } from '$lib/server/stripe';
+import {
+	createAccountLink,
+	createConnectedAccount,
+	type AccountCreator,
+	type AccountLinkCreator,
+	type AccountLinkParams,
+	type ConnectAccountParams
+} from '$lib/server/stripeBrand';
 import { AffiliateService } from './affiliate';
 import { PayoutAccountService } from './payoutAccount';
 import { SellerService } from './seller';
 
-type AccountCreateParams = NonNullable<
-	Parameters<InstanceType<typeof Stripe>['v2']['core']['accounts']['create']>[0]
->;
-type AccountLinkCreateParams = NonNullable<
-	Parameters<InstanceType<typeof Stripe>['v2']['core']['accountLinks']['create']>[0]
->;
+/** Who carries what on a connected account: Stripe manages risk and covers losses, Aevani stays the fee payer. See AGENTS.md "Connected accounts". */
+export const CONNECT_ACCOUNT_RESPONSIBILITIES = {
+	dashboard: 'express',
+	requirementCollection: 'stripe',
+	lossesPayments: 'stripe',
+	feesPayer: 'application'
+} as const;
 
-/** Accounts v2 recipient account. Aevani prices the sale and covers losses. US only. */
-export function recipientAccountCreateParams(input: {
+/** v1 account with Stripe-managed risk and the Express dashboard. US only. */
+export function connectedAccountCreateParams(input: {
 	contactEmail: string;
-	displayName: string;
 	metadata: Record<string, string>;
-}): AccountCreateParams {
+}): ConnectAccountParams {
 	const email = input.contactEmail.trim().toLowerCase();
 	if (!email.includes('@') || email.length > 200) {
 		throw new Error('Payout setup needs an email address on the account');
 	}
-	const displayName = input.displayName.trim();
-	if (!displayName) {
-		throw new Error('Payout setup needs a display name');
-	}
 	return {
-		display_name: displayName,
-		contact_email: email,
-		dashboard: 'express',
-		identity: { country: 'us' },
-		defaults: {
-			responsibilities: {
-				fees_collector: 'application',
-				losses_collector: 'application'
-			}
+		country: 'US',
+		email,
+		controller: {
+			stripe_dashboard: { type: CONNECT_ACCOUNT_RESPONSIBILITIES.dashboard },
+			requirement_collection: CONNECT_ACCOUNT_RESPONSIBILITIES.requirementCollection,
+			losses: { payments: CONNECT_ACCOUNT_RESPONSIBILITIES.lossesPayments },
+			fees: { payer: CONNECT_ACCOUNT_RESPONSIBILITIES.feesPayer }
 		},
-		configuration: {
-			recipient: {
-				capabilities: {
-					stripe_balance: {
-						stripe_transfers: { requested: true }
-					}
-				}
-			}
-		},
-		metadata: input.metadata,
-		include: ['configuration.recipient', 'identity', 'requirements']
+		capabilities: { transfers: { requested: true } },
+		metadata: input.metadata
 	};
 }
 
-export function recipientOnboardingLinkParams(input: {
+/** v1 hosted onboarding link. */
+export function onboardingLinkParams(input: {
 	stripeAccountId: string;
 	refreshUrl: string;
 	returnUrl: string;
-}): AccountLinkCreateParams {
+}): AccountLinkParams {
 	if (!input.stripeAccountId.startsWith('acct_')) {
 		throw new Error('Payout setup is missing a Stripe account id');
 	}
 	return {
 		account: input.stripeAccountId,
-		use_case: {
-			type: 'account_onboarding',
-			account_onboarding: {
-				configurations: ['recipient'],
-				refresh_url: input.refreshUrl,
-				return_url: input.returnUrl
-			}
-		}
+		type: 'account_onboarding',
+		refresh_url: input.refreshUrl,
+		return_url: input.returnUrl
 	};
 }
 
@@ -92,33 +80,17 @@ export type PayoutSetupResult =
 	| { kind: 'unavailable' }
 	| { kind: 'redirect'; url: string };
 
-type ConnectClient = {
-	v2: {
-		core: {
-			accounts: {
-				create: (
-					params: AccountCreateParams,
-					options?: { idempotencyKey?: string }
-				) => Promise<{ id: string }>;
-			};
-			accountLinks: {
-				create: (params: AccountLinkCreateParams) => Promise<{ url: string }>;
-			};
-		};
+type ConnectClient = AccountCreator &
+	AccountLinkCreator & {
+		accounts: { createLoginLink: (id: string) => Promise<{ url: string }> };
 	};
-	accounts: {
-		createLoginLink: (id: string) => Promise<{ url: string }>;
-	};
-};
 
 async function localOwner(input: {
 	userId: string;
 	role: string;
 	owner: 'seller' | 'affiliate';
 }): Promise<
-	| { ownerType: 'seller'; sellerId: number; displayName: string }
-	| { ownerType: 'affiliate'; affiliateId: number; displayName: string }
-	| null
+	{ ownerType: 'seller'; sellerId: number } | { ownerType: 'affiliate'; affiliateId: number } | null
 > {
 	if (input.owner === 'seller') {
 		if (input.role !== 'seller') return null;
@@ -128,21 +100,13 @@ async function localOwner(input: {
 			.where(eq(table.seller.userId, input.userId))
 			.limit(1);
 		const seller =
-			existing ??
-			(await SellerService.createForSellerUser(db, {
-				userId: input.userId,
-				displayName: 'Seller'
-			}));
-		return { ownerType: 'seller', sellerId: seller.id, displayName: seller.displayName };
+			existing ?? (await SellerService.createForSellerUser(db, { userId: input.userId }));
+		return { ownerType: 'seller', sellerId: seller.id };
 	}
 
 	try {
 		const affiliate = await AffiliateService.requireActiveAffiliateByUserId(input.userId);
-		return {
-			ownerType: 'affiliate',
-			affiliateId: affiliate.id,
-			displayName: `Affiliate ${affiliate.affiliateCode}`
-		};
+		return { ownerType: 'affiliate', affiliateId: affiliate.id };
 	} catch {
 		return null;
 	}
@@ -159,8 +123,7 @@ function isStripeError(error: unknown): error is { type: string; code?: string; 
 }
 
 /**
- * Run one Stripe call for payout setup. A Stripe refusal (Connect or Accounts v2 not enabled on the platform
- * account, say) is logged once with its code and a trimmed, key-free message and becomes `null`, which callers
+ * Run one Stripe call for payout setup. A Stripe refusal (Connect not enabled on the platform account, say) is logged once with its code and a trimmed, key-free message and becomes `null`, which callers
  * turn into `unavailable`. Anything that is not a Stripe error is our bug and is rethrown.
  */
 async function stripeSetupCall<T>(step: string, call: () => Promise<T>): Promise<T | null> {
@@ -185,7 +148,7 @@ function clientOrNull(explicit: ConnectClient | null | undefined): ConnectClient
 }
 
 /** Opens Stripe hosted onboarding. Does nothing, and does not call Stripe, when onboarding is off. */
-export async function beginRecipientOnboarding(input: {
+export async function beginOnboarding(input: {
 	enabled: boolean;
 	userId: string;
 	email: string;
@@ -205,16 +168,14 @@ export async function beginRecipientOnboarding(input: {
 	let stripeAccountId = record.stripeAccountId;
 	if (!stripeAccountId) {
 		const created = await stripeSetupCall('account creation', () =>
-			stripe.v2.core.accounts.create(
-				recipientAccountCreateParams({
+			createConnectedAccount(
+				stripe,
+				connectedAccountCreateParams({
 					contactEmail: input.email,
-					displayName: owner.displayName,
-					metadata: {
-						payout_account_id: record.id,
-						owner_type: owner.ownerType
-					}
+					metadata: { payout_account_id: record.id, owner_type: owner.ownerType }
 				}),
-				{ idempotencyKey: `connect-account:${record.id}` }
+				{ ref: `payout_account:${record.id}`, kind: 'connect_account' },
+				{ idempotencyKey: `connect-account:v1:${record.id}` }
 			)
 		);
 		if (!created) return { kind: 'unavailable' };
@@ -222,10 +183,12 @@ export async function beginRecipientOnboarding(input: {
 		await PayoutAccountService.attachStripeAccount(record.id, stripeAccountId);
 	}
 
+	const accountId = stripeAccountId;
 	const link = await stripeSetupCall('onboarding link', () =>
-		stripe.v2.core.accountLinks.create(
-			recipientOnboardingLinkParams({
-				stripeAccountId,
+		createAccountLink(
+			stripe,
+			onboardingLinkParams({
+				stripeAccountId: accountId,
 				refreshUrl: input.refreshUrl,
 				returnUrl: input.returnUrl
 			})
@@ -249,9 +212,6 @@ export async function beginExpressDashboard(input: {
 	if (!record.stripeAccountId) return { kind: 'unavailable' };
 	const stripe = clientOrNull(input.stripeClient);
 	if (!stripe) return { kind: 'unavailable' };
-	// Accounts v2 has no login-link call (the SDK's v2.core has none). The account is created with
-	// dashboard 'express', and an Express-dashboard account is reached through the v1 login-link endpoint, so
-	// creation and onboarding use v2 and the dashboard link stays on v1 on purpose.
 	const accountId = record.stripeAccountId;
 	const link = await stripeSetupCall('dashboard link', () =>
 		stripe.accounts.createLoginLink(accountId)

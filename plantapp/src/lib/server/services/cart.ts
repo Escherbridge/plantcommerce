@@ -79,6 +79,27 @@ function cartAdvisoryLockSubject(identity: CartIdentity): string {
 		: `cart:guest:${identity.sessionId}`;
 }
 
+/** After a cart change, expire an open Checkout Session frozen from the old contents. Best effort: the next checkout repeats it. */
+async function expireSupersededCheckout(cartId: number): Promise<void> {
+	try {
+		const [open] = await db
+			.select({ id: table.checkoutDraft.id })
+			.from(table.checkoutDraft)
+			.where(
+				and(
+					eq(table.checkoutDraft.sourceCartId, cartId),
+					inArray(table.checkoutDraft.status, ['pending_session', 'checkout_created'])
+				)
+			)
+			.limit(1);
+		if (!open) return;
+		const { CheckoutPaymentService } = await import('./checkoutPayment');
+		await CheckoutPaymentService.supersedeStaleCheckout(cartId);
+	} catch (error) {
+		console.error('Unable to expire the superseded checkout session:', error);
+	}
+}
+
 export class CartService {
 	private static async getOrCreateCartRecord(
 		userId?: string,
@@ -308,6 +329,8 @@ export class CartService {
 				.where(and(eq(table.cart.id, cartId), isNull(table.cart.affiliateLinkId)));
 		}
 
+		await expireSupersededCheckout(cartId);
+
 		if (affiliateAttribution) {
 			try {
 				await AffiliateAttributionService.markConsumed(affiliateAttribution.id);
@@ -377,6 +400,7 @@ export class CartService {
 
 		// Update cart timestamp
 		await db.update(table.cart).set({ updatedAt: new Date() }).where(eq(table.cart.id, cart.id));
+		await expireSupersededCheckout(cart.id);
 	}
 
 	/**
@@ -410,6 +434,7 @@ export class CartService {
 			.update(table.cart)
 			.set({ updatedAt: new Date() })
 			.where(eq(table.cart.id, cartResult[0].id));
+		await expireSupersededCheckout(cartResult[0].id);
 	}
 
 	/**

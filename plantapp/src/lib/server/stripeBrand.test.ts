@@ -102,13 +102,13 @@ describe('card statement suffix', () => {
 describe('the only door', () => {
 	const sourceRoot = join(import.meta.dirname, '..', '..');
 	const allowed = new Set(['lib/server/stripeBrand.ts']);
-	// Money objects only: accounts and onboarding links carry no money. Guards against accidents, not deliberate bypass.
+	// Money objects, connected accounts and their links. Guards against accidents, not deliberate bypass.
 	const names =
-		'checkout|sessions|paymentIntents|setupIntents|refunds|transfers|charges|payouts|paymentLinks|invoices';
+		'checkout|sessions|paymentIntents|setupIntents|refunds|transfers|charges|payouts|paymentLinks|invoices|accounts|accountLinks';
 	const patterns = [
 		// stripe.transfers.create( / client?.checkout.sessions.create( / .createReversal(
-		/\.\s*(?:transfers|paymentIntents|setupIntents|refunds|charges|payouts|paymentLinks|invoices)\s*\??\.\s*(?:create|createReversal)\s*\(/,
-		/\.\s*checkout\s*\??\.\s*sessions\s*\??\.\s*create\s*\(/,
+		/\.\s*(?:transfers|paymentIntents|setupIntents|refunds|charges|payouts|paymentLinks|invoices|accounts|accountLinks)\s*\??\.\s*(?:create|createReversal)\s*\(/,
+		/\.\s*checkout\s*\??\.\s*sessions\s*\??\.\s*(?:create|expire)\s*\(/,
 		// stripe['transfers'], stripe["checkout"]
 		new RegExp(String.raw`\[\s*['"](?:${names})['"]\s*\]`),
 		// const { transfers } = stripe;  const { checkout: c } = getStripeClient();
