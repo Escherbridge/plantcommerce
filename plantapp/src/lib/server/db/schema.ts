@@ -1360,6 +1360,10 @@ export const affiliateCreditPayment = pgTable(
 		/** Lease: a `sending` attempt started less than two minutes ago belongs to a live request. */
 		startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }),
 		reviewReason: text('review_reason'),
+		/** Lease token (drizzle/0024): written at claim and takeover; a sender sends only while it still holds it. */
+		leaseToken: text('lease_token'),
+		/** Set just before every Stripe create (drizzle/0024); never cleared, so cancel can wait out a slow send. */
+		lastSentAt: timestamp('last_sent_at', { withTimezone: true, mode: 'date' }),
 		failureReason: text('failure_reason'),
 		stripeTransferId: text('stripe_transfer_id'),
 		/** The transfer's actual amount, from Stripe. */
@@ -1381,6 +1385,49 @@ export const affiliateCreditPayment = pgTable(
 		),
 		amountCheck: check('affiliate_credit_payment_amount_check', sql`${table.amountMinor} > 0`),
 		attemptCheck: check('affiliate_credit_payment_attempt_check', sql`${table.attempt} > 0`)
+	})
+);
+
+/**
+ * A transfer Stripe holds that no payout_transfer row records (drizzle/0024): held until an admin counts it as paid
+ * (any excess over what was owed becomes `debtMinor`, netted from later batches) or marks it reversed at Stripe.
+ */
+export const affiliateUnrecordedTransfer = pgTable(
+	'affiliate_unrecorded_transfer',
+	{
+		id: text('id').primaryKey(),
+		stripeTransferId: text('stripe_transfer_id').notNull(),
+		affiliateId: integer('affiliate_id').notNull(),
+		currency: varchar('currency', { length: 3 }).notNull(),
+		amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+		destination: text('destination').notNull(),
+		creditId: text('credit_id'),
+		batchId: text('batch_id'),
+		reason: text('reason').notNull(),
+		status: text('status', { enum: ['open', 'counted_paid', 'reversed'] })
+			.notNull()
+			.default('open'),
+		debtMinor: bigint('debt_minor', { mode: 'number' }).notNull().default(0),
+		resolvedBy: text('resolved_by'),
+		resolvedReason: text('resolved_reason'),
+		resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'date' }),
+		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
+	},
+	(table) => ({
+		stripeIdx: uniqueIndex('affiliate_unrecorded_transfer_stripe_idx').on(table.stripeTransferId),
+		affiliateIdx: index('affiliate_unrecorded_transfer_affiliate_idx').on(
+			table.affiliateId,
+			table.currency
+		),
+		statusCheck: check(
+			'affiliate_unrecorded_transfer_status_check',
+			sql`${table.status} IN ('open', 'counted_paid', 'reversed')`
+		),
+		amountCheck: check('affiliate_unrecorded_transfer_amount_check', sql`${table.amountMinor} > 0`),
+		debtCheck: check(
+			'affiliate_unrecorded_transfer_debt_check',
+			sql`${table.debtMinor} BETWEEN 0 AND ${table.amountMinor}`
+		)
 	})
 );
 
