@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { getCommerceAdapter } from '$lib/server/commerce/adapter';
 import { parseCheckoutRequestBody } from '$lib/commerce/checkoutRequest';
+import { CheckoutUnavailableError } from '$lib/server/commerce/checkoutAvailability';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async (event) => {
@@ -18,6 +19,7 @@ export const POST: RequestHandler = async (event) => {
 					reference: submission.reference
 				});
 	} catch (cause) {
+		if (cause instanceof CheckoutUnavailableError) throw error(503, cause.message);
 		throw error(
 			400,
 			cause instanceof Error

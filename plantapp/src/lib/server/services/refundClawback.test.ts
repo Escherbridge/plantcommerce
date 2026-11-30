@@ -1,81 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clawbackDelta, moneyEventFacts, proportionalShare } from './refundClawback';
+import { clawbackDelta, proportionalShare } from './refundClawback';
 
-describe('refund and dispute clawbacks', () => {
+describe('refund clawbacks', () => {
 	it('refunds the 8% in proportion and leaves the rest of the seller net', () => {
 		expect(proportionalShare(800, 2500, 10_000)).toBe(200);
 		expect(proportionalShare(9_200, 2500, 10_000)).toBe(2_300);
 		expect(proportionalShare(9_200, 0, 10_000)).toBe(0);
-	});
-
-	it.each([
-		'fraudulent',
-		'product_not_received',
-		'product_unacceptable',
-		'general',
-		'duplicate',
-		'subscription_canceled',
-		undefined
-	])('a lost dispute (reason %s) passes both fees to the seller', (reason) => {
-		expect(
-			moneyEventFacts('charge.dispute.closed', {
-				id: 'dp_1',
-				charge: 'ch_1',
-				amount: 5000,
-				status: 'lost',
-				reason,
-				balance_transactions: [{ fee: 1500 }, { fee: 1500 }]
-			})
-		).toMatchObject({ action: 'reverse', feeMinor: 3000, sellerPaysFee: true });
-	});
-
-	it('reads a dispute without storing a reason narrative or a fee that was not provided', () => {
-		expect(
-			moneyEventFacts('charge.dispute.created', {
-				id: 'dp_1',
-				charge: 'ch_1',
-				amount: 5000,
-				status: 'needs_response',
-				reason: 'fraudulent'
-			})
-		).toMatchObject({
-			action: 'open',
-			chargeId: 'ch_1',
-			reasonCode: 'chargeback',
-			feeMinor: 0,
-			sellerPaysFee: false
-		});
-		expect(
-			moneyEventFacts('charge.dispute.closed', {
-				id: 'dp_1',
-				charge: 'ch_1',
-				amount: 5000,
-				status: 'lost',
-				reason: 'product_not_received',
-				balance_transactions: [{ fee: 1500 }]
-			})
-		).toMatchObject({ action: 'reverse', feeMinor: 1500, sellerPaysFee: true });
-	});
-
-	it('reads refunds only from charge.refunded, as a running total', () => {
-		expect(moneyEventFacts('charge.refunded', { id: 'ch_1', amount_refunded: 2500 })).toMatchObject(
-			{ action: 'reverse', cumulative: true, amountMinor: 2500, objectId: 'ch_1' }
-		);
-		expect(
-			moneyEventFacts('refund.created', { id: 're_1', charge: 'ch_1', amount: 2500 })
-		).toBeNull();
-	});
-
-	it('does not claw back twice when a lost dispute ends as a refunded charge', () => {
-		expect(
-			moneyEventFacts('charge.dispute.closed', {
-				id: 'dp_1',
-				charge: 'ch_1',
-				amount: 5000,
-				status: 'charge_refunded',
-				reason: 'fraudulent'
-			})
-		).toMatchObject({ action: 'close' });
 	});
 });
 

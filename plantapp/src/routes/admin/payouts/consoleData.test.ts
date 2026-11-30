@@ -6,7 +6,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const databaseUrl = process.env.FLOW_TEST_DATABASE_URL;
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
-vi.mock('$lib/server/stripe', () => ({ getStripeClient: () => ({}) }));
 vi.mock('$lib/server/db', async () => {
 	const url = process.env.FLOW_TEST_DATABASE_URL;
 	if (!url) return { db: {}, sqlClient: null };
@@ -36,12 +35,17 @@ describe.skipIf(!databaseUrl)('payouts console data', { timeout: 30_000 }, () =>
 	const loadAsAdmin = async () => {
 		const { load } = await import('./+page.server');
 		return (await load({ locals: { user: { id: 'admin', role: 'admin' } } } as never)) as {
-			autoResolved: { orderNumber: string; amount: string; parts: { name: string; amount: string }[] }[];
+			autoResolved: {
+				orderNumber: string;
+				amount: string;
+				parts: { name: string; amount: string }[];
+			}[];
 		};
 	};
 
 	it('a $10.84 refund of $5.00 shipping and $5.84 tax lists both parts', async () => {
-		const [order] = await sql`INSERT INTO "order" (order_number, total_amount, subtotal_amount, tax_amount, shipping_amount, customer_email, stripe_charge_id)
+		const [order] =
+			await sql`INSERT INTO "order" (order_number, total_amount, subtotal_amount, tax_amount, shipping_amount, customer_email, stripe_charge_id)
 			VALUES ('A-1', '110.84', '100.00', '5.84', '5.00', 'c@example.com', 'ch_1') RETURNING id`;
 		await sql`INSERT INTO refund_allocation (id, order_id, charge_id, source_key, refunded_minor, allocated_minor, shipping_allocated_minor, tax_allocated_minor, status, resolved_by, resolved_at)
 			VALUES ('ra1', ${order.id}, 'ch_1', 'refund:ch_1', 1084, 1084, 500, 584, 'allocated', 'auto', now())`;

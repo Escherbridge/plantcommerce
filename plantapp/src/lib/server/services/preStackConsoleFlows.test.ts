@@ -16,11 +16,6 @@ const databaseModule = async () => {
 	return { sqlClient, db: drizzle(sqlClient, { schema }) };
 };
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
-vi.mock('$lib/server/stripe', () => ({
-	getStripeClient: () => {
-		throw new Error('Stripe must not be reached with every switch unset');
-	}
-}));
 
 describe.skipIf(!adminUrl)(
 	'affiliate earnings and the payout console on a pre-stack database',

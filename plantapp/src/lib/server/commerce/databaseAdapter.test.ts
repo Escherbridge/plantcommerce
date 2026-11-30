@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { databaseCommerceAdapter } from './databaseAdapter';
 import { ProductService } from '$lib/server/services/product';
@@ -63,7 +63,6 @@ function event(): RequestEvent {
 
 describe('database commerce adapter', () => {
 	beforeEach(() => vi.clearAllMocks());
-	afterEach(() => vi.unstubAllEnvs());
 
 	it('maps money, category, approved media, and unreserved stock', async () => {
 		vi.mocked(ProductService.getProducts).mockResolvedValue([
@@ -89,8 +88,7 @@ describe('database commerce adapter', () => {
 		]);
 	});
 
-	it('exposes disabled secure checkout before rendering a payment action', async () => {
-		vi.stubEnv('SECURE_CHECKOUT_ENABLED', 'false');
+	it('exposes unavailable payments before rendering a payment action', async () => {
 		vi.mocked(CartService.getCart).mockResolvedValue({
 			id: 7,
 			userId: 'user-1',
@@ -112,12 +110,11 @@ describe('database commerce adapter', () => {
 		const review = await databaseCommerceAdapter.getCheckoutReview(event());
 
 		expect(review.canSubmit).toBe(false);
-		expect(review.unavailableReason).toMatch(/temporarily unavailable/i);
+		expect(review.unavailableReason).toBe('Payments are not available yet.');
 		expect(review.contactLabel).not.toContain('Stripe');
 	}, 15_000);
 
 	it('refuses checkout review when a cart product is still coming soon', async () => {
-		vi.stubEnv('SECURE_CHECKOUT_ENABLED', 'true');
 		vi.mocked(CartService.getCart).mockResolvedValue({
 			id: 7,
 			userId: 'user-1',

@@ -11,11 +11,9 @@ import {
 	CREDIT_DESTINATION_HOLD,
 	RESUME_CHECK_FAILED,
 	creditAttemptsInFlight,
-	creditEligibleOrders,
 	openUnrecordedTransfers
 } from './payoutHolds';
 import { listReservedDebt } from './refundCore';
-import { expireStaleMoneyEvents } from './refundApply';
 import { earningBalance } from './sellerLedgerBalance';
 import {
 	addBuckets,
@@ -29,22 +27,21 @@ import {
 /** Readable text for a stored batch reason; admins never see the raw token. */
 export function describeBatchReason(reason: string | null): string | null {
 	if (reason === null) return null;
-	if (reason === 'float')
-		return 'the platform balance is below the float; it will be sent once the balance covers it';
+	if (reason === 'float') return 'the platform balance was below the float';
 	if (reason === 'credit_changed') {
-		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
+		return 'the credit owed to the affiliate changed after it was approved';
 	}
 	if (reason === 'credit_unbound_manual_review') {
-		return 'the affiliate is owed credit that no charge in this batch paid for, so nothing was sent. Use "Release commissions, set credit aside": the commissions are sent and the credit stays owed.';
+		return 'the affiliate is owed credit that no charge in this batch paid for, so nothing was sent';
 	}
 	if (reason === 'transfer_refused_manual_review') {
-		return 'Stripe refused a transfer for this batch and will keep refusing it as sent. Fix the cause in Stripe, then "Retry after fix", or "Mark settled outside Stripe" if it was paid another way.';
+		return 'Stripe refused a transfer for this batch';
 	}
 	if (reason === 'funding_charge_missing_manual_review') {
-		return 'a commission in this batch belongs to an order with no recorded charge, so it cannot be tied to the money that paid for it. Fix the order, then "Retry after fix".';
+		return 'a commission in this batch belongs to an order with no recorded charge';
 	}
 	if (reason === 'destination_changed_manual_review') {
-		return 'the affiliate changed payout account after this batch started sending, and an earlier transfer cannot be ruled out. Check the transfers in Stripe, then "Retry after fix" or "Mark settled outside Stripe".';
+		return 'the affiliate changed payout account after this batch started sending';
 	}
 	return reason.replaceAll('_', ' ');
 }
@@ -52,16 +49,16 @@ export function describeBatchReason(reason: string | null): string | null {
 /** Readable text for a credit item's note or an attempt's review reason / last Stripe failure. */
 function describeCreditNote(note: string | null): string | null {
 	if (note === CREDIT_DESTINATION_HOLD) {
-		return 'The affiliate changed payout account while this payment was in flight. Check Stripe, then cancel the attempt.';
+		return 'The affiliate changed payout account while this payment was in flight.';
 	}
 	if (note === CREDIT_AMOUNT_HOLD) {
-		return 'Stripe holds a larger transfer for this attempt than is owed. Check it in Stripe.';
+		return 'Stripe held a larger transfer for this attempt than was owed.';
 	}
 	if (note?.startsWith(`${RESUME_CHECK_FAILED};order_not_eligible`)) {
-		return 'The last payment was stopped before sending: its order can no longer fund it. Start a new payment.';
+		return 'The last payment was stopped before sending: its order can no longer fund it.';
 	}
 	if (note?.startsWith(`${RESUME_CHECK_FAILED};over_owed`)) {
-		return 'The last payment was stopped before sending: the affiliate is now owed less than it claimed. Start a new payment.';
+		return 'The last payment was stopped before sending: the affiliate is now owed less than it claimed.';
 	}
 	return describeStoredFailure(note);
 }
@@ -122,14 +119,13 @@ export type PayoutConsole = {
 		unsentMinor: number;
 		reason: string;
 	}[];
-	/** Credit set aside from a batch and still owed, with the orders it may be paid against. */
+	/** Credit set aside from a batch and still owed. */
 	heldCredits: {
 		id: string;
 		affiliateId: number;
 		currency: string;
 		remainingMinor: number;
 		holdNote: string | null;
-		orders: { orderId: number; orderNumber: string }[];
 		/** The payment attempt in flight, if any; while it exists no other decision is accepted. */
 		inFlight: {
 			attempt: number;
@@ -324,7 +320,6 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			.where(eq(table.affiliateCreditItem.status, 'held'));
 		const attempts = await creditAttemptsInFlight(items.map((item) => item.id));
 		for (const item of items) {
-			const orders = await creditEligibleOrders(db, item.affiliateId, item.currency);
 			const attempt = attempts.get(item.id);
 			let inFlight: PayoutConsole['heldCredits'][number]['inFlight'] = null;
 			if (attempt) {
@@ -349,7 +344,6 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 				currency: item.currency,
 				remainingMinor: item.amountMinor - item.settledMinor - item.writtenOffMinor,
 				holdNote: inFlight ? null : describeCreditNote(item.holdNote),
-				orders: orders.map(({ orderId, orderNumber }) => ({ orderId, orderNumber })),
 				inFlight
 			});
 		}
@@ -384,8 +378,6 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		.where(eq(table.refundAllocation.resolvedBy, 'auto'))
 		.orderBy(desc(table.refundAllocation.resolvedAt))
 		.limit(50);
-	// Expiry is an alerting state, so mark it here too: the section below must not depend on another webhook arriving.
-	await expireStaleMoneyEvents(db, new Date());
 	const stuckBefore = new Date(Date.now() - PARKED_EVENT_ALERT_AFTER_MS);
 	const moneyEventsNeedingAttention = await db
 		.select({

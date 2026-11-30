@@ -7,9 +7,7 @@
 <div class="platform-content">
 	<div class="platform-header">
 		<h1 class="platform-header__title">Payouts</h1>
-		<p class="platform-header__subtitle">
-			Recorded amounts. Transfers stay off until payouts are turned on.
-		</p>
+		<p class="platform-header__subtitle">Recorded amounts. Payouts are not available yet.</p>
 	</div>
 	<div class="platform-card">
 		<ul>
@@ -26,7 +24,7 @@
 		</p>
 	</div>
 	<div class="platform-card">
-		<h2>Refund reversals waiting on Stripe</h2>
+		<h2>Refund reversals waiting</h2>
 		{#if data.reservedDebt.count === 0}
 			<p>None.</p>
 		{:else}
@@ -34,9 +32,6 @@
 				{data.reservedDebt.count} reserved, {data.reservedDebt.amount}. Oldest since
 				{data.reservedDebt.oldestAt}. Not counted as collectable debt.
 			</p>
-			<form method="POST" action="?/sweep">
-				<button class="platform-action-btn" type="submit">Retry reservations</button>
-			</form>
 		{/if}
 	</div>
 	<div class="platform-card">
@@ -109,34 +104,6 @@
 				{#each data.heldBatches as batch (batch.id)}
 					<li>
 						Batch {batch.amount}: {batch.reasonText}
-						{#if batch.reason === 'credit_unbound_manual_review'}
-							<form method="POST" action="?/splitCredit">
-								<input type="hidden" name="batchId" value={batch.id} />
-								<input type="hidden" name="expectedCredit" value={batch.creditMinor} />
-								<button class="platform-action-btn" type="submit">
-									Release commissions, set {batch.credit} credit aside
-								</button>
-							</form>
-						{:else}
-							<form method="POST" action="?/retryHold">
-								<input type="hidden" name="batchId" value={batch.id} />
-								<input type="hidden" name="expectedAmount" value={batch.amountMinor} />
-								<button class="platform-action-btn" type="submit">Retry after fix</button>
-							</form>
-							{#if batch.status === 'sending'}
-								<form method="POST" action="?/settleHold">
-									<input type="hidden" name="batchId" value={batch.id} />
-									<input type="hidden" name="expectedAmount" value={batch.unsentMinor} />
-									<label>
-										Reason
-										<input name="reason" autocomplete="off" required />
-									</label>
-									<button class="platform-action-btn" type="submit">
-										Mark {batch.unsent} settled outside Stripe
-									</button>
-								</form>
-							{/if}
-						{/if}
 					</li>
 				{/each}
 				{#each data.unrecordedTransfers as transfer (transfer.id)}
@@ -172,77 +139,7 @@
 									: 'not confirmed by Stripe yet'}.
 								{#if credit.inFlight.note}{credit.inFlight.note}{/if}
 							</p>
-							{#if credit.inFlight.state === 'needs_review'}
-								<form method="POST" action="?/cancelCreditAttempt">
-									<input type="hidden" name="creditId" value={credit.id} />
-									<input type="hidden" name="attempt" value={credit.inFlight.attempt} />
-									<button class="platform-action-btn" type="submit">Cancel attempt</button>
-								</form>
-							{:else}
-								<form method="POST" action="?/payCredit">
-									<input type="hidden" name="creditId" value={credit.id} />
-									<input type="hidden" name="orderId" value={credit.inFlight.orderId} />
-									<input type="hidden" name="amountMinor" value={credit.inFlight.amountMinor} />
-									<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
-									<input
-										type="hidden"
-										name="destinationLast4"
-										value={credit.inFlight.destinationLast4}
-									/>
-									<button class="platform-action-btn" type="submit">
-										Finish {credit.inFlight.amount} payment
-									</button>
-								</form>
-							{/if}
-						{:else if form?.creditPreview?.creditId === credit.id}
-							{@const preview = form.creditPreview}
-							<form method="POST" action="?/payCredit">
-								<input type="hidden" name="creditId" value={credit.id} />
-								<input type="hidden" name="orderId" value={preview.orderId} />
-								<input type="hidden" name="amountMinor" value={preview.amountMinor} />
-								<input
-									type="hidden"
-									name="expectedRemaining"
-									value={preview.expectedRemainingMinor}
-								/>
-								<input type="hidden" name="destinationLast4" value={preview.destinationLast4} />
-								<p>
-									Send {preview.amount}
-									{preview.currency} against order {preview.orderNumber} to the account ending {preview.destinationLast4}?
-								</p>
-								<button class="platform-action-btn" type="submit">Send {preview.amount}</button>
-								<a href="/admin/payouts">Change</a>
-							</form>
 						{:else}
-							<form method="POST" action="?/previewCredit">
-								<input type="hidden" name="creditId" value={credit.id} />
-								<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
-								<label>
-									Order
-									<select name="orderId" required>
-										{#each credit.orders as order (order.orderId)}
-											<option value={order.orderId}>{order.orderNumber}</option>
-										{/each}
-									</select>
-								</label>
-								<label>
-									Amount
-									<input
-										name="amount"
-										inputmode="decimal"
-										autocomplete="off"
-										value={(credit.remainingMinor / 100).toFixed(2)}
-										required
-									/>
-								</label>
-								<button
-									class="platform-action-btn"
-									type="submit"
-									disabled={credit.orders.length === 0}
-								>
-									Review payment
-								</button>
-							</form>
 							<form method="POST" action="?/writeOffCredit">
 								<input type="hidden" name="creditId" value={credit.id} />
 								<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
@@ -276,7 +173,6 @@
 					<li>
 						{event.eventType} ({event.id}), {event.status} since {event.createdAt}.
 						{#if event.failureReason}{event.failureReason}.{/if}
-						Check the charge in Stripe.
 					</li>
 				{/each}
 			</ul>
@@ -327,10 +223,6 @@
 				{#each data.pendingBatches as batch (batch.id)}
 					<li>
 						{batch.amount}{#if batch.reason}: {batch.reason}{/if}
-						<form method="POST" action="?/approve">
-							<input type="hidden" name="batchId" value={batch.id} />
-							<button class="platform-action-btn" type="submit">Approve batch</button>
-						</form>
 					</li>
 				{/each}
 			</ul>
@@ -340,15 +232,6 @@
 		<form method="POST" action="?/hold">
 			<button class="platform-action-btn" type="submit">Run hold check</button>
 		</form>
-		<form method="POST" action="?/transfers">
-			{#each data.sellerTransfers.byCurrency as part (part.currency)}
-				<input type="hidden" name={`expected_${part.currency}`} value={part.totalMinor} />
-			{/each}
-			<button class="platform-action-btn" type="submit" disabled={data.sellerTransfers.count === 0}>
-				Approve and send {data.sellerTransfers.count} seller transfers ({data.sellerTransfers
-					.total})
-			</button>
-		</form>
 		<form method="POST" action="?/absorbDebt">
 			<label>
 				Total to write off ({data.absorbable})
@@ -357,12 +240,6 @@
 			<button class="platform-action-btn" type="submit">
 				Write off debt older than {data.absorbDays} days
 			</button>
-		</form>
-		<form method="POST" action="?/batch">
-			<button class="platform-action-btn" type="submit">Run affiliate batch</button>
-		</form>
-		<form method="POST" action="?/checkUnrecorded">
-			<button class="platform-action-btn" type="submit">Check for unrecorded transfers</button>
 		</form>
 		{#if form?.summary}
 			<p>{form.summary}</p>

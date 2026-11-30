@@ -40,7 +40,7 @@ This is the main Aevani application. It contains a hardening-in-progress commerc
   - Mutation and ownership safeguards
 
 - **Checkout System**
-  - Immutable server-priced draft and Stripe verification architecture
+  - Immutable server-priced draft architecture (payments return via AZOA; direct Stripe removed 2026-11-30)
   - Feature-gated until migration reconciliation and release rehearsal
 
 - **Content Management System**

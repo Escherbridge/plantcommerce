@@ -112,9 +112,8 @@
 				return;
 			}
 
-			// SvelteKit `error()` responses carry a JSON `{ message }`. 503 = checkout
-			// disabled (Stripe placeholders / SECURE_CHECKOUT_ENABLED=false) — that is a
-			// friendly "unavailable" state here, never a crash.
+			// SvelteKit `error()` responses carry a JSON `{ message }`. 503 = payments are not
+			// available — a friendly "unavailable" state here, never a crash.
 			let message = 'Checkout is temporarily unavailable.';
 			const body = await res.json().catch(() => null);
 			if (body && typeof body.message === 'string') message = body.message;
@@ -232,7 +231,10 @@
 						type="button"
 						class="checkout btn-primary"
 						onclick={proceedToCheckout}
-						disabled={busy || purchaseBlocked || checkoutState === 'loading'}
+						disabled={busy ||
+							purchaseBlocked ||
+							!data.checkoutAvailable ||
+							checkoutState === 'loading'}
 					>
 						{purchaseBlocked
 							? 'Coming soon'
@@ -257,7 +259,7 @@
 						<p class="checkout-note">
 							{data.checkoutAvailable
 								? 'Taxes and shipping are confirmed at checkout. Secure payment by card.'
-								: 'Nothing on Aevani is for sale yet.'}
+								: 'Payments are not available yet.'}
 						</p>
 					{/if}
 				</div>

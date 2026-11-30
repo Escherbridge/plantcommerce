@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
-vi.mock('$lib/server/stripe', () => ({
-	getStripeClient: () => {
-		throw new Error('Stripe must not be reached by a denied request');
-	}
-}));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
 const refused = { status: 403 };
@@ -32,10 +27,17 @@ describe.each(visitors)('payout console for %s', (_label, user) => {
 			...extra
 		}) as never;
 
-	it('refuses the console page, every money action, the CSV and reconciliation', async () => {
+	it('refuses the console page, every action, the CSV and reconciliation', async () => {
 		const page = await import('./+page.server');
 		await denied(() => page.load(event()));
-		for (const name of ['hold', 'transfers', 'batch', 'approve', 'sweep', 'allocate'] as const) {
+		for (const name of [
+			'hold',
+			'absorbDebt',
+			'allocate',
+			'writeOffCredit',
+			'countTransferPaid',
+			'markTransferReversed'
+		] as const) {
 			await denied(() => (page.actions as Record<string, (e: never) => unknown>)[name](event()));
 		}
 		const exportRoute = await import('./export/+server');

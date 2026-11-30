@@ -14,6 +14,11 @@ import {
 	type CommerceProduct
 } from '$lib/commerce/contracts';
 import type { CommerceAdapter } from './adapter';
+import {
+	CHECKOUT_AVAILABLE,
+	CHECKOUT_UNAVAILABLE_MESSAGE,
+	CheckoutUnavailableError
+} from './checkoutAvailability';
 
 type DatabaseIdentity = { userId?: string; sessionId?: string };
 
@@ -286,9 +291,7 @@ export const databaseCommerceAdapter: CommerceAdapter = {
 		if (!cart.items.length) throw new Error('Add an item before reviewing checkout');
 		const comingSoon = (rawCart?.items ?? []).some((item) => !productIsPurchasable(item.product));
 		const { calculateCheckoutTotals } = await import('$lib/server/services/checkoutDraft');
-		const { env } = await import('$env/dynamic/private');
-		const secureCheckout = env.SECURE_CHECKOUT_ENABLED === 'true';
-		const canSubmit = secureCheckout && !comingSoon;
+		const canSubmit = CHECKOUT_AVAILABLE && !comingSoon;
 		const totals = calculateCheckoutTotals(cart.subtotal.amountMinor);
 		return {
 			idempotencyKey: 'database-checkout',
@@ -297,7 +300,7 @@ export const databaseCommerceAdapter: CommerceAdapter = {
 				? 'These products are coming soon and are not available for purchase.'
 				: canSubmit
 					? null
-					: 'Secure checkout is temporarily unavailable.',
+					: CHECKOUT_UNAVAILABLE_MESSAGE,
 			cart,
 			subtotal: money(totals.subtotalMinor),
 			tax: money(totals.taxMinor),
@@ -308,37 +311,16 @@ export const databaseCommerceAdapter: CommerceAdapter = {
 				? 'Provided on the secure payment step'
 				: comingSoon
 					? 'Unavailable while these products are coming soon'
-					: 'Unavailable while secure checkout is disabled',
+					: 'Unavailable until payments are available',
 			shippingLabel: canSubmit
 				? 'Provided on the secure payment step'
 				: comingSoon
 					? 'Unavailable while these products are coming soon'
-					: 'Unavailable while secure checkout is disabled'
+					: 'Unavailable until payments are available'
 		};
 	},
-	async submitCheckout(event) {
-		const { CartService } = await import('$lib/server/services/cart');
-		const { productIsPurchasable } = await import('./purchasable');
-		const identity = await databaseIdentity(event);
-		const rawCart = await CartService.getCart(identity.userId, identity.sessionId);
-		if ((rawCart?.items ?? []).some((item) => !productIsPurchasable(item.product))) {
-			throw new Error('These products are coming soon and are not available for purchase.');
-		}
-		const { env } = await import('$env/dynamic/private');
-		if (env.SECURE_CHECKOUT_ENABLED !== 'true') {
-			throw new Error('Secure checkout is temporarily unavailable');
-		}
-		const buyer = identity.userId
-			? { kind: 'user' as const, userId: identity.userId }
-			: { kind: 'guest' as const, guestCartSessionId: identity.sessionId! };
-		const { CheckoutPaymentService } = await import('$lib/server/services/checkoutPayment');
-		const session = await CheckoutPaymentService.createOrReuseSession(buyer);
-		if (buyer.kind === 'guest') {
-			const { GuestOrderAccessService } = await import('$lib/server/guestOrderAccess');
-			const grant = await GuestOrderAccessService.issueForDraft(session.draftId);
-			GuestOrderAccessService.setCookie(event.cookies, grant);
-		}
-		return { kind: 'redirect', url: session.checkoutUrl };
+	async submitCheckout() {
+		throw new CheckoutUnavailableError();
 	},
 	async getOrder() {
 		// Database order access remains in the hardened success loader and OrderService.
