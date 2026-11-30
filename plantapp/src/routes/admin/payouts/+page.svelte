@@ -102,6 +102,142 @@
 			</ul>
 		{/if}
 	</div>
+	{#if data.heldBatches.length > 0 || data.heldCredits.length > 0}
+		<div class="platform-card">
+			<h2>Needs a decision</h2>
+			<ul>
+				{#each data.heldBatches as batch (batch.id)}
+					<li>
+						Batch {batch.amount}: {batch.reasonText}
+						{#if batch.reason === 'credit_unbound_manual_review'}
+							<form method="POST" action="?/splitCredit">
+								<input type="hidden" name="batchId" value={batch.id} />
+								<input type="hidden" name="expectedCredit" value={batch.creditMinor} />
+								<button class="platform-action-btn" type="submit">
+									Release commissions, set {batch.credit} credit aside
+								</button>
+							</form>
+						{:else}
+							<form method="POST" action="?/retryHold">
+								<input type="hidden" name="batchId" value={batch.id} />
+								<input type="hidden" name="expectedAmount" value={batch.amountMinor} />
+								<button class="platform-action-btn" type="submit">Retry after fix</button>
+							</form>
+							{#if batch.status === 'sending'}
+								<form method="POST" action="?/settleHold">
+									<input type="hidden" name="batchId" value={batch.id} />
+									<input type="hidden" name="expectedAmount" value={batch.unsentMinor} />
+									<label>
+										Reason
+										<input name="reason" autocomplete="off" required />
+									</label>
+									<button class="platform-action-btn" type="submit">
+										Mark {batch.unsent} settled outside Stripe
+									</button>
+								</form>
+							{/if}
+						{/if}
+					</li>
+				{/each}
+				{#each data.heldCredits as credit (credit.id)}
+					<li>
+						Credit owed to affiliate {credit.affiliateId}: {credit.remaining} ({credit.currency}){#if credit.holdNote}.
+							Last attempt: {credit.holdNote}{/if}
+						{#if credit.inFlight}
+							<p>
+								Payment in flight: {credit.inFlight.amount} against order {credit.inFlight
+									.orderNumber} to account ending {credit.inFlight.destinationLast4},
+								{credit.inFlight.state === 'needs_review'
+									? 'held for review'
+									: 'not confirmed by Stripe yet'}.
+								{#if credit.inFlight.note}{credit.inFlight.note}{/if}
+							</p>
+							{#if credit.inFlight.state === 'needs_review'}
+								<form method="POST" action="?/cancelCreditAttempt">
+									<input type="hidden" name="creditId" value={credit.id} />
+									<input type="hidden" name="attempt" value={credit.inFlight.attempt} />
+									<button class="platform-action-btn" type="submit">Cancel attempt</button>
+								</form>
+							{:else}
+								<form method="POST" action="?/payCredit">
+									<input type="hidden" name="creditId" value={credit.id} />
+									<input type="hidden" name="orderId" value={credit.inFlight.orderId} />
+									<input type="hidden" name="amountMinor" value={credit.inFlight.amountMinor} />
+									<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
+									<input
+										type="hidden"
+										name="destinationLast4"
+										value={credit.inFlight.destinationLast4}
+									/>
+									<button class="platform-action-btn" type="submit">
+										Finish {credit.inFlight.amount} payment
+									</button>
+								</form>
+							{/if}
+						{:else if form?.creditPreview?.creditId === credit.id}
+							{@const preview = form.creditPreview}
+							<form method="POST" action="?/payCredit">
+								<input type="hidden" name="creditId" value={credit.id} />
+								<input type="hidden" name="orderId" value={preview.orderId} />
+								<input type="hidden" name="amountMinor" value={preview.amountMinor} />
+								<input
+									type="hidden"
+									name="expectedRemaining"
+									value={preview.expectedRemainingMinor}
+								/>
+								<input type="hidden" name="destinationLast4" value={preview.destinationLast4} />
+								<p>
+									Send {preview.amount}
+									{preview.currency} against order {preview.orderNumber} to the account ending {preview.destinationLast4}?
+								</p>
+								<button class="platform-action-btn" type="submit">Send {preview.amount}</button>
+								<a href="/admin/payouts">Change</a>
+							</form>
+						{:else}
+							<form method="POST" action="?/previewCredit">
+								<input type="hidden" name="creditId" value={credit.id} />
+								<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
+								<label>
+									Order
+									<select name="orderId" required>
+										{#each credit.orders as order (order.orderId)}
+											<option value={order.orderId}>{order.orderNumber}</option>
+										{/each}
+									</select>
+								</label>
+								<label>
+									Amount
+									<input
+										name="amount"
+										inputmode="decimal"
+										autocomplete="off"
+										value={(credit.remainingMinor / 100).toFixed(2)}
+										required
+									/>
+								</label>
+								<button
+									class="platform-action-btn"
+									type="submit"
+									disabled={credit.orders.length === 0}
+								>
+									Review payment
+								</button>
+							</form>
+							<form method="POST" action="?/writeOffCredit">
+								<input type="hidden" name="creditId" value={credit.id} />
+								<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
+								<label>
+									Reason
+									<input name="reason" autocomplete="off" required />
+								</label>
+								<button class="platform-action-btn" type="submit">Write off credit</button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	{#if data.blockedBatches.length > 0}
 		<div class="platform-card">
 			<h2>Batches not sent</h2>
@@ -146,6 +282,18 @@
 			<ul>
 				{#each data.affiliateCredits as credit (`${credit.affiliateId}:${credit.currency}`)}
 					<li>Affiliate {credit.affiliateId}: {credit.amount} ({credit.currency})</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+	{#if data.creditTotals.length > 0}
+		<div class="platform-card">
+			<h2>Credit set aside, resolved</h2>
+			<ul>
+				{#each data.creditTotals as total (total.currency)}
+					<li>
+						{total.currency}: sent to affiliates {total.paid}; written off (not sent) {total.writtenOff}
+					</li>
 				{/each}
 			</ul>
 		</div>

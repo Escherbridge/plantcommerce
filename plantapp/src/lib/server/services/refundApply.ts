@@ -23,6 +23,7 @@ import {
 	resolveAllocationOnFullRefund
 } from './refundAllocation';
 import { apportionMinor, readOptionalWholeDays } from './sellerEarnings';
+import type { OwnershipBasis } from './stripeOwnership';
 
 export type { ReversalClient } from './refundCore';
 export { isDefinitiveStripeRefusal } from './refundCore';
@@ -100,10 +101,9 @@ async function findOrderForMoneyEvent(
 }
 
 /**
- * "Ours but not written yet" versus "not ours". A transfer group is the checkout draft reference we sent, so it
- * decides exactly when present (refund events). A dispute carries only the charge and PaymentIntent, which we do
- * not know before the order exists, so it counts as ours while a checkout is in flight (the order can still be
- * written); a foreign one parks harmlessly and expires. Upgrade: fetch the PaymentIntent to read its transfer group.
+ * Legacy guess for an object that pre-dates brand stamping (see stripeOwnership.ts for the exact rules): a transfer
+ * group is the draft reference we sent and decides exactly; otherwise it counts as ours while a checkout is in
+ * flight. Only reached for unstamped, unrecorded objects created before stamping began.
  */
 async function isOursPendingOrder(links: MoneyEventLinks, now: Date): Promise<boolean> {
 	if (links.transferGroup) {
@@ -280,14 +280,17 @@ export async function applyMoneyEvent(
 	object: unknown,
 	client: ReversalClient | null,
 	now = new Date(),
-	eventId?: string
+	eventId?: string,
+	basis: OwnershipBasis = 'legacy_unrecorded'
 ): Promise<MoneyEventOutcome> {
 	const facts = moneyEventFacts(type, object);
 	if (!facts?.chargeId) return 'ignored';
 	const links = moneyEventLinks(object);
 	let found = await findOrderForMoneyEvent(db, facts.chargeId, links);
 	if (!found) {
-		if (!(await isOursPendingOrder(links, now))) return 'ignored';
+		// Decided ours (stamp or own tables): park until the order exists. Only a pre-stamping object is a guess.
+		const decidedOurs = basis !== 'legacy_unrecorded' && basis !== 'none';
+		if (!decidedOurs && !(await isOursPendingOrder(links, now))) return 'ignored';
 		const parked = await parkMoneyEvent(type, object, facts, links, eventId, now);
 		if (parked.kind === 'parked') return 'parked';
 		found = { id: parked.id };

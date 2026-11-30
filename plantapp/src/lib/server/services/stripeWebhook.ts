@@ -21,7 +21,14 @@ import {
 	type ReversalClient
 } from './refundApply';
 import { settleReservedDebt, type PendingReversal } from './refundCore';
+import { moneyEventFacts } from './refundClawback';
 import { orderProviderChargeFields } from './stripeCharge';
+import {
+	brandVerdict,
+	classifyMoneyEvent,
+	eventModeMismatch,
+	type OwnershipBasis
+} from './stripeOwnership';
 import { StripeCheckoutService } from './stripeCheckout';
 
 const STALE_WEBHOOK_PROCESSING_MS = 5 * 60 * 1000;
@@ -160,6 +167,35 @@ async function clearUnchangedSourceCart(
 	await tx.update(table.cart).set({ updatedAt: now }).where(eq(table.cart.id, cart.id));
 }
 
+type PreClaimVerdict = { skip: true } | { skip: false; basis: OwnershipBasis };
+
+/** Mode mismatch and foreign-brand events end here with a 2xx; an ownership we cannot decide throws (non-2xx, Stripe retries). */
+async function ignoredBeforeClaim(event: Stripe.Event): Promise<PreClaimVerdict> {
+	if (eventModeMismatch(event)) {
+		console.info('[Stripe Webhook] Ignoring event from the other mode', event.id, event.type);
+		return { skip: true };
+	}
+	const object = event.data?.object;
+	const type = event.type as string;
+	// refund.* is gated too: a dashboard Refund carries no stamp, so it resolves through its charge / PaymentIntent.
+	const isMoney =
+		type === 'charge.refunded' || type.startsWith('charge.dispute.') || type.startsWith('refund.');
+	if (isMoney && (type.startsWith('refund.') || moneyEventFacts(type, object)?.chargeId)) {
+		const { ownership, basis } = await classifyMoneyEvent(object);
+		if (ownership === 'error') throw new Error('Stripe event ownership could not be established');
+		if (ownership === 'foreign') {
+			console.info('[Stripe Webhook] Ignoring foreign event', event.id, type);
+			return { skip: true };
+		}
+		return { skip: false, basis };
+	}
+	if (brandVerdict((object as { metadata?: unknown } | undefined)?.metadata) === 'foreign') {
+		console.info('[Stripe Webhook] Ignoring foreign event', event.id, type);
+		return { skip: true };
+	}
+	return { skip: false, basis: 'none' };
+}
+
 export class StripeWebhookService {
 	/** Process a signature-verified raw Stripe event through a durable idempotency record. */
 	static async processVerifiedEvent(
@@ -167,6 +203,9 @@ export class StripeWebhookService {
 		rawPayload: Buffer,
 		reversalClient: ReversalClient | null = null
 	): Promise<StripeWebhookProcessResult> {
+		// Not ours, or not this mode: acknowledged before anything is claimed or written (one id-only log line).
+		const skipped = await ignoredBeforeClaim(event);
+		if (skipped.skip) return 'ignored';
 		const claim = await this.claimEvent(event.id, event.type, payloadDigest(rawPayload));
 		if (claim.kind === 'complete') {
 			return 'already_complete';
@@ -187,7 +226,8 @@ export class StripeWebhookService {
 					event.data.object,
 					reversalClient,
 					new Date(),
-					event.id
+					event.id,
+					skipped.basis
 				);
 				// A parked event is safe in pending_money_event; it is applied when its order is created.
 				const finished = outcome === 'ignored' ? 'ignored' : 'processed';
@@ -210,9 +250,19 @@ export class StripeWebhookService {
 			const session = await StripeCheckoutService.getCheckoutSession(sessionId);
 			const payment = await this.findPaymentBySession(session.id);
 			if (!payment) {
-				if (session.metadata?.checkout_draft_reference) {
+				// Ours (stamped aevani, or naming a draft we hold) and unapplicable is an error; anything else is another brand's.
+				const draftReference = session.metadata?.checkout_draft_reference;
+				const [knownDraft] = draftReference
+					? await db
+							.select({ id: table.checkoutDraft.id })
+							.from(table.checkoutDraft)
+							.where(eq(table.checkoutDraft.reference, draftReference))
+							.limit(1)
+					: [];
+				if (brandVerdict(session.metadata) === 'ours' || knownDraft) {
 					throw new Error('Stripe Checkout Session references an unknown checkout draft');
 				}
+				console.info('[Stripe Webhook] Ignoring foreign checkout session', event.id, session.id);
 				await this.finishEvent(event.id, 'ignored');
 				return 'ignored';
 			}
@@ -246,6 +296,10 @@ export class StripeWebhookService {
 		event: Stripe.Event,
 		rawPayload: Buffer
 	): Promise<StripeWebhookProcessResult> {
+		if (eventModeMismatch(event)) {
+			console.info('[Stripe Connect] Ignoring event from the other mode', event.id, event.type);
+			return 'ignored';
+		}
 		const claim = await this.claimEvent(event.id, event.type, payloadDigest(rawPayload));
 		if (claim.kind === 'complete') return 'already_complete';
 		if (claim.kind === 'in_progress') return 'in_progress';

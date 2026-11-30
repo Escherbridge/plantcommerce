@@ -2,6 +2,9 @@ import { encodeTransferFailure, redactSecrets } from '$lib/server/logRedaction';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
+import { createTransfer, orderRef } from '$lib/server/stripeBrand';
+import { isDefinitiveStripeRefusal } from './refundCore';
+import { apportionMinor } from './sellerEarnings';
 import { AffiliateCommissionService } from './affiliateCommission';
 import {
 	earningBalance,
@@ -31,7 +34,7 @@ export type TransferClient = {
 			options?: { idempotencyKey?: string }
 		) => Promise<{ id: string }>;
 		list: (params: {
-			transfer_group: string;
+			transfer_group?: string;
 			destination?: string;
 			limit?: number;
 			starting_after?: string;
@@ -111,7 +114,19 @@ export async function affiliateBalanceMinor(
 				inArray(table.affiliatePayoutBatch.status, ['sending', 'paid'])
 			)
 		);
-	return owedMinor - Number(applied?.total ?? 0);
+	// Credit an item paid (settled_minor, money sent) or waived (written_off_minor) is no longer owed either way.
+	const [settled] = await executor
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.settledMinor} + ${table.affiliateCreditItem.writtenOffMinor}), 0)`
+		})
+		.from(table.affiliateCreditItem)
+		.where(
+			and(
+				eq(table.affiliateCreditItem.affiliateId, affiliateId),
+				eq(table.affiliateCreditItem.currency, currency)
+			)
+		);
+	return owedMinor - Number(applied?.total ?? 0) + Number(settled?.total ?? 0);
 }
 
 /**
@@ -134,12 +149,13 @@ export async function affiliateFloatAllows(
 	}
 }
 
-/** Credit already planned by batches still waiting to be sent (not yet applied, so not in the balance). */
-async function openPlannedCreditMinor(
+/** Credit already planned by batches still waiting to be sent (not yet applied, so not in the balance), plus held items. */
+export async function openPlannedCreditMinor(
 	executor: any,
 	affiliateId: number,
 	currency: string,
-	exceptBatchId?: string
+	exceptBatchId?: string,
+	options: { includeItems?: boolean } = {}
 ): Promise<number> {
 	const [row] = await executor
 		.select({
@@ -158,7 +174,21 @@ async function openPlannedCreditMinor(
 				exceptBatchId ? ne(table.affiliatePayoutBatch.id, exceptBatchId) : undefined
 			)
 		);
-	return Number(row?.total ?? 0);
+	if (options.includeItems === false) return Number(row?.total ?? 0);
+	// Credit set aside as an item is still owed, but no batch may plan it again.
+	const [held] = await executor
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.amountMinor} - ${table.affiliateCreditItem.settledMinor} - ${table.affiliateCreditItem.writtenOffMinor}), 0)`
+		})
+		.from(table.affiliateCreditItem)
+		.where(
+			and(
+				eq(table.affiliateCreditItem.affiliateId, affiliateId),
+				eq(table.affiliateCreditItem.currency, currency),
+				eq(table.affiliateCreditItem.status, 'held')
+			)
+		);
+	return Number(row?.total ?? 0) + Number(held?.total ?? 0);
 }
 
 /** Record why a ready batch was not sent, so it reads differently from one not yet run. */
@@ -194,21 +224,42 @@ async function flagForManualReview(input: {
 		})
 		.onConflictDoUpdate({
 			target: table.payoutTransfer.idempotencyKey,
-			set: { failureReason: input.reason, updatedAt: sql`now()` }
+			set: { status: 'failed', failureReason: input.reason, updatedAt: sql`now()` }
 		});
 }
 
-type FoundTransfer = { id: string; amount: number };
+/** Any open review hold on a batch blocks every send until an admin releases it (a later hold cannot unlock an earlier one). */
+export async function hasOpenReviewHold(batchId: string): Promise<boolean> {
+	const [hold] = await db
+		.select({ id: table.payoutTransfer.id })
+		.from(table.payoutTransfer)
+		.where(
+			and(
+				eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}:review`),
+				eq(table.payoutTransfer.status, 'failed')
+			)
+		)
+		.limit(1);
+	return Boolean(hold);
+}
 
-/** Walk every page of transfers in a group. Throws if Stripe cannot be read, so callers leave the row pending. */
+export type FoundTransfer = {
+	id: string;
+	amount: number;
+	metadata?: Record<string, string> | null;
+};
+
+/**
+ * Walk every page of a destination's transfers. Bound transfers send no transfer_group, so metadata is the only key.
+ * Throws if Stripe cannot be read, so callers leave the row pending.
+ */
 async function findTransferByMetadata(
 	client: TransferClient,
-	input: { group: string; destination: string; key: string; value: string }
+	input: { destination: string; key: string; value: string }
 ): Promise<FoundTransfer | null> {
 	let startingAfter: string | undefined;
 	for (;;) {
 		const page = await client.transfers.list({
-			transfer_group: input.group,
 			destination: input.destination,
 			limit: 100,
 			...(startingAfter ? { starting_after: startingAfter } : {})
@@ -216,6 +267,35 @@ async function findTransferByMetadata(
 		const hit = page.data.find((transfer) => transfer.metadata?.[input.key] === input.value);
 		if (hit) return { id: hit.id, amount: hit.amount };
 		if (!page.has_more || page.data.length === 0) return null;
+		startingAfter = page.data[page.data.length - 1].id;
+	}
+}
+
+/**
+ * Every transfer to a destination whose metadata carries `key = value` and none of `excludeKeys` (all pages; throws
+ * if Stripe cannot be read). Batch lookups exclude `credit_id`, credit lookups exclude `batch_id`, so neither kind of
+ * transfer is ever adopted as the other.
+ */
+export async function listTransfersByMetadata(
+	client: TransferClient,
+	input: { destination: string; key: string; value: string; excludeKeys?: string[] }
+): Promise<FoundTransfer[]> {
+	const hits: FoundTransfer[] = [];
+	let startingAfter: string | undefined;
+	for (;;) {
+		const page = await client.transfers.list({
+			destination: input.destination,
+			limit: 100,
+			...(startingAfter ? { starting_after: startingAfter } : {})
+		});
+		hits.push(
+			...page.data.filter(
+				(transfer) =>
+					transfer.metadata?.[input.key] === input.value &&
+					!(input.excludeKeys ?? []).some((key) => transfer.metadata?.[key] !== undefined)
+			)
+		);
+		if (!page.has_more || page.data.length === 0) return hits;
 		startingAfter = page.data[page.data.length - 1].id;
 	}
 }
@@ -277,8 +357,7 @@ export async function runSellerTransfers(
 
 		const [order] = await db
 			.select({
-				stripeChargeId: table.order.stripeChargeId,
-				transferGroup: table.order.transferGroup
+				stripeChargeId: table.order.stripeChargeId
 			})
 			.from(table.order)
 			.where(eq(table.order.id, earning.orderId))
@@ -406,8 +485,6 @@ export async function runSellerTransfers(
 		});
 		if (claim.kind === 'done') continue;
 
-		// Every transfer carries a group (the order's, else one per earning) so a resumed row can always be looked up.
-		const transferGroup = order.transferGroup ?? `earning:${earning.earningId}`;
 		let amountMinor = claim.amountMinor;
 		let sentMinor = claim.amountMinor;
 		let stripeTransferId: string | null = null;
@@ -420,7 +497,6 @@ export async function runSellerTransfers(
 			let found: FoundTransfer | null;
 			try {
 				found = await findTransferByMetadata(client, {
-					group: transferGroup,
 					destination: sentTo,
 					key: 'earning_id',
 					value: earning.earningId
@@ -485,18 +561,20 @@ export async function runSellerTransfers(
 		}
 		if (!stripeTransferId) {
 			try {
-				const transfer = await client.transfers.create(
+				// Bound to the order's own charge; no transfer_group is sent with a source_transaction.
+				const transfer = await createTransfer(
+					client,
 					{
 						amount: amountMinor,
 						currency: earning.currency.toLowerCase(),
 						destination: stripeAccountId,
 						source_transaction: stripeChargeId,
-						transfer_group: transferGroup,
 						metadata: {
 							earning_id: earning.earningId,
 							order_id: String(earning.orderId)
 						}
 					},
+					{ ref: orderRef(earning.orderId), kind: 'seller_transfer' },
 					{ idempotencyKey }
 				);
 				stripeTransferId = transfer.id;
@@ -734,6 +812,7 @@ export async function payApprovedAffiliateBatch(
 		.where(eq(table.affiliatePayoutBatch.id, batchId))
 		.limit(1);
 	if (!batch || (batch.status !== 'approved' && batch.status !== 'sending')) return 'not_approved';
+	if (await hasOpenReviewHold(batchId)) return 'manual_review';
 	const [payout] = await db
 		.select()
 		.from(table.affiliatePayout)
@@ -822,6 +901,10 @@ export async function payApprovedAffiliateBatch(
 			return 'nothing_due';
 		}
 		if (!account?.stripeAccountId) return 'no_account';
+		// Credit is not funded by any charge of this batch, so it is never sent automatically.
+		if (batch.creditPlannedMinor > 0) {
+			return await flagCreditUnbound(batchId, batch.totalMinor, batch.currency);
+		}
 		// Before anything is claimed: nothing to release if the platform balance would drop below the reserve.
 		// The send can be at most the due commission plus any credit owed to the affiliate (debt only lowers it).
 		const creditEstimateMinor = Math.max(
@@ -963,24 +1046,67 @@ export async function payApprovedAffiliateBatch(
 		sentTo = batch.sendStripeAccountId;
 	}
 
-	const idempotencyKey = `affiliate-batch:${batchId}`;
-	let stripeTransferId: string | null = null;
+	// One transfer per funding charge, each bound to it (source_transaction), so no leg can draw on another brand.
+	// Legs come only from the lines fixed at claim time, never from a fresh query, so a resume sees the same legs.
+	const legs = await fundingLegs(db, await loadBatchLines(db, batchId));
+	if (!legs) return await flagUnbound(batchId, amountMinor, batch.currency);
+
+	let existing: FoundTransfer[] = [];
 	if (batch.status === 'sending') {
 		try {
-			stripeTransferId =
-				(
-					await findTransferByMetadata(client, {
-						group: idempotencyKey,
-						destination: sentTo ?? account.stripeAccountId,
-						key: 'batch_id',
-						value: batchId
-					})
-				)?.id ?? null;
+			existing = await listTransfersByMetadata(client, {
+				destination: sentTo ?? account.stripeAccountId,
+				key: 'batch_id',
+				value: batchId,
+				excludeKeys: ['credit_id']
+			});
 		} catch {
 			return 'no_account';
 		}
 	}
-	if (!stripeTransferId && batch.status === 'sending' && sentTo !== account.stripeAccountId) {
+	// A transfer sent before bound transfers existed carries no source_charge and covers the whole batch.
+	const wholeBatch = existing.find((transfer) => !transfer.metadata?.source_charge);
+	// No commission lines (credit only): any transfer carrying this batch id already covers it.
+	const coveringTransfer = wholeBatch ?? (legs.length === 0 ? existing[0] : undefined);
+	let sendLegs: (FundingLeg & { amountMinor: number; key: string })[];
+	const transferIds = new Map<string, string>();
+	if (coveringTransfer && legs.length === 0) {
+		sendLegs = [
+			{
+				chargeId: coveringTransfer.metadata?.source_charge ?? '',
+				orderId: 0,
+				weightMinor: 0,
+				amountMinor,
+				key: `affiliate-batch:${batchId}`
+			}
+		];
+		transferIds.set(sendLegs[0].chargeId, coveringTransfer.id);
+	} else {
+		// Credit (money no charge of this batch funded) is never bound to an unrelated charge: hold it for a person.
+		if ((batch.status === 'sending' ? batch.creditAppliedMinor : 0) > 0 || legs.length === 0) {
+			if (!coveringTransfer) return await flagCreditUnbound(batchId, amountMinor, batch.currency);
+		}
+		// Each leg is at most its own commissions: the bound amount is the send amount, which carries no credit here.
+		const legAmounts = apportionMinor(
+			amountMinor,
+			legs.map((leg) => leg.weightMinor)
+		);
+		sendLegs = legs
+			.map((leg, index) => ({
+				...leg,
+				amountMinor: legAmounts[index],
+				key: `affiliate-batch:${batchId}:${leg.chargeId}`
+			}))
+			.filter((leg) => leg.amountMinor > 0);
+		for (const leg of sendLegs) {
+			const found =
+				wholeBatch ??
+				existing.find((transfer) => transfer.metadata?.source_charge === leg.chargeId);
+			if (found) transferIds.set(leg.chargeId, found.id);
+		}
+	}
+	const missing = sendLegs.filter((leg) => !transferIds.has(leg.chargeId));
+	if (missing.length > 0 && batch.status === 'sending' && sentTo !== account.stripeAccountId) {
 		// The account changed since the claim (or was never recorded) and the earlier send cannot be proven absent.
 		await flagForManualReview({
 			key: `affiliate-batch:${batchId}`,
@@ -992,61 +1118,80 @@ export async function payApprovedAffiliateBatch(
 		});
 		return 'manual_review';
 	}
-	if (!stripeTransferId) {
-		// A resumed claim that Stripe does not hold yet is about to create its transfer: same float rule applies.
+	if (missing.length > 0) {
+		// A resumed claim that Stripe does not hold yet is about to create its transfers: same float rule applies.
 		if (
 			!(await affiliateFloatAllows(client, {
 				currency: batch.currency,
-				sendMinor: amountMinor,
+				sendMinor: missing.reduce((sum, leg) => sum + leg.amountMinor, 0),
 				floatMinor
 			}))
 		) {
 			await markBatchBlocked(batchId, 'float');
 			return 'float_blocked';
 		}
-		try {
-			const transfer = await client.transfers.create(
-				{
-					amount: amountMinor,
-					currency: batch.currency.toLowerCase(),
-					destination: account.stripeAccountId,
-					transfer_group: idempotencyKey,
-					metadata: { batch_id: batchId, affiliate_id: String(payout.affiliateId) }
-				},
-				{ idempotencyKey }
-			);
-			stripeTransferId = transfer.id;
-		} catch (error) {
-			// The batch stays `sending`; the next run reconciles against Stripe before creating anything.
-			console.error(
-				'[Affiliate batch] Transfer failed; batch left in sending',
-				batchId,
-				redactSecrets(String((error as Error)?.message ?? error))
-			);
-			// Keep the reason where the console reads it. The batch stays `sending` (claim and resume unchanged);
-			// the same row is turned into the succeeded transfer if a later run sends it.
-			await db
-				.insert(table.payoutTransfer)
-				.values({
-					id: crypto.randomUUID(),
-					kind: 'affiliate',
+		for (const leg of missing) {
+			try {
+				const transfer = await createTransfer(
+					client,
+					{
+						amount: leg.amountMinor,
+						currency: batch.currency.toLowerCase(),
+						destination: account.stripeAccountId,
+						source_transaction: leg.chargeId,
+						metadata: {
+							batch_id: batchId,
+							affiliate_id: String(payout.affiliateId),
+							source_charge: leg.chargeId
+						}
+					},
+					{ ref: orderRef(leg.orderId), kind: 'affiliate_transfer' },
+					// "Retry after fix" bumps the attempt: a refused request's key would replay the refusal.
+					{ idempotencyKey: batch.sendAttempt ? `${leg.key}:r${batch.sendAttempt}` : leg.key }
+				);
+				transferIds.set(leg.chargeId, transfer.id);
+			} catch (error) {
+				// A leg Stripe definitively refuses (not a low balance) will never succeed: hold the batch for a person.
+				if (isUnrecoverableLegRefusal(error)) {
+					console.error(
+						'[Affiliate batch] Transfer refused',
+						batchId,
+						redactSecrets(String((error as Error)?.message ?? error))
+					);
+					return await flagLegRefused(batchId, amountMinor, batch.currency);
+				}
+				// Transient: the batch stays `sending`; the next run finds the legs Stripe already holds before creating any.
+				console.error(
+					'[Affiliate batch] Transfer failed; batch left in sending',
 					batchId,
-					payoutId: payout.id,
-					stripeAccountId: sentTo ?? account.stripeAccountId,
-					amountMinor,
-					currency: batch.currency,
-					// `pending` + a `transfer_failed;...` reason is the transient state; `failed` is reserved for manual review.
-					status: 'pending',
-					failureReason: encodeTransferFailure(error),
-					idempotencyKey,
-					createdAt: now,
-					updatedAt: sql`now()`
-				})
-				.onConflictDoUpdate({
-					target: table.payoutTransfer.idempotencyKey,
-					set: { failureReason: encodeTransferFailure(error), updatedAt: sql`now()` }
-				});
-			return 'no_account';
+					redactSecrets(String((error as Error)?.message ?? error))
+				);
+				// Keep the reason where the console reads it. The same leg row is turned into the succeeded
+				// transfer if a later run sends it.
+				await db
+					.insert(table.payoutTransfer)
+					.values({
+						id: crypto.randomUUID(),
+						kind: 'affiliate',
+						batchId,
+						payoutId: payout.id,
+						stripeAccountId: sentTo ?? account.stripeAccountId,
+						amountMinor: leg.amountMinor,
+						currency: batch.currency,
+						// `pending` + a `transfer_failed;...` reason is the transient state; `failed` is reserved for manual review.
+						status: 'pending',
+						failureReason: encodeTransferFailure(error),
+						idempotencyKey: leg.key,
+						sourceTransaction: leg.chargeId,
+						createdAt: now,
+						updatedAt: sql`now()`
+					})
+					.onConflictDoUpdate({
+						target: table.payoutTransfer.idempotencyKey,
+						set: { failureReason: encodeTransferFailure(error), updatedAt: sql`now()` }
+					});
+				return 'no_account';
+			}
 		}
 	}
 	await db.transaction(async (tx) => {
@@ -1060,32 +1205,143 @@ export async function payApprovedAffiliateBatch(
 				now
 			});
 		}
+		for (const leg of sendLegs) {
+			const stripeTransferId = transferIds.get(leg.chargeId) ?? null;
+			await tx
+				.insert(table.payoutTransfer)
+				.values({
+					id: crypto.randomUUID(),
+					kind: 'affiliate',
+					batchId,
+					payoutId: payout.id,
+					stripeAccountId: sentTo ?? account.stripeAccountId,
+					amountMinor: leg.amountMinor,
+					currency: batch.currency,
+					status: 'succeeded',
+					idempotencyKey: leg.key,
+					stripeTransferId,
+					sourceTransaction: leg.chargeId || null,
+					createdAt: now,
+					updatedAt: sql`now()`
+				})
+				.onConflictDoUpdate({
+					target: table.payoutTransfer.idempotencyKey,
+					set: { status: 'succeeded', stripeTransferId, failureReason: null, updatedAt: sql`now()` }
+				});
+		}
+		// A `pending` row under the pre-leg key (written before per-leg keys) is superseded by the legs just written.
 		await tx
-			.insert(table.payoutTransfer)
-			.values({
-				id: crypto.randomUUID(),
-				kind: 'affiliate',
-				batchId,
-				payoutId: payout.id,
-				stripeAccountId: sentTo ?? account.stripeAccountId,
-				amountMinor,
-				currency: batch.currency,
-				status: 'succeeded',
-				idempotencyKey,
-				stripeTransferId,
-				createdAt: now,
-				updatedAt: sql`now()`
-			})
-			.onConflictDoUpdate({
-				target: table.payoutTransfer.idempotencyKey,
-				set: { status: 'succeeded', stripeTransferId, failureReason: null, updatedAt: sql`now()` }
-			});
+			.update(table.payoutTransfer)
+			.set({ status: 'skipped', failureReason: 'superseded_by_legs', updatedAt: sql`now()` })
+			.where(
+				and(
+					eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}`),
+					eq(table.payoutTransfer.status, 'pending')
+				)
+			);
 		await tx
 			.update(table.affiliatePayoutBatch)
 			.set({ status: 'paid', blockedReason: null, blockedAt: null })
 			.where(eq(table.affiliatePayoutBatch.id, batchId));
 	});
 	return 'paid';
+}
+
+type BatchLine = { commissionId: string; sentMinor: number };
+type FundingLeg = { chargeId: string; orderId: number; weightMinor: number };
+
+/** The lines fixed on a batch at claim time. */
+async function loadBatchLines(executor: any, batchId: string): Promise<BatchLine[]> {
+	return await executor
+		.select({
+			commissionId: table.affiliatePayoutBatchLine.commissionId,
+			sentMinor: table.affiliatePayoutBatchLine.sentMinor
+		})
+		.from(table.affiliatePayoutBatchLine)
+		.where(eq(table.affiliatePayoutBatchLine.batchId, batchId));
+}
+
+/**
+ * The charges that fund a batch, weighted by what each contributed (sorted, so a resume sees the same legs).
+ * Empty when the batch has no commission (credit only). Null when any contributing order has no charge: that
+ * batch cannot be bound, so nothing is sent.
+ */
+async function fundingLegs(executor: any, lines: BatchLine[]): Promise<FundingLeg[] | null> {
+	const weighted = lines.filter((line) => line.sentMinor > 0);
+	if (weighted.length === 0) return [];
+	const rows: { commissionId: string; orderId: number; chargeId: string | null }[] = await executor
+		.select({
+			commissionId: table.affiliateCommissionLedger.id,
+			orderId: table.order.id,
+			chargeId: table.order.stripeChargeId
+		})
+		.from(table.affiliateCommissionLedger)
+		.innerJoin(table.order, eq(table.order.id, table.affiliateCommissionLedger.sourceOrderId))
+		.where(
+			inArray(
+				table.affiliateCommissionLedger.id,
+				weighted.map((line) => line.commissionId)
+			)
+		);
+	const byCommission = new Map(rows.map((row) => [row.commissionId, row]));
+	const byCharge = new Map<string, FundingLeg>();
+	for (const line of weighted) {
+		const row = byCommission.get(line.commissionId);
+		if (!row?.chargeId) return null;
+		const leg = byCharge.get(row.chargeId) ?? {
+			chargeId: row.chargeId,
+			orderId: row.orderId,
+			weightMinor: 0
+		};
+		leg.weightMinor += line.sentMinor;
+		byCharge.set(row.chargeId, leg);
+	}
+	return [...byCharge.values()].sort((a, b) => (a.chargeId < b.chargeId ? -1 : 1));
+}
+
+/** Stripe refused a leg for a reason retrying cannot fix (a low platform balance is not one). */
+function isUnrecoverableLegRefusal(error: unknown): boolean {
+	return (
+		isDefinitiveStripeRefusal(error) &&
+		(error as { code?: unknown }).code !== 'balance_insufficient'
+	);
+}
+
+async function flagCreditUnbound(batchId: string, amountMinor: number, currency: string) {
+	await flagForManualReview({
+		key: `affiliate-batch:${batchId}`,
+		kind: 'affiliate',
+		reason: 'credit_unbound_manual_review',
+		batchId,
+		amountMinor,
+		currency
+	});
+	return 'manual_review' as const;
+}
+
+async function flagLegRefused(batchId: string, amountMinor: number, currency: string) {
+	await flagForManualReview({
+		key: `affiliate-batch:${batchId}`,
+		kind: 'affiliate',
+		reason: 'transfer_refused_manual_review',
+		batchId,
+		amountMinor,
+		currency
+	});
+	return 'manual_review' as const;
+}
+
+/** A batch whose funding charge is unknown is held for a person: sending it unbound could spend another brand's money. */
+async function flagUnbound(batchId: string, amountMinor: number, currency: string) {
+	await flagForManualReview({
+		key: `affiliate-batch:${batchId}`,
+		kind: 'affiliate',
+		reason: 'funding_charge_missing_manual_review',
+		batchId,
+		amountMinor,
+		currency
+	});
+	return 'manual_review' as const;
 }
 
 export { payableBalance };

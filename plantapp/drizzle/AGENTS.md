@@ -273,6 +273,10 @@ Additive. Creates `pending_money_event`: a refund or dispute webhook for a charg
 
 Additive. Nullable `payout_transfer.approved_by` / `approved_at` and `affiliate_payout_batch.approved_by`: the admin who approved a seller-transfer run or an affiliate batch. No FKs, no row updates, guarded by `to_regclass`; applied by the same startup helper, after `0021`. Not journaled. Rollback: the old app ignores the columns, so leave them; `ALTER TABLE ... DROP COLUMN approved_by` is safe only after the app that writes them is gone.
 
+## `0023_affiliate_credit_item.sql`
+
+Additive. Creates `affiliate_credit_item` (credit a held affiliate batch could not carry, kept until an admin pays it against one of the affiliate's funded orders or writes it off) and a nullable `affiliate_payout_batch.send_attempt` (bumped by "Retry after fix" so a refused leg is re-sent under a fresh Stripe key). No FKs, no row updates, guarded; applied by the same startup helper, after `0022`. Not journaled. Rollback: the old app ignores both, so leave them. Drop them only while no item exists: `DROP TABLE "public"."affiliate_credit_item"; ALTER TABLE "public"."affiliate_payout_batch" DROP COLUMN "send_attempt";`. Dropping a table that holds a `held` item forgets credit the affiliate is still owed.
+
 ## Rolling back `0020`
 
 `0020` has no down script. It replaced three CHECKs on `affiliate_commission_ledger_event` with looser ones so a positive `reversal_credited` event (reason `dispute_won`) can exist. Rolling the app back is safe (the looser checks accept every old row). Re-adding the original checks fails as soon as one `reversal_credited` / `dispute_won` row exists: archive or delete those rows first (each undoes a `reversed` row, so that commission's total changes by the same amount), then re-add the strict checks from `0007`. The added columns (`shipping_allocated_minor`, `tax_allocated_minor`, `affiliate_skip_reason`, `credit_applied_minor`, `blocked_reason`, `blocked_at`) are unused by the old app and can stay. `0021` and `0022` are purely additive.

@@ -1,10 +1,16 @@
 import { describeStoredFailure } from '$lib/server/logRedaction';
-import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { affiliateBalanceMinor } from './payoutJobs';
+import {
+	CREDIT_AMOUNT_HOLD,
+	CREDIT_DESTINATION_HOLD,
+	creditAttemptsInFlight,
+	creditEligibleOrders
+} from './payoutHolds';
 import { listReservedDebt } from './refundCore';
 import { expireStaleMoneyEvents } from './refundApply';
 import { earningBalance } from './sellerLedgerBalance';
@@ -25,7 +31,30 @@ export function describeBatchReason(reason: string | null): string | null {
 	if (reason === 'credit_changed') {
 		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
 	}
+	if (reason === 'credit_unbound_manual_review') {
+		return 'the affiliate is owed credit that no charge in this batch paid for, so nothing was sent. Use "Release commissions, set credit aside": the commissions are sent and the credit stays owed.';
+	}
+	if (reason === 'transfer_refused_manual_review') {
+		return 'Stripe refused a transfer for this batch and will keep refusing it as sent. Fix the cause in Stripe, then "Retry after fix", or "Mark settled outside Stripe" if it was paid another way.';
+	}
+	if (reason === 'funding_charge_missing_manual_review') {
+		return 'a commission in this batch belongs to an order with no recorded charge, so it cannot be tied to the money that paid for it. Fix the order, then "Retry after fix".';
+	}
+	if (reason === 'destination_changed_manual_review') {
+		return 'the affiliate changed payout account after this batch started sending, and an earlier transfer cannot be ruled out. Check the transfers in Stripe, then "Retry after fix" or "Mark settled outside Stripe".';
+	}
 	return reason.replaceAll('_', ' ');
+}
+
+/** Readable text for a credit item's note or an attempt's review reason / last Stripe failure. */
+function describeCreditNote(note: string | null): string | null {
+	if (note === CREDIT_DESTINATION_HOLD) {
+		return 'The affiliate changed payout account while this payment was in flight. Check Stripe, then cancel the attempt.';
+	}
+	if (note === CREDIT_AMOUNT_HOLD) {
+		return 'Stripe holds a larger transfer for this attempt than is owed. Check it in Stripe.';
+	}
+	return describeStoredFailure(note);
 }
 
 export type PayoutConsole = {
@@ -71,6 +100,40 @@ export type PayoutConsole = {
 		reason: string;
 		blockedAt: Date | null;
 	}[];
+	/** Batches held for a person (an open review hold), each with the reason code that picks its actions. */
+	heldBatches: {
+		id: string;
+		status: string;
+		currency: string;
+		totalMinor: number;
+		creditMinor: number;
+		/** What a decision is checked against: the amount being sent, else the batch total. */
+		amountMinor: number;
+		/** The amount minus legs already recorded as sent (what "settle outside Stripe" confirms). */
+		unsentMinor: number;
+		reason: string;
+	}[];
+	/** Credit set aside from a batch and still owed, with the orders it may be paid against. */
+	heldCredits: {
+		id: string;
+		affiliateId: number;
+		currency: string;
+		remainingMinor: number;
+		holdNote: string | null;
+		orders: { orderId: number; orderNumber: string }[];
+		/** The payment attempt in flight, if any; while it exists no other decision is accepted. */
+		inFlight: {
+			attempt: number;
+			amountMinor: number;
+			orderId: number;
+			orderNumber: string;
+			destinationLast4: string;
+			state: 'sending' | 'needs_review';
+			note: string | null;
+		} | null;
+	}[];
+	/** Credit items per currency: money SENT (settled) apart from credit WAIVED (written off). */
+	creditTotals: { currency: string; paidMinor: number; writtenOffMinor: number }[];
 	reconciliation: { ok: boolean; mismatches: string[] };
 };
 
@@ -167,7 +230,10 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			currency: table.affiliatePayoutBatch.currency,
 			status: table.affiliatePayoutBatch.status,
 			blockedReason: table.affiliatePayoutBatch.blockedReason,
-			blockedAt: table.affiliatePayoutBatch.blockedAt
+			blockedAt: table.affiliatePayoutBatch.blockedAt,
+			creditPlannedMinor: table.affiliatePayoutBatch.creditPlannedMinor,
+			creditAppliedMinor: table.affiliatePayoutBatch.creditAppliedMinor,
+			sendAmountMinor: table.affiliatePayoutBatch.sendAmountMinor
 		})
 		.from(table.affiliatePayoutBatch);
 
@@ -185,6 +251,102 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			if (balanceMinor < 0) {
 				affiliateCredits.push({ ...holder, creditMinor: -balanceMinor });
 			}
+		}
+	}
+
+	const heldRows = await db
+		.select({
+			batchId: table.payoutTransfer.batchId,
+			reason: table.payoutTransfer.failureReason
+		})
+		.from(table.payoutTransfer)
+		.where(
+			and(
+				eq(table.payoutTransfer.kind, 'affiliate'),
+				eq(table.payoutTransfer.status, 'failed'),
+				sql`${table.payoutTransfer.idempotencyKey} LIKE 'affiliate-batch:%:review'`
+			)
+		);
+	const heldBatches: PayoutConsole['heldBatches'] = [];
+	for (const held of heldRows) {
+		const batch = batches.find((row) => row.id === held.batchId);
+		if (!batch || !held.reason) continue;
+		const amountMinor = batch.sendAmountMinor ?? batch.totalMinor;
+		const [sent] = await db
+			.select({ total: sql<string>`COALESCE(SUM(${table.payoutTransfer.amountMinor}), 0)` })
+			.from(table.payoutTransfer)
+			.where(
+				and(
+					eq(table.payoutTransfer.batchId, batch.id),
+					eq(table.payoutTransfer.status, 'succeeded'),
+					eq(table.payoutTransfer.channel, 'stripe'),
+					sql`${table.payoutTransfer.idempotencyKey} LIKE 'affiliate-batch:%'`
+				)
+			);
+		heldBatches.push({
+			id: batch.id,
+			status: batch.status,
+			currency: batch.currency,
+			totalMinor: batch.totalMinor,
+			// What a decision moves: planned credit before the claim, applied credit after it.
+			creditMinor: batch.status === 'sending' ? batch.creditAppliedMinor : batch.creditPlannedMinor,
+			amountMinor,
+			unsentMinor: Math.max(amountMinor - Number(sent?.total ?? 0), 0),
+			reason: held.reason
+		});
+	}
+	const heldCredits: PayoutConsole['heldCredits'] = [];
+	const creditTotals: PayoutConsole['creditTotals'] = [];
+	if (AffiliateCommissionService.isEnabled()) {
+		const items = await db
+			.select()
+			.from(table.affiliateCreditItem)
+			.where(eq(table.affiliateCreditItem.status, 'held'));
+		const attempts = await creditAttemptsInFlight(items.map((item) => item.id));
+		for (const item of items) {
+			const orders = await creditEligibleOrders(db, item.affiliateId, item.currency);
+			const attempt = attempts.get(item.id);
+			let inFlight: PayoutConsole['heldCredits'][number]['inFlight'] = null;
+			if (attempt) {
+				const [order] = await db
+					.select({ orderNumber: table.order.orderNumber })
+					.from(table.order)
+					.where(eq(table.order.id, attempt.orderId))
+					.limit(1);
+				inFlight = {
+					attempt: attempt.attempt,
+					amountMinor: attempt.amountMinor,
+					orderId: attempt.orderId,
+					orderNumber: order?.orderNumber ?? String(attempt.orderId),
+					destinationLast4: attempt.destinationLast4,
+					state: attempt.reviewReason ? 'needs_review' : 'sending',
+					note: describeCreditNote(attempt.reviewReason ?? attempt.failureReason)
+				};
+			}
+			heldCredits.push({
+				id: item.id,
+				affiliateId: item.affiliateId,
+				currency: item.currency,
+				remainingMinor: item.amountMinor - item.settledMinor - item.writtenOffMinor,
+				holdNote: inFlight ? null : describeCreditNote(item.holdNote),
+				orders: orders.map(({ orderId, orderNumber }) => ({ orderId, orderNumber })),
+				inFlight
+			});
+		}
+		const totals = await db
+			.select({
+				currency: table.affiliateCreditItem.currency,
+				paid: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.settledMinor}), 0)`,
+				writtenOff: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.writtenOffMinor}), 0)`
+			})
+			.from(table.affiliateCreditItem)
+			.groupBy(table.affiliateCreditItem.currency);
+		for (const row of totals) {
+			creditTotals.push({
+				currency: row.currency,
+				paidMinor: Number(row.paid),
+				writtenOffMinor: Number(row.writtenOff)
+			});
 		}
 	}
 
@@ -312,6 +474,9 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 				blockedAt: row.blockedAt
 			})),
 		affiliateCredits,
+		heldBatches,
+		heldCredits,
+		creditTotals,
 		autoResolved,
 		moneyEventsNeedingAttention,
 		reconciliation

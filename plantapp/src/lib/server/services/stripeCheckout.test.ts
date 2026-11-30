@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const create = vi.fn();
 
+vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$lib/server/stripe', () => ({
 	getStripeClient: () => ({
 		checkout: { sessions: { create } }
@@ -35,13 +36,18 @@ describe('checkout transfer group', () => {
 		expect(body.payment_intent_data).not.toHaveProperty('transfer_data');
 	});
 
-	it('sends that body to Stripe with the attempt idempotency key', async () => {
+	it('stamps brand, draft reference and kind on the session AND its PaymentIntent, with the card suffix', async () => {
 		create.mockResolvedValueOnce({ id: 'cs_test_1' });
 		await StripeCheckoutService.createCheckoutSession(params);
 		expect(create).toHaveBeenCalledTimes(1);
 		const [body, options] = create.mock.calls[0];
+		const stamp = { eb_brand: 'aevani', eb_ref: 'draft:cd_order_reference', eb_kind: 'checkout' };
+		expect(body.metadata).toEqual({ checkout_draft_reference: 'cd_order_reference', ...stamp });
+		expect(body.payment_intent_data.metadata).toEqual(stamp);
+		expect(body.payment_intent_data.statement_descriptor_suffix).toBe('AEVANI');
 		expect(body.payment_intent_data.transfer_group).toBe('cd_order_reference');
 		expect(body.payment_method_types).toEqual(['card']);
-		expect(options).toEqual({ idempotencyKey: 'checkout_attempt_1' });
+		// The request shape changed, so the key Stripe sees is versioned.
+		expect(options).toEqual({ idempotencyKey: 'checkout_attempt_1:v2' });
 	});
 });
