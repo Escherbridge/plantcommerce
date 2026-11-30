@@ -45,6 +45,8 @@ describe('stamp', () => {
 		expect(params).not.toHaveProperty('transfer_group');
 		// A changed request shape must never reuse an old key (Stripe rejects the same key with new parameters).
 		expect(options.idempotencyKey).toBe('seller-transfer:e1:v2');
+		// Bounded: a create can take at most about 61 s, well inside the credit-payment lease and cancel window.
+		expect(options).toMatchObject({ timeout: 30_000, maxNetworkRetries: 1 });
 	});
 
 	it('refuses a transfer that names no funding charge', () => {
@@ -101,7 +103,8 @@ describe('the only door', () => {
 	const sourceRoot = join(import.meta.dirname, '..', '..');
 	const allowed = new Set(['lib/server/stripeBrand.ts']);
 	// Money objects only: accounts and onboarding links carry no money. Guards against accidents, not deliberate bypass.
-	const names = 'checkout|sessions|paymentIntents|setupIntents|refunds|transfers|charges|payouts|paymentLinks|invoices';
+	const names =
+		'checkout|sessions|paymentIntents|setupIntents|refunds|transfers|charges|payouts|paymentLinks|invoices';
 	const patterns = [
 		// stripe.transfers.create( / client?.checkout.sessions.create( / .createReversal(
 		/\.\s*(?:transfers|paymentIntents|setupIntents|refunds|charges|payouts|paymentLinks|invoices)\s*\??\.\s*(?:create|createReversal)\s*\(/,

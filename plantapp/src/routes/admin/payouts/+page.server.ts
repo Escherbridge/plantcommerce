@@ -17,6 +17,9 @@ import { dollarsToMinor, formatMinor } from '$lib/server/services/ledgerBuckets'
 import { runHoldRelease } from '$lib/server/services/sellerEarningLedger';
 import {
 	cancelCreditAttempt,
+	countUnrecordedTransferAsPaid,
+	findUnrecordedTransfers,
+	markUnrecordedTransferReversed,
 	payCreditItem,
 	previewCreditPayment,
 	retryBatchAfterFix,
@@ -125,6 +128,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			inFlight: row.inFlight
 				? { ...row.inFlight, amount: formatMinor(row.inFlight.amountMinor) }
 				: null
+		})),
+		unrecordedTransfers: consoleData.unrecordedTransfers.map((row) => ({
+			...row,
+			amount: formatMinor(row.amountMinor)
 		})),
 		creditTotals: consoleData.creditTotals.map((row) => ({
 			currency: row.currency,
@@ -399,6 +406,54 @@ export const actions: Actions = {
 		return {
 			summary: 'Attempt cancelled: Stripe holds no transfer for it. The credit can be paid again.'
 		};
+	},
+	// Admin-run only (never a timer): raises a hold for every transfer Stripe holds that nothing records.
+	checkUnrecorded: async ({ locals }) => {
+		requireAdminUser(locals.user);
+		const client = stripeIfReady(affiliateBatchGate(env).action === 'pay');
+		if (!client)
+			return fail(400, {
+				summary: 'Affiliate payouts are not turned on, so Stripe was not checked.'
+			});
+		const result = await findUnrecordedTransfers(client);
+		if (!result.ok) return fail(400, { summary: result.message });
+		return {
+			summary: `Checked ${result.checked} transfer${result.checked === 1 ? '' : 's'} at Stripe. Unrecorded and now held: ${result.raised}.`
+		};
+	},
+	countTransferPaid: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const data = await request.formData();
+		const holdId = data.get('holdId');
+		const expectedAmountMinor = wholeMinor(data.get('expectedAmount'));
+		if (typeof holdId !== 'string' || expectedAmountMinor === null) return fail(400, reload);
+		const result = await countUnrecordedTransferAsPaid({
+			holdId,
+			expectedAmountMinor,
+			actorId: actor.id
+		});
+		if (!result.ok) return fail(400, { summary: result.message });
+		return {
+			summary:
+				result.debtMinor > 0
+					? `Counted as paid: ${formatMinor(result.appliedMinor)} against the credit; ${formatMinor(result.debtMinor)} more than was owed is recorded as owed back and netted from later batches.`
+					: `Counted as paid: ${formatMinor(result.appliedMinor)}.`
+		};
+	},
+	markTransferReversed: async ({ request, locals }) => {
+		const actor = requireAdminUser(locals.user);
+		const data = await request.formData();
+		const holdId = data.get('holdId');
+		const expectedAmountMinor = wholeMinor(data.get('expectedAmount'));
+		if (typeof holdId !== 'string' || expectedAmountMinor === null) return fail(400, reload);
+		const result = await markUnrecordedTransferReversed({
+			holdId,
+			expectedAmountMinor,
+			reason: String(data.get('reason') ?? ''),
+			actorId: actor.id
+		});
+		if (!result.ok) return fail(400, { summary: result.message });
+		return { summary: 'Marked reversed at Stripe. Nothing was counted as paid.' };
 	},
 	writeOffCredit: async ({ request, locals }) => {
 		const actor = requireAdminUser(locals.user);

@@ -6,10 +6,13 @@ import { listAllocationsNeedingAction, type AllocationRow } from './refundAlloca
 import { AffiliateCommissionService } from './affiliateCommission';
 import { affiliateBalanceMinor } from './payoutJobs';
 import {
+	CREDIT_AFTER_CLOSE_HOLD,
 	CREDIT_AMOUNT_HOLD,
 	CREDIT_DESTINATION_HOLD,
+	RESUME_CHECK_FAILED,
 	creditAttemptsInFlight,
-	creditEligibleOrders
+	creditEligibleOrders,
+	openUnrecordedTransfers
 } from './payoutHolds';
 import { listReservedDebt } from './refundCore';
 import { expireStaleMoneyEvents } from './refundApply';
@@ -53,6 +56,12 @@ function describeCreditNote(note: string | null): string | null {
 	}
 	if (note === CREDIT_AMOUNT_HOLD) {
 		return 'Stripe holds a larger transfer for this attempt than is owed. Check it in Stripe.';
+	}
+	if (note?.startsWith(`${RESUME_CHECK_FAILED};order_not_eligible`)) {
+		return 'The last payment was stopped before sending: its order can no longer fund it. Start a new payment.';
+	}
+	if (note?.startsWith(`${RESUME_CHECK_FAILED};over_owed`)) {
+		return 'The last payment was stopped before sending: the affiliate is now owed less than it claimed. Start a new payment.';
 	}
 	return describeStoredFailure(note);
 }
@@ -134,6 +143,17 @@ export type PayoutConsole = {
 	}[];
 	/** Credit items per currency: money SENT (settled) apart from credit WAIVED (written off). */
 	creditTotals: { currency: string; paidMinor: number; writtenOffMinor: number }[];
+	/** Transfers Stripe holds that nothing records; each blocks its credit item until an admin decides. */
+	unrecordedTransfers: {
+		id: string;
+		affiliateId: number;
+		amountMinor: number;
+		currency: string;
+		destinationLast4: string;
+		creditId: string | null;
+		batchId: string | null;
+		text: string;
+	}[];
 	reconciliation: { ok: boolean; mismatches: string[] };
 };
 
@@ -477,6 +497,19 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 		heldBatches,
 		heldCredits,
 		creditTotals,
+		unrecordedTransfers: (await openUnrecordedTransfers()).map((row) => ({
+			id: row.id,
+			affiliateId: row.affiliateId,
+			amountMinor: row.amountMinor,
+			currency: row.currency,
+			destinationLast4: row.destination.slice(-4),
+			creditId: row.creditId,
+			batchId: row.batchId,
+			text:
+				row.reason === CREDIT_AFTER_CLOSE_HOLD
+					? 'Stripe sent this for a credit payment attempt that had already been closed, so it is not recorded and the credit is blocked.'
+					: 'Stripe holds this transfer with our metadata, but nothing records it.'
+		})),
 		autoResolved,
 		moneyEventsNeedingAttention,
 		reconciliation
