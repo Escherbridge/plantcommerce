@@ -12,7 +12,28 @@ const services = vi.hoisted(() => ({
 	runAffiliateBatch: vi.fn(async () => ({ skipped: false, batches: 1 })),
 	sweepReservedDebt: vi.fn(async () => ({ settled: 1, stillReserved: 0 })),
 	allocateRefund: vi.fn(async () => ({ ok: true as const })),
-	approveAffiliateBatch: vi.fn(async () => ({ paid: true, reason: null }))
+	approveAffiliateBatch: vi.fn(async () => ({ paid: true, reason: null })),
+	splitCreditFromBatch: vi.fn(async () => ({
+		ok: true as const,
+		creditItemId: 'c',
+		batchStatus: 'approved'
+	})),
+	retryBatchAfterFix: vi.fn(async () => ({ ok: true as const })),
+	settleBatchOutsideStripe: vi.fn(async () => ({ ok: true as const })),
+	payCreditItem: vi.fn(async () => ({
+		ok: true as const,
+		transferId: 't',
+		paidMinor: 1250,
+		remainingMinor: 0
+	})),
+	writeOffCredit: vi.fn(async () => ({ ok: true as const }))
+}));
+vi.mock('$lib/server/services/payoutHolds', () => ({
+	splitCreditFromBatch: services.splitCreditFromBatch,
+	retryBatchAfterFix: services.retryBatchAfterFix,
+	settleBatchOutsideStripe: services.settleBatchOutsideStripe,
+	payCreditItem: services.payCreditItem,
+	writeOffCredit: services.writeOffCredit
 }));
 
 vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
@@ -40,8 +61,12 @@ vi.mock('$lib/server/services/payoutJobs', () => ({
 	previewSellerDebtAbsorption: async () => ({ absorbedMinor: 0, sellers: 0 }),
 	sellerDebtAbsorbDays: () => 180
 }));
-vi.mock('$lib/server/services/refundAllocation', () => ({ allocateRefund: services.allocateRefund }));
-vi.mock('$lib/server/services/refundCore', () => ({ sweepReservedDebt: services.sweepReservedDebt }));
+vi.mock('$lib/server/services/refundAllocation', () => ({
+	allocateRefund: services.allocateRefund
+}));
+vi.mock('$lib/server/services/refundCore', () => ({
+	sweepReservedDebt: services.sweepReservedDebt
+}));
 vi.mock('$lib/server/services/payoutConsole', () => ({
 	describeBatchReason: () => null,
 	loadPayoutConsole: async () => ({})
@@ -53,7 +78,27 @@ type PageForm = { action: string | null; fields: Record<string, string> };
 function pageForms(): PageForm[] {
 	const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 	const sampleValue = (name: string) =>
-		name === 'allocationId' ? 'alloc-1' : name.startsWith('expected_') ? '4200' : name === 'confirmTotal' ? '42.00' : name === 'batchId' ? 'batch-1' : name === 'tax' ? '5.84' : name === 'shipping' ? '5.00' : '12.50';
+		name === 'allocationId'
+			? 'alloc-1'
+			: name === 'creditId'
+				? 'credit-1'
+				: name === 'orderId'
+					? '7'
+					: name === 'reason'
+						? 'paid by cheque'
+						: name === 'expectedCredit' || name === 'expectedAmount' || name === 'expectedRemaining'
+							? '4200'
+							: name.startsWith('expected_')
+								? '4200'
+								: name === 'confirmTotal'
+									? '42.00'
+									: name === 'batchId'
+										? 'batch-1'
+										: name === 'tax'
+											? '5.84'
+											: name === 'shipping'
+												? '5.00'
+												: '12.50';
 	return [...source.matchAll(/<form([^>]*)>([\s\S]*?)<\/form>/g)].map(([, attributes, body]) => {
 		const fields: Record<string, string> = {};
 		for (const [, literal, template] of body.matchAll(/\bname=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
@@ -70,7 +115,11 @@ const formDataOf = (fields: Record<string, string>) => {
 	for (const [name, value] of Object.entries(fields)) data.set(name, value);
 	return data;
 };
-const submit = async (actions: Record<string, (event: never) => unknown>, form: PageForm, user: unknown = admin) =>
+const submit = async (
+	actions: Record<string, (event: never) => unknown>,
+	form: PageForm,
+	user: unknown = admin
+) =>
 	actions[form.action!]({
 		locals: { user },
 		request: new Request('http://localhost/admin/payouts?/' + form.action, {
@@ -101,7 +150,12 @@ describe('admin payouts console forms', () => {
 		['batch', () => services.runAffiliateBatch],
 		['sweep', () => services.sweepReservedDebt],
 		['allocate', () => services.allocateRefund],
-		['approve', () => services.approveAffiliateBatch]
+		['approve', () => services.approveAffiliateBatch],
+		['splitCredit', () => services.splitCreditFromBatch],
+		['retryHold', () => services.retryBatchAfterFix],
+		['settleHold', () => services.settleBatchOutsideStripe],
+		['payCredit', () => services.payCreditItem],
+		['writeOffCredit', () => services.writeOffCredit]
 	])('the %s form reaches its service and answers with a summary', async (name, service) => {
 		const { actions } = await import('./+page.server');
 		const form = pageForms().find((candidate) => candidate.action === name)!;
@@ -129,10 +183,14 @@ describe('admin payouts console forms', () => {
 		const { actions } = await import('./+page.server');
 		const forms = pageForms();
 		await submit(actions as never, forms.find((candidate) => candidate.action === 'transfers')!);
-		expect(services.approveSellerTransfers).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-			approvedBy: 'admin-1',
-			expectedByCurrency: { '1': 4200 }
-		});
+		expect(services.approveSellerTransfers).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.anything(),
+			{
+				approvedBy: 'admin-1',
+				expectedByCurrency: { '1': 4200 }
+			}
+		);
 		await submit(actions as never, forms.find((candidate) => candidate.action === 'absorbDebt')!);
 		expect(services.absorbOldSellerDebt).toHaveBeenCalledWith(expect.anything(), {
 			approvedBy: 'admin-1',
@@ -148,10 +206,47 @@ describe('admin payouts console forms', () => {
 		);
 	});
 
+	it('the hold forms pass what the admin saw, the admin id and the typed reason', async () => {
+		const { actions } = await import('./+page.server');
+		const forms = pageForms();
+		const run = (name: string) =>
+			submit(actions as never, forms.find((form) => form.action === name)!);
+		await run('splitCredit');
+		expect(services.splitCreditFromBatch).toHaveBeenCalledWith(
+			expect.objectContaining({ batchId: 'batch-1', expectedCreditMinor: 4200, actorId: 'admin-1' })
+		);
+		await run('settleHold');
+		expect(services.settleBatchOutsideStripe).toHaveBeenCalledWith({
+			batchId: 'batch-1',
+			expectedAmountMinor: 4200,
+			reason: 'paid by cheque',
+			actorId: 'admin-1'
+		});
+		await run('payCredit');
+		expect(services.payCreditItem).toHaveBeenCalledWith(
+			expect.objectContaining({
+				creditId: 'credit-1',
+				orderId: 7,
+				amountMinor: 1250,
+				expectedRemainingMinor: 4200,
+				actorId: 'admin-1'
+			})
+		);
+		await run('writeOffCredit');
+		expect(services.writeOffCredit).toHaveBeenCalledWith({
+			creditId: 'credit-1',
+			expectedRemainingMinor: 4200,
+			reason: 'paid by cheque',
+			actorId: 'admin-1'
+		});
+	});
+
 	it('every form still refuses a non-admin before it reaches a service', async () => {
 		const { actions } = await import('./+page.server');
 		for (const form of pageForms()) {
-			await expect(submit(actions as never, form, { id: 'c', role: 'customer' })).rejects.toMatchObject({ status: 403 });
+			await expect(
+				submit(actions as never, form, { id: 'c', role: 'customer' })
+			).rejects.toMatchObject({ status: 403 });
 		}
 		for (const service of Object.values(services)) expect(service).not.toHaveBeenCalled();
 	});
@@ -159,7 +254,11 @@ describe('admin payouts console forms', () => {
 
 describe('no page mixes a default action with named ones', () => {
 	it('across every +page.server.ts that exports actions', async () => {
-		const sources = import.meta.glob('/src/routes/**/+page.server.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+		const sources = import.meta.glob('/src/routes/**/+page.server.ts', {
+			query: '?raw',
+			import: 'default',
+			eager: true
+		}) as Record<string, string>;
 		const mixed: string[] = [];
 		for (const [path, source] of Object.entries(sources)) {
 			const start = source.search(/export const actions[^=]*=\s*\{/);

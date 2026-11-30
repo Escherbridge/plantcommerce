@@ -1270,12 +1270,38 @@ export const affiliatePayoutBatch = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' }),
 		/** The admin who approved this batch (drizzle/0022); null for a batch approved before it existed. */
-		approvedBy: text('approved_by')
+		approvedBy: text('approved_by'),
+		/** Bumped by "Retry after fix" so a refused leg is re-sent under a fresh Stripe key (drizzle/0023); null means 0. */
+		sendAttempt: integer('send_attempt')
 	},
 	(table) => ({
 		statusIdx: index('affiliate_payout_batch_status_idx').on(table.status)
 	})
 );
+
+/**
+ * Credit owed to an affiliate that a held batch could not carry (drizzle/0023). Held until an admin pays it against
+ * one of the affiliate's own funded orders or writes it off. `settledMinor` (paid or written off) counts as credit
+ * applied in the affiliate balance; what is still owed is `amountMinor - settledMinor`.
+ */
+export const affiliateCreditItem = pgTable('affiliate_credit_item', {
+	id: text('id').primaryKey(),
+	affiliateId: integer('affiliate_id').notNull(),
+	currency: varchar('currency', { length: 3 }).notNull(),
+	amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+	settledMinor: bigint('settled_minor', { mode: 'number' }).notNull().default(0),
+	status: text('status', { enum: ['held', 'paid', 'written_off'] })
+		.notNull()
+		.default('held'),
+	sourceBatchId: text('source_batch_id'),
+	/** Structured last refusal from Stripe (see logRedaction.encodeTransferFailure); null when none. */
+	holdNote: text('hold_note'),
+	createdBy: text('created_by'),
+	createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+	closedBy: text('closed_by'),
+	closedReason: text('closed_reason'),
+	closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' })
+});
 
 /** What each commission contributed to a batch at send time. Debt after payment is measured against this, never against timestamps. */
 export const affiliatePayoutBatchLine = pgTable(

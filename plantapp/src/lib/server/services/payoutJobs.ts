@@ -114,7 +114,17 @@ export async function affiliateBalanceMinor(
 				inArray(table.affiliatePayoutBatch.status, ['sending', 'paid'])
 			)
 		);
-	return owedMinor - Number(applied?.total ?? 0);
+	// Credit an admin paid or wrote off through a credit item is applied just like credit sent with a batch.
+	const [settled] = await executor
+		.select({ total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.settledMinor}), 0)` })
+		.from(table.affiliateCreditItem)
+		.where(
+			and(
+				eq(table.affiliateCreditItem.affiliateId, affiliateId),
+				eq(table.affiliateCreditItem.currency, currency)
+			)
+		);
+	return owedMinor - Number(applied?.total ?? 0) + Number(settled?.total ?? 0);
 }
 
 /**
@@ -161,7 +171,20 @@ async function openPlannedCreditMinor(
 				exceptBatchId ? ne(table.affiliatePayoutBatch.id, exceptBatchId) : undefined
 			)
 		);
-	return Number(row?.total ?? 0);
+	// Credit set aside as an item is still owed, but no batch may plan it again.
+	const [held] = await executor
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliateCreditItem.amountMinor} - ${table.affiliateCreditItem.settledMinor}), 0)`
+		})
+		.from(table.affiliateCreditItem)
+		.where(
+			and(
+				eq(table.affiliateCreditItem.affiliateId, affiliateId),
+				eq(table.affiliateCreditItem.currency, currency),
+				eq(table.affiliateCreditItem.status, 'held')
+			)
+		);
+	return Number(row?.total ?? 0) + Number(held?.total ?? 0);
 }
 
 /** Record why a ready batch was not sent, so it reads differently from one not yet run. */
@@ -197,11 +220,30 @@ async function flagForManualReview(input: {
 		})
 		.onConflictDoUpdate({
 			target: table.payoutTransfer.idempotencyKey,
-			set: { failureReason: input.reason, updatedAt: sql`now()` }
+			set: { status: 'failed', failureReason: input.reason, updatedAt: sql`now()` }
 		});
 }
 
-type FoundTransfer = { id: string; amount: number; metadata?: Record<string, string> | null };
+/** Any open review hold on a batch blocks every send until an admin releases it (a later hold cannot unlock an earlier one). */
+export async function hasOpenReviewHold(batchId: string): Promise<boolean> {
+	const [hold] = await db
+		.select({ id: table.payoutTransfer.id })
+		.from(table.payoutTransfer)
+		.where(
+			and(
+				eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}:review`),
+				eq(table.payoutTransfer.status, 'failed')
+			)
+		)
+		.limit(1);
+	return Boolean(hold);
+}
+
+export type FoundTransfer = {
+	id: string;
+	amount: number;
+	metadata?: Record<string, string> | null;
+};
 
 /**
  * Walk every page of a destination's transfers. Bound transfers send no transfer_group, so metadata is the only key.
@@ -226,7 +268,7 @@ async function findTransferByMetadata(
 }
 
 /** Every transfer to a destination whose metadata carries `key = value` (all pages; throws if Stripe cannot be read). */
-async function listTransfersByMetadata(
+export async function listTransfersByMetadata(
 	client: TransferClient,
 	input: { destination: string; key: string; value: string }
 ): Promise<FoundTransfer[]> {
@@ -756,6 +798,7 @@ export async function payApprovedAffiliateBatch(
 		.where(eq(table.affiliatePayoutBatch.id, batchId))
 		.limit(1);
 	if (!batch || (batch.status !== 'approved' && batch.status !== 'sending')) return 'not_approved';
+	if (await hasOpenReviewHold(batchId)) return 'manual_review';
 	const [payout] = await db
 		.select()
 		.from(table.affiliatePayout)
@@ -1061,18 +1104,6 @@ export async function payApprovedAffiliateBatch(
 		return 'manual_review';
 	}
 	if (missing.length > 0) {
-		// A leg Stripe refused earlier is held for a person; it is never created again by a later sweep.
-		const [refused] = await db
-			.select({ id: table.payoutTransfer.id })
-			.from(table.payoutTransfer)
-			.where(
-				and(
-					eq(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}:review`),
-					eq(table.payoutTransfer.failureReason, 'transfer_refused_manual_review')
-				)
-			)
-			.limit(1);
-		if (refused) return 'manual_review';
 		// A resumed claim that Stripe does not hold yet is about to create its transfers: same float rule applies.
 		if (
 			!(await affiliateFloatAllows(client, {
@@ -1100,7 +1131,8 @@ export async function payApprovedAffiliateBatch(
 						}
 					},
 					{ ref: orderRef(leg.orderId), kind: 'affiliate_transfer' },
-					{ idempotencyKey: leg.key }
+					// "Retry after fix" bumps the attempt: a refused request's key would replay the refusal.
+					{ idempotencyKey: batch.sendAttempt ? `${leg.key}:r${batch.sendAttempt}` : leg.key }
 				);
 				transferIds.set(leg.chargeId, transfer.id);
 			} catch (error) {

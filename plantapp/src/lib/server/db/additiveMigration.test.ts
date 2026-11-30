@@ -141,3 +141,19 @@ describe('seller earning migration', () => {
 		expect(sql).not.toMatch(/^\s*BEGIN\s*;|^\s*COMMIT\s*;/im);
 	});
 });
+
+describe('affiliate credit item migration', () => {
+	const sql = executableMigrationSql(
+		readFileSync(
+			new URL('../../../../drizzle/0023_affiliate_credit_item.sql', import.meta.url),
+			'utf8'
+		)
+	);
+
+	it('adds one table and one nullable column, guarded, and rewrites no rows', () => {
+		expect(sql).toContain('CREATE TABLE IF NOT EXISTS "public"."affiliate_credit_item"');
+		expect(sql).toContain('ADD COLUMN IF NOT EXISTS "send_attempt" integer');
+		expect(sql).toContain("to_regclass('public.affiliate_payout_batch')");
+		expect(sql).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE)\b/i);
+	});
+});

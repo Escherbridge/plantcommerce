@@ -102,6 +102,90 @@
 			</ul>
 		{/if}
 	</div>
+	{#if data.heldBatches.length > 0 || data.heldCredits.length > 0}
+		<div class="platform-card">
+			<h2>Needs a decision</h2>
+			<ul>
+				{#each data.heldBatches as batch (batch.id)}
+					<li>
+						Batch {batch.amount}: {batch.reasonText}
+						{#if batch.reason === 'credit_unbound_manual_review'}
+							<form method="POST" action="?/splitCredit">
+								<input type="hidden" name="batchId" value={batch.id} />
+								<input type="hidden" name="expectedCredit" value={batch.creditMinor} />
+								<button class="platform-action-btn" type="submit">
+									Release commissions, set {batch.credit} credit aside
+								</button>
+							</form>
+						{:else}
+							<form method="POST" action="?/retryHold">
+								<input type="hidden" name="batchId" value={batch.id} />
+								<input type="hidden" name="expectedAmount" value={batch.amountMinor} />
+								<button class="platform-action-btn" type="submit">Retry after fix</button>
+							</form>
+							{#if batch.status === 'sending'}
+								<form method="POST" action="?/settleHold">
+									<input type="hidden" name="batchId" value={batch.id} />
+									<input type="hidden" name="expectedAmount" value={batch.amountMinor} />
+									<label>
+										Reason
+										<input name="reason" autocomplete="off" required />
+									</label>
+									<button class="platform-action-btn" type="submit">
+										Mark settled outside Stripe
+									</button>
+								</form>
+							{/if}
+						{/if}
+					</li>
+				{/each}
+				{#each data.heldCredits as credit (credit.id)}
+					<li>
+						Credit owed to affiliate {credit.affiliateId}: {credit.remaining} ({credit.currency}){#if credit.holdNote}.
+							Last attempt: {credit.holdNote}{/if}
+						<form method="POST" action="?/payCredit">
+							<input type="hidden" name="creditId" value={credit.id} />
+							<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
+							<label>
+								Order
+								<select name="orderId" required>
+									{#each credit.orders as order (order.orderId)}
+										<option value={order.orderId}>{order.orderNumber}</option>
+									{/each}
+								</select>
+							</label>
+							<label>
+								Amount
+								<input
+									name="amount"
+									inputmode="decimal"
+									autocomplete="off"
+									value={(credit.remainingMinor / 100).toFixed(2)}
+									required
+								/>
+							</label>
+							<button
+								class="platform-action-btn"
+								type="submit"
+								disabled={credit.orders.length === 0}
+							>
+								Pay credit against order
+							</button>
+						</form>
+						<form method="POST" action="?/writeOffCredit">
+							<input type="hidden" name="creditId" value={credit.id} />
+							<input type="hidden" name="expectedRemaining" value={credit.remainingMinor} />
+							<label>
+								Reason
+								<input name="reason" autocomplete="off" required />
+							</label>
+							<button class="platform-action-btn" type="submit">Write off credit</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	{#if data.blockedBatches.length > 0}
 		<div class="platform-card">
 			<h2>Batches not sent</h2>

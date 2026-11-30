@@ -1,10 +1,11 @@
 import { describeStoredFailure } from '$lib/server/logRedaction';
-import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { listAllocationsNeedingAction, type AllocationRow } from './refundAllocation';
 import { AffiliateCommissionService } from './affiliateCommission';
 import { affiliateBalanceMinor } from './payoutJobs';
+import { creditEligibleOrders } from './payoutHolds';
 import { listReservedDebt } from './refundCore';
 import { expireStaleMoneyEvents } from './refundApply';
 import { earningBalance } from './sellerLedgerBalance';
@@ -24,6 +25,18 @@ export function describeBatchReason(reason: string | null): string | null {
 		return 'the platform balance is below the float; it will be sent once the balance covers it';
 	if (reason === 'credit_changed') {
 		return 'the credit owed to the affiliate changed after it was approved, so it needs approving again at the new total';
+	}
+	if (reason === 'credit_unbound_manual_review') {
+		return 'the affiliate is owed credit that no charge in this batch paid for, so nothing was sent. Use "Release commissions, set credit aside": the commissions are sent and the credit stays owed.';
+	}
+	if (reason === 'transfer_refused_manual_review') {
+		return 'Stripe refused a transfer for this batch and will keep refusing it as sent. Fix the cause in Stripe, then "Retry after fix", or "Mark settled outside Stripe" if it was paid another way.';
+	}
+	if (reason === 'funding_charge_missing_manual_review') {
+		return 'a commission in this batch belongs to an order with no recorded charge, so it cannot be tied to the money that paid for it. Fix the order, then "Retry after fix".';
+	}
+	if (reason === 'destination_changed_manual_review') {
+		return 'the affiliate changed payout account after this batch started sending, and an earlier transfer cannot be ruled out. Check the transfers in Stripe, then "Retry after fix" or "Mark settled outside Stripe".';
 	}
 	return reason.replaceAll('_', ' ');
 }
@@ -70,6 +83,26 @@ export type PayoutConsole = {
 		currency: string;
 		reason: string;
 		blockedAt: Date | null;
+	}[];
+	/** Batches held for a person (an open review hold), each with the reason code that picks its actions. */
+	heldBatches: {
+		id: string;
+		status: string;
+		currency: string;
+		totalMinor: number;
+		creditMinor: number;
+		/** What a decision is checked against: the amount being sent, else the batch total. */
+		amountMinor: number;
+		reason: string;
+	}[];
+	/** Credit set aside from a batch and still owed, with the orders it may be paid against. */
+	heldCredits: {
+		id: string;
+		affiliateId: number;
+		currency: string;
+		remainingMinor: number;
+		holdNote: string | null;
+		orders: { orderId: number; orderNumber: string }[];
 	}[];
 	reconciliation: { ok: boolean; mismatches: string[] };
 };
@@ -167,7 +200,9 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			currency: table.affiliatePayoutBatch.currency,
 			status: table.affiliatePayoutBatch.status,
 			blockedReason: table.affiliatePayoutBatch.blockedReason,
-			blockedAt: table.affiliatePayoutBatch.blockedAt
+			blockedAt: table.affiliatePayoutBatch.blockedAt,
+			creditPlannedMinor: table.affiliatePayoutBatch.creditPlannedMinor,
+			sendAmountMinor: table.affiliatePayoutBatch.sendAmountMinor
 		})
 		.from(table.affiliatePayoutBatch);
 
@@ -185,6 +220,52 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 			if (balanceMinor < 0) {
 				affiliateCredits.push({ ...holder, creditMinor: -balanceMinor });
 			}
+		}
+	}
+
+	const heldRows = await db
+		.select({
+			batchId: table.payoutTransfer.batchId,
+			reason: table.payoutTransfer.failureReason
+		})
+		.from(table.payoutTransfer)
+		.where(
+			and(
+				eq(table.payoutTransfer.kind, 'affiliate'),
+				eq(table.payoutTransfer.status, 'failed'),
+				sql`${table.payoutTransfer.idempotencyKey} LIKE 'affiliate-batch:%:review'`
+			)
+		);
+	const heldBatches: PayoutConsole['heldBatches'] = [];
+	for (const held of heldRows) {
+		const batch = batches.find((row) => row.id === held.batchId);
+		if (!batch || !held.reason) continue;
+		heldBatches.push({
+			id: batch.id,
+			status: batch.status,
+			currency: batch.currency,
+			totalMinor: batch.totalMinor,
+			creditMinor: batch.creditPlannedMinor,
+			amountMinor: batch.sendAmountMinor ?? batch.totalMinor,
+			reason: held.reason
+		});
+	}
+	const heldCredits: PayoutConsole['heldCredits'] = [];
+	if (AffiliateCommissionService.isEnabled()) {
+		const items = await db
+			.select()
+			.from(table.affiliateCreditItem)
+			.where(eq(table.affiliateCreditItem.status, 'held'));
+		for (const item of items) {
+			const orders = await creditEligibleOrders(db, item.affiliateId, item.currency);
+			heldCredits.push({
+				id: item.id,
+				affiliateId: item.affiliateId,
+				currency: item.currency,
+				remainingMinor: item.amountMinor - item.settledMinor,
+				holdNote: describeStoredFailure(item.holdNote),
+				orders: orders.map(({ orderId, orderNumber }) => ({ orderId, orderNumber }))
+			});
 		}
 	}
 
@@ -312,6 +393,8 @@ export async function loadPayoutConsole(): Promise<PayoutConsole> {
 				blockedAt: row.blockedAt
 			})),
 		affiliateCredits,
+		heldBatches,
+		heldCredits,
 		autoResolved,
 		moneyEventsNeedingAttention,
 		reconciliation
