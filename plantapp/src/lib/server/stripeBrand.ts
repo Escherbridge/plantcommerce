@@ -98,9 +98,18 @@ export type TransferCreator = {
 	transfers: {
 		create: (
 			params: BoundTransferParams,
-			options?: { idempotencyKey?: string }
+			options?: TransferRequestOptions
 		) => Promise<{ id: string }>;
 	};
+};
+
+/** Per-request bounds on every transfer create: 30 s timeout, at most one network retry (AGENTS.md "Held money"). */
+export const TRANSFER_TIMEOUT_MS = 30_000;
+export const TRANSFER_MAX_NETWORK_RETRIES = 1;
+export type TransferRequestOptions = {
+	idempotencyKey?: string;
+	timeout?: number;
+	maxNetworkRetries?: number;
 };
 
 /** Creates a transfer bound to its funding charge, so it cannot draw on another brand's balance. */
@@ -115,7 +124,11 @@ export function createTransfer(
 	}
 	return client.transfers.create(
 		{ ...params, metadata: stamped(params.metadata, stamp) },
-		versioned(options)
+		{
+			...versioned(options),
+			timeout: TRANSFER_TIMEOUT_MS,
+			maxNetworkRetries: TRANSFER_MAX_NETWORK_RETRIES
+		}
 	);
 }
 
