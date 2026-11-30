@@ -126,7 +126,25 @@ export async function affiliateBalanceMinor(
 				eq(table.affiliateCreditItem.currency, currency)
 			)
 		);
-	return owedMinor - Number(applied?.total ?? 0) + Number(settled?.total ?? 0);
+	// An unrecorded transfer counted as paid beyond what was owed is owed back, netted like any affiliate debt.
+	const [overpaid] = await executor
+		.select({
+			total: sql<string>`COALESCE(SUM(${table.affiliateUnrecordedTransfer.debtMinor}), 0)`
+		})
+		.from(table.affiliateUnrecordedTransfer)
+		.where(
+			and(
+				eq(table.affiliateUnrecordedTransfer.affiliateId, affiliateId),
+				eq(table.affiliateUnrecordedTransfer.currency, currency),
+				eq(table.affiliateUnrecordedTransfer.status, 'counted_paid')
+			)
+		);
+	return (
+		owedMinor -
+		Number(applied?.total ?? 0) +
+		Number(settled?.total ?? 0) +
+		Number(overpaid?.total ?? 0)
+	);
 }
 
 /**

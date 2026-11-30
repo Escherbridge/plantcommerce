@@ -32,8 +32,16 @@ const REVIEW_KEY = (batchId: string) => `affiliate-batch:${batchId}:review`;
 /** The Stripe key and the payout_transfer key of one credit payment attempt: never the amount or the charge. */
 export const creditAttemptKey = (creditId: string, attempt: number) =>
 	`affiliate-credit:${creditId}:${attempt}`;
-/** Same lease as batch claims: an attempt started less than two minutes ago belongs to a live request. */
-const STALE_ATTEMPT_SQL = sql`now() - interval '2 minutes'`;
+/** Lease: an attempt claimed or taken over less than ten minutes ago belongs to a live request (AGENTS.md "Held money"). */
+const STALE_ATTEMPT_SQL = sql`now() - interval '10 minutes'`;
+/** Cancel waits this long after the attempt's last Stripe send, far past a transfer create's worst case (about 61 s). */
+const CANCEL_WAIT_MINUTES = 10;
+/** Stripe holds a transfer for an attempt that was already closed (cancelled or failed): an admin decides. */
+export const CREDIT_AFTER_CLOSE_HOLD = 'credit_transfer_after_close_manual_review';
+/** Found by "Check for unrecorded transfers": a transfer with our metadata and no payout_transfer row. */
+export const UNRECORDED_TRANSFER_HOLD = 'unrecorded_transfer_manual_review';
+/** Prefix of the reason a resumed attempt fails with when the re-check under lock refuses it. */
+export const RESUME_CHECK_FAILED = 'resume_check_failed';
 
 async function openHold(executor: any, batchId: string) {
 	const [hold] = await executor
@@ -156,25 +164,113 @@ async function markBatchCommissionsPaid(
 	}
 }
 
+type ListedTransfer = FoundTransfer & { destination: string };
+/** Stripe's view of a batch, read BEFORE any database lock, plus the state it was read against. */
+type BatchListing = { fingerprint: string; transfers: ListedTransfer[] };
+/** Returned by a decision whose batch changed between the Stripe listing and the lock: list again. */
+const LISTING_STALE = refuse('The batch changed while Stripe was being checked. Try again.');
+const LISTING_ROUNDS = 3;
+
 /**
- * Reconcile a claimed batch with Stripe before a person decides on it: every transfer Stripe holds for the batch, at
- * every destination it may have used, is recorded as a succeeded leg with its ACTUAL amount. Returns what Stripe (or an
- * earlier recorded leg) already sent. Throws if Stripe cannot be read. Credit payments (`credit_id`) are never counted.
+ * The batch state a Stripe listing depends on: status, amounts, claimed destination, the legs already recorded and
+ * every destination the batch may have used. Compared again under the lock; any difference means list again.
+ */
+async function batchFingerprint(
+	executor: any,
+	batchId: string
+): Promise<{ fingerprint: string; destinations: string[] }> {
+	const [batch] = await executor
+		.select()
+		.from(table.affiliatePayoutBatch)
+		.where(eq(table.affiliatePayoutBatch.id, batchId))
+		.limit(1);
+	if (!batch) return { fingerprint: 'missing', destinations: [] };
+	const payout = await batchAffiliate(executor, batchId);
+	const recorded: { stripeAccountId: string | null; stripeTransferId: string | null }[] =
+		await executor
+			.select({
+				stripeAccountId: table.payoutTransfer.stripeAccountId,
+				stripeTransferId: table.payoutTransfer.stripeTransferId
+			})
+			.from(table.payoutTransfer)
+			.where(
+				and(
+					eq(table.payoutTransfer.batchId, batchId),
+					eq(table.payoutTransfer.kind, 'affiliate'),
+					eq(table.payoutTransfer.channel, 'stripe'),
+					like(table.payoutTransfer.idempotencyKey, `affiliate-batch:${batchId}%`),
+					not(like(table.payoutTransfer.idempotencyKey, '%:review'))
+				)
+			);
+	const accounts: { stripeAccountId: string | null }[] = payout
+		? await executor
+				.select({ stripeAccountId: table.payoutAccount.stripeAccountId })
+				.from(table.payoutAccount)
+				.where(eq(table.payoutAccount.affiliateId, payout.affiliateId))
+		: [];
+	const destinations = [
+		...new Set(
+			[
+				batch.sendStripeAccountId,
+				...recorded.map((row) => row.stripeAccountId),
+				...accounts.map((row) => row.stripeAccountId)
+			].filter((value): value is string => Boolean(value))
+		)
+	].sort();
+	const fingerprint = JSON.stringify([
+		batch.status,
+		batch.sendAmountMinor,
+		batch.sendStripeAccountId,
+		batch.creditAppliedMinor,
+		recorded.map((row) => row.stripeTransferId ?? '').sort(),
+		destinations
+	]);
+	return { fingerprint, destinations };
+}
+
+async function batchStatusOf(batchId: string): Promise<string | null> {
+	const [row] = await db
+		.select({ status: table.affiliatePayoutBatch.status })
+		.from(table.affiliatePayoutBatch)
+		.where(eq(table.affiliatePayoutBatch.id, batchId))
+		.limit(1);
+	return row?.status ?? null;
+}
+
+/** List every transfer carrying the batch's `batch_id` (and no `credit_id`) at each destination. No lock is held. */
+async function listBatchTransfers(
+	client: AffiliateTransferClient,
+	batchId: string
+): Promise<BatchListing> {
+	const { fingerprint, destinations } = await batchFingerprint(db, batchId);
+	const transfers = new Map<string, ListedTransfer>();
+	for (const destination of destinations) {
+		const hits = await listTransfersByMetadata(client, {
+			destination,
+			key: 'batch_id',
+			value: batchId,
+			excludeKeys: ['credit_id']
+		});
+		for (const hit of hits) transfers.set(hit.id, { ...hit, destination });
+	}
+	return { fingerprint, transfers: [...transfers.values()] };
+}
+
+/**
+ * Reconcile a claimed batch with a listing taken before the lock: under the batch lock, if the batch state still
+ * matches the listing, every listed transfer is recorded as a succeeded leg with its ACTUAL amount. Returns what Stripe
+ * (or an earlier recorded leg) already sent, or null when the state moved and the listing must be taken again.
  */
 async function reconcileBatchLegs(
 	tx: any,
-	client: AffiliateTransferClient,
-	batch: { id: string; currency: string; sendStripeAccountId: string | null },
+	listing: BatchListing,
+	batch: { id: string; currency: string },
 	payout: { id: string; affiliateId: number },
 	now: Date
-): Promise<{ sentMinor: number; wholeBatch: boolean }> {
-	const recorded: {
-		stripeAccountId: string | null;
-		stripeTransferId: string | null;
-		amountMinor: number;
-	}[] = await tx
+): Promise<{ sentMinor: number; wholeBatch: boolean } | null> {
+	if ((await batchFingerprint(tx, batch.id)).fingerprint !== listing.fingerprint) return null;
+	const recorded: { stripeTransferId: string | null; amountMinor: number }[] = await tx
 		.select({
-			stripeAccountId: table.payoutTransfer.stripeAccountId,
 			stripeTransferId: table.payoutTransfer.stripeTransferId,
 			amountMinor: table.payoutTransfer.amountMinor
 		})
@@ -188,27 +284,7 @@ async function reconcileBatchLegs(
 				not(like(table.payoutTransfer.idempotencyKey, '%:review'))
 			)
 		);
-	const accounts: { stripeAccountId: string | null }[] = await tx
-		.select({ stripeAccountId: table.payoutAccount.stripeAccountId })
-		.from(table.payoutAccount)
-		.where(eq(table.payoutAccount.affiliateId, payout.affiliateId));
-	const destinations = new Set<string>(
-		[
-			batch.sendStripeAccountId,
-			...recorded.map((row) => row.stripeAccountId),
-			...accounts.map((row) => row.stripeAccountId)
-		].filter((value): value is string => Boolean(value))
-	);
-	const found = new Map<string, FoundTransfer & { destination: string }>();
-	for (const destination of destinations) {
-		const hits = await listTransfersByMetadata(client, {
-			destination,
-			key: 'batch_id',
-			value: batch.id,
-			excludeKeys: ['credit_id']
-		});
-		for (const hit of hits) found.set(hit.id, { ...hit, destination });
-	}
+	const found = new Map(listing.transfers.map((transfer) => [transfer.id, transfer]));
 	for (const transfer of found.values()) {
 		const charge = transfer.metadata?.source_charge;
 		const key = charge ? `affiliate-batch:${batch.id}:${charge}` : `affiliate-batch:${batch.id}`;
@@ -271,95 +347,129 @@ export async function splitCreditFromBatch(input: {
 	now?: Date;
 }): Promise<HoldResult<{ creditItemId: string | null; batchStatus: string }>> {
 	const now = input.now ?? new Date();
-	let done: HoldResult<{ creditItemId: string | null; batchStatus: string }>;
+	let done: HoldResult<{ creditItemId: string | null; batchStatus: string }> = LISTING_STALE;
 	try {
-		done = await db.transaction(async (tx) => {
-			const [batch] = await tx
-				.select()
-				.from(table.affiliatePayoutBatch)
-				.where(eq(table.affiliatePayoutBatch.id, input.batchId))
-				.for('update');
-			if (!batch || (batch.status !== 'approved' && batch.status !== 'sending'))
-				return refuse('This batch is not waiting to be sent.');
-			const hold = await openHold(tx, batch.id);
-			if (hold?.reason !== CREDIT_HOLD) return refuse('This batch is not held for credit.');
-			const payout = await batchAffiliate(tx, batch.id);
-			if (!payout) return refuse('This batch has no affiliate.');
-			await lockAffiliateAccount(tx, payout.affiliateId);
-			if ((await creditPaymentsInFlight(tx, payout.affiliateId, batch.currency)).count > 0) {
-				return refuse(
-					'A credit payment to this affiliate is in flight. Finish it on the credit below first.'
-				);
-			}
-			const creditMinor =
-				batch.status === 'approved' ? batch.creditPlannedMinor : batch.creditAppliedMinor;
-			if (creditMinor <= 0 || creditMinor !== input.expectedCreditMinor) {
-				return refuse('The credit changed since this page loaded. Reload and decide again.');
-			}
-			const insertItem = async (amountMinor: number) => {
-				if (amountMinor <= 0) return null;
-				const creditItemId = crypto.randomUUID();
-				await tx.insert(table.affiliateCreditItem).values({
-					id: creditItemId,
-					affiliateId: payout.affiliateId,
-					currency: batch.currency,
-					amountMinor,
-					sourceBatchId: batch.id,
-					createdBy: input.actorId,
-					createdAt: now
-				});
-				return creditItemId;
-			};
+		for (let round = 0; round < LISTING_ROUNDS && done === LISTING_STALE; round += 1) {
+			// Stripe is read before any lock; the transaction re-checks the state the listing was taken against.
+			const listing =
+				input.client && (await batchStatusOf(input.batchId)) === 'sending'
+					? await listBatchTransfers(input.client, input.batchId)
+					: null;
+			done = await db.transaction(async (tx) => {
+				const [batch] = await tx
+					.select()
+					.from(table.affiliatePayoutBatch)
+					.where(eq(table.affiliatePayoutBatch.id, input.batchId))
+					.for('update');
+				if (!batch || (batch.status !== 'approved' && batch.status !== 'sending'))
+					return refuse('This batch is not waiting to be sent.');
+				const hold = await openHold(tx, batch.id);
+				if (hold?.reason !== CREDIT_HOLD) return refuse('This batch is not held for credit.');
+				const payout = await batchAffiliate(tx, batch.id);
+				if (!payout) return refuse('This batch has no affiliate.');
+				await lockAffiliateAccount(tx, payout.affiliateId);
+				if ((await creditPaymentsInFlight(tx, payout.affiliateId, batch.currency)).count > 0) {
+					return refuse(
+						'A credit payment to this affiliate is in flight. Finish it on the credit below first.'
+					);
+				}
+				const creditMinor =
+					batch.status === 'approved' ? batch.creditPlannedMinor : batch.creditAppliedMinor;
+				if (creditMinor <= 0 || creditMinor !== input.expectedCreditMinor) {
+					return refuse('The credit changed since this page loaded. Reload and decide again.');
+				}
+				const insertItem = async (amountMinor: number) => {
+					if (amountMinor <= 0) return null;
+					const creditItemId = crypto.randomUUID();
+					await tx.insert(table.affiliateCreditItem).values({
+						id: creditItemId,
+						affiliateId: payout.affiliateId,
+						currency: batch.currency,
+						amountMinor,
+						sourceBatchId: batch.id,
+						createdBy: input.actorId,
+						createdAt: now
+					});
+					return creditItemId;
+				};
 
-			if (batch.status === 'approved') {
-				const remainingMinor = batch.totalMinor - creditMinor;
+				if (batch.status === 'approved') {
+					const remainingMinor = batch.totalMinor - creditMinor;
+					const creditItemId = await insertItem(creditMinor);
+					const batchStatus = remainingMinor > 0 ? 'approved' : 'skipped';
+					await tx
+						.update(table.affiliatePayoutBatch)
+						.set({
+							totalMinor: remainingMinor,
+							creditPlannedMinor: 0,
+							status: batchStatus,
+							approvedBy: input.actorId,
+							blockedReason: null,
+							blockedAt: null
+						})
+						.where(eq(table.affiliatePayoutBatch.id, batch.id));
+					await closeHold(
+						tx,
+						hold.id,
+						input.actorId,
+						`credit_set_aside;item=${creditItemId};by=${input.actorId}`
+					);
+					return { ok: true as const, creditItemId, batchStatus };
+				}
+
+				// `sending`: the credit is already applied to the affiliate's balance; reconcile before moving it.
+				if (!input.client) {
+					return refuse(
+						'Stripe cannot be read, so nothing was changed. Turn affiliate payouts on.'
+					);
+				}
+				const reconciled = listing
+					? await reconcileBatchLegs(tx, listing, batch, payout, now)
+					: null;
+				if (!reconciled) return LISTING_STALE;
+				const { sentMinor } = reconciled;
+				const commissionsMinor = Math.max((batch.sendAmountMinor ?? 0) - creditMinor, 0);
+				if (sentMinor >= commissionsMinor) {
+					// Stripe already holds the commissions; anything beyond them was credit that reached the affiliate.
+					const creditSentMinor = Math.min(sentMinor - commissionsMinor, creditMinor);
+					const creditItemId = await insertItem(creditMinor - creditSentMinor);
+					await markBatchCommissionsPaid(
+						tx,
+						batch.id,
+						payout.id,
+						`batch:${batch.id}:reconciled:admin:${input.actorId}`,
+						now
+					);
+					await tx
+						.update(table.affiliatePayoutBatch)
+						.set({
+							totalMinor: batch.totalMinor - creditMinor + creditSentMinor,
+							sendAmountMinor: commissionsMinor + creditSentMinor,
+							creditAppliedMinor: creditSentMinor,
+							creditPlannedMinor: creditSentMinor,
+							status: 'paid',
+							blockedReason: null,
+							blockedAt: null
+						})
+						.where(eq(table.affiliatePayoutBatch.id, batch.id));
+					await closeHold(
+						tx,
+						hold.id,
+						input.actorId,
+						`credit_set_aside;item=${creditItemId};sent=${sentMinor};by=${input.actorId}`
+					);
+					return { ok: true as const, creditItemId, batchStatus: 'paid' };
+				}
 				const creditItemId = await insertItem(creditMinor);
-				const batchStatus = remainingMinor > 0 ? 'approved' : 'skipped';
 				await tx
 					.update(table.affiliatePayoutBatch)
 					.set({
-						totalMinor: remainingMinor,
+						totalMinor: batch.totalMinor - creditMinor,
+						sendAmountMinor: commissionsMinor,
+						creditAppliedMinor: 0,
 						creditPlannedMinor: 0,
-						status: batchStatus,
-						approvedBy: input.actorId,
-						blockedReason: null,
-						blockedAt: null
-					})
-					.where(eq(table.affiliatePayoutBatch.id, batch.id));
-				await closeHold(
-					tx,
-					hold.id,
-					input.actorId,
-					`credit_set_aside;item=${creditItemId};by=${input.actorId}`
-				);
-				return { ok: true as const, creditItemId, batchStatus };
-			}
-
-			// `sending`: the credit is already applied to the affiliate's balance; reconcile before moving it.
-			if (!input.client) {
-				return refuse('Stripe cannot be read, so nothing was changed. Turn affiliate payouts on.');
-			}
-			const { sentMinor } = await reconcileBatchLegs(tx, input.client, batch, payout, now);
-			const commissionsMinor = Math.max((batch.sendAmountMinor ?? 0) - creditMinor, 0);
-			if (sentMinor >= commissionsMinor) {
-				// Stripe already holds the commissions; anything beyond them was credit that reached the affiliate.
-				const creditSentMinor = Math.min(sentMinor - commissionsMinor, creditMinor);
-				const creditItemId = await insertItem(creditMinor - creditSentMinor);
-				await markBatchCommissionsPaid(
-					tx,
-					batch.id,
-					payout.id,
-					`batch:${batch.id}:reconciled:admin:${input.actorId}`,
-					now
-				);
-				await tx
-					.update(table.affiliatePayoutBatch)
-					.set({
-						totalMinor: batch.totalMinor - creditMinor + creditSentMinor,
-						sendAmountMinor: commissionsMinor + creditSentMinor,
-						creditAppliedMinor: creditSentMinor,
-						creditPlannedMinor: creditSentMinor,
-						status: 'paid',
+						// Resumable at once: the next send finds the legs Stripe holds and sends only the missing ones.
+						sendStartedAt: null,
 						blockedReason: null,
 						blockedAt: null
 					})
@@ -370,30 +480,9 @@ export async function splitCreditFromBatch(input: {
 					input.actorId,
 					`credit_set_aside;item=${creditItemId};sent=${sentMinor};by=${input.actorId}`
 				);
-				return { ok: true as const, creditItemId, batchStatus: 'paid' };
-			}
-			const creditItemId = await insertItem(creditMinor);
-			await tx
-				.update(table.affiliatePayoutBatch)
-				.set({
-					totalMinor: batch.totalMinor - creditMinor,
-					sendAmountMinor: commissionsMinor,
-					creditAppliedMinor: 0,
-					creditPlannedMinor: 0,
-					// Resumable at once: the next send finds the legs Stripe holds and sends only the missing ones.
-					sendStartedAt: null,
-					blockedReason: null,
-					blockedAt: null
-				})
-				.where(eq(table.affiliatePayoutBatch.id, batch.id));
-			await closeHold(
-				tx,
-				hold.id,
-				input.actorId,
-				`credit_set_aside;item=${creditItemId};sent=${sentMinor};by=${input.actorId}`
-			);
-			return { ok: true as const, creditItemId, batchStatus: 'sending' };
-		});
+				return { ok: true as const, creditItemId, batchStatus: 'sending' };
+			});
+		}
 	} catch (error) {
 		console.error(
 			'[Affiliate credit] Split failed',
@@ -465,72 +554,82 @@ export async function settleBatchOutsideStripe(input: {
 	}
 	const now = input.now ?? new Date();
 	try {
-		return await db.transaction(async (tx) => {
-			const [batch] = await tx
-				.select()
-				.from(table.affiliatePayoutBatch)
-				.where(eq(table.affiliatePayoutBatch.id, input.batchId))
-				.for('update');
-			const hold = batch ? await openHold(tx, batch.id) : undefined;
-			if (!batch || !hold) return refuse('This batch is not held.');
-			if (hold.reason === CREDIT_HOLD) {
-				return refuse(
-					'This batch is held for credit. Release the commissions and set the credit aside.'
-				);
-			}
-			if (batch.status !== 'sending') {
-				return refuse(
-					'Only a batch that was claimed and then refused can be settled outside Stripe.'
-				);
-			}
-			const payout = await batchAffiliate(tx, batch.id);
-			if (!payout) return refuse('This batch has no affiliate.');
-			await lockAffiliateAccount(tx, payout.affiliateId);
-			// Reconcile first: legs Stripe holds are recorded (and committed even if the admin must confirm again).
-			const { sentMinor } = await reconcileBatchLegs(tx, client, batch, payout, now);
-			const unsentMinor = Math.max((batch.sendAmountMinor ?? batch.totalMinor) - sentMinor, 0);
-			if (unsentMinor !== input.expectedAmountMinor) {
-				return refuse(
-					`Stripe already holds ${formatMinor(sentMinor)} for this batch, now recorded. Still unsent: ${formatMinor(unsentMinor)}. Reload and confirm that amount.`
-				);
-			}
-			if (unsentMinor > 0) {
-				await tx.insert(table.payoutTransfer).values({
-					id: crypto.randomUUID(),
-					kind: 'affiliate',
-					channel: 'outside_stripe',
-					batchId: batch.id,
-					payoutId: payout.id,
-					amountMinor: unsentMinor,
-					currency: batch.currency,
-					status: 'succeeded',
-					failureReason: `settled_outside_stripe;reason=${reason}`.slice(0, 400),
-					idempotencyKey: `affiliate-batch:${batch.id}:outside`,
-					approvedBy: input.actorId,
-					approvedAt: now,
-					createdAt: now,
-					updatedAt: now
-				});
-			}
-			await markBatchCommissionsPaid(
-				tx,
-				batch.id,
-				payout.id,
-				`batch:${batch.id}:settled-outside-stripe:admin:${input.actorId}`,
-				now
+		for (let round = 0; round < LISTING_ROUNDS; round += 1) {
+			// Stripe is read before any lock; the transaction re-checks the state the listing was taken against.
+			const listing = await listBatchTransfers(client, input.batchId);
+			const done: HoldResult<{ unsentMinor: number; stripeMinor: number }> = await db.transaction(
+				async (tx) => {
+					const [batch] = await tx
+						.select()
+						.from(table.affiliatePayoutBatch)
+						.where(eq(table.affiliatePayoutBatch.id, input.batchId))
+						.for('update');
+					const hold = batch ? await openHold(tx, batch.id) : undefined;
+					if (!batch || !hold) return refuse('This batch is not held.');
+					if (hold.reason === CREDIT_HOLD) {
+						return refuse(
+							'This batch is held for credit. Release the commissions and set the credit aside.'
+						);
+					}
+					if (batch.status !== 'sending') {
+						return refuse(
+							'Only a batch that was claimed and then refused can be settled outside Stripe.'
+						);
+					}
+					const payout = await batchAffiliate(tx, batch.id);
+					if (!payout) return refuse('This batch has no affiliate.');
+					await lockAffiliateAccount(tx, payout.affiliateId);
+					// Reconcile first: legs Stripe holds are recorded (and committed even if the admin must confirm again).
+					const reconciled = await reconcileBatchLegs(tx, listing, batch, payout, now);
+					if (!reconciled) return LISTING_STALE;
+					const { sentMinor } = reconciled;
+					const unsentMinor = Math.max((batch.sendAmountMinor ?? batch.totalMinor) - sentMinor, 0);
+					if (unsentMinor !== input.expectedAmountMinor) {
+						return refuse(
+							`Stripe already holds ${formatMinor(sentMinor)} for this batch, now recorded. Still unsent: ${formatMinor(unsentMinor)}. Reload and confirm that amount.`
+						);
+					}
+					if (unsentMinor > 0) {
+						await tx.insert(table.payoutTransfer).values({
+							id: crypto.randomUUID(),
+							kind: 'affiliate',
+							channel: 'outside_stripe',
+							batchId: batch.id,
+							payoutId: payout.id,
+							amountMinor: unsentMinor,
+							currency: batch.currency,
+							status: 'succeeded',
+							failureReason: `settled_outside_stripe;reason=${reason}`.slice(0, 400),
+							idempotencyKey: `affiliate-batch:${batch.id}:outside`,
+							approvedBy: input.actorId,
+							approvedAt: now,
+							createdAt: now,
+							updatedAt: now
+						});
+					}
+					await markBatchCommissionsPaid(
+						tx,
+						batch.id,
+						payout.id,
+						`batch:${batch.id}:settled-outside-stripe:admin:${input.actorId}`,
+						now
+					);
+					await tx
+						.update(table.affiliatePayoutBatch)
+						.set({ status: 'paid', blockedReason: null, blockedAt: null })
+						.where(eq(table.affiliatePayoutBatch.id, batch.id));
+					await closeHold(
+						tx,
+						hold.id,
+						input.actorId,
+						`settled_outside_stripe;outside=${unsentMinor};stripe=${sentMinor};reason=${reason}`
+					);
+					return { ok: true as const, unsentMinor, stripeMinor: sentMinor };
+				}
 			);
-			await tx
-				.update(table.affiliatePayoutBatch)
-				.set({ status: 'paid', blockedReason: null, blockedAt: null })
-				.where(eq(table.affiliatePayoutBatch.id, batch.id));
-			await closeHold(
-				tx,
-				hold.id,
-				input.actorId,
-				`settled_outside_stripe;outside=${unsentMinor};stripe=${sentMinor};reason=${reason}`
-			);
-			return { ok: true as const, unsentMinor, stripeMinor: sentMinor };
-		});
+			if (done !== LISTING_STALE) return done;
+		}
+		return LISTING_STALE;
 	} catch (error) {
 		console.error(
 			'[Affiliate batch] Settle failed',
@@ -599,6 +698,11 @@ async function checkPayment(
 		destination: string;
 	}>
 > {
+	if (await hasOpenTransferHold(executor, item.id)) {
+		return refuse(
+			'Stripe holds a transfer for this credit that is not recorded. Decide on it first (Needs a decision).'
+		);
+	}
 	const remainingMinor = owedOn(item);
 	if (remainingMinor !== request.expectedRemainingMinor) {
 		return refuse('The credit changed since this page loaded. Reload and decide again.');
@@ -609,19 +713,10 @@ async function checkPayment(
 	if (request.amountMinor > remainingMinor) {
 		return refuse(`That is more than the credit still owed (${formatMinor(remainingMinor)}).`);
 	}
-	const balanceMinor = await affiliateBalanceMinor(executor, item.affiliateId, item.currency);
-	const plannedByBatchesMinor = await openPlannedCreditMinor(
-		executor,
-		item.affiliateId,
-		item.currency,
-		undefined,
-		{ includeItems: false }
-	);
-	const inFlight = await creditPaymentsInFlight(executor, item.affiliateId, item.currency, item.id);
-	const owedNowMinor = Math.max(-balanceMinor - plannedByBatchesMinor - inFlight.amountMinor, 0);
-	if (request.amountMinor > owedNowMinor) {
+	const owedNow = await owedNowMinor(executor, item);
+	if (request.amountMinor > owedNow) {
 		return refuse(
-			`The affiliate is owed ${formatMinor(owedNowMinor)} now (a commission was clawed back since the credit was set aside). Pay at most that, or write off the rest.`
+			`The affiliate is owed ${formatMinor(owedNow)} now (a commission was clawed back since the credit was set aside). Pay at most that, or write off the rest.`
 		);
 	}
 	const order = (await creditEligibleOrders(executor, item.affiliateId, item.currency)).find(
@@ -641,6 +736,35 @@ async function checkPayment(
 		return refuse('The payout account changed since you checked. Review the payment again.');
 	}
 	return { ok: true as const, order, destination };
+}
+
+/** An open unrecorded-transfer hold on a credit item blocks every new payment and write-off on it. */
+async function hasOpenTransferHold(executor: any, creditId: string): Promise<boolean> {
+	const [hold] = await executor
+		.select({ id: table.affiliateUnrecordedTransfer.id })
+		.from(table.affiliateUnrecordedTransfer)
+		.where(
+			and(
+				eq(table.affiliateUnrecordedTransfer.creditId, creditId),
+				eq(table.affiliateUnrecordedTransfer.status, 'open')
+			)
+		)
+		.limit(1);
+	return Boolean(hold);
+}
+
+/** What the affiliate is owed now, minus credit planned by open batches and other items' payments in flight. */
+async function owedNowMinor(executor: any, item: CreditItem): Promise<number> {
+	const balanceMinor = await affiliateBalanceMinor(executor, item.affiliateId, item.currency);
+	const plannedByBatchesMinor = await openPlannedCreditMinor(
+		executor,
+		item.affiliateId,
+		item.currency,
+		undefined,
+		{ includeItems: false }
+	);
+	const inFlight = await creditPaymentsInFlight(executor, item.affiliateId, item.currency, item.id);
+	return Math.max(-balanceMinor - plannedByBatchesMinor - inFlight.amountMinor, 0);
 }
 
 async function loadInFlight(executor: any, creditId: string): Promise<CreditPayment | undefined> {
@@ -715,6 +839,8 @@ type SendContext = {
 	actorId: string;
 	now: Date;
 	resumed: boolean;
+	/** The lease token this request holds; it sends only while the attempt still carries it. */
+	leaseToken: string | null;
 };
 
 /**
@@ -734,7 +860,13 @@ export async function payCreditItem(
 	const now = input.now ?? new Date();
 	const floatMinor = readOptionalMinor(input.source, 'AFFILIATE_PAYOUT_FLOAT_MINOR');
 	if (floatMinor === null) return refuse('Nothing was sent: the platform float is not set.');
-	const context = { client: input.client, floatMinor, actorId: input.actorId, now };
+	const context = {
+		client: input.client,
+		floatMinor,
+		actorId: input.actorId,
+		now,
+		leaseToken: null
+	};
 
 	const pending = await loadInFlight(db, input.creditId);
 	if (pending) return await resumeAttempt(pending, { ...context, resumed: true });
@@ -793,7 +925,8 @@ export async function payCreditItem(
 					destination: checked.destination,
 					createdBy: input.actorId,
 					createdAt: now,
-					startedAt: sql`now()`
+					startedAt: sql`now()`,
+					leaseToken: crypto.randomUUID()
 				})
 				.returning();
 			return { ok: true as const, payment, fresh: true };
@@ -801,7 +934,11 @@ export async function payCreditItem(
 	);
 	if (!claimed.ok) return claimed;
 	if (!claimed.fresh) return await resumeAttempt(claimed.payment, { ...context, resumed: true });
-	return await sendAttempt(claimed.payment, { ...context, resumed: false });
+	return await sendAttempt(claimed.payment, {
+		...context,
+		resumed: false,
+		leaseToken: claimed.payment.leaseToken
+	});
 }
 
 /** Release the lease so the next request may resume the attempt at once. */
@@ -834,9 +971,10 @@ async function findAttemptTransfer(
 /** RESUME: finish an attempt left in flight. Find first at the recorded destination, then re-send the same attempt. */
 async function resumeAttempt(payment: CreditPayment, context: SendContext): Promise<PayResult> {
 	// Lease (same rule as batch claims): only a stale attempt is taken over, and only one caller wins the UPDATE.
+	const leaseToken = crypto.randomUUID();
 	const taken = await db
 		.update(table.affiliateCreditPayment)
-		.set({ startedAt: sql`now()` })
+		.set({ startedAt: sql`now()`, leaseToken })
 		.where(
 			and(
 				eq(table.affiliateCreditPayment.id, payment.id),
@@ -851,6 +989,7 @@ async function resumeAttempt(payment: CreditPayment, context: SendContext): Prom
 			`A payment of ${described} is already in progress for this credit, so nothing new was sent. Reload in a few minutes.`
 		);
 	}
+	context = { ...context, leaseToken };
 	let found: FoundTransfer | undefined;
 	try {
 		found = await findAttemptTransfer(context.client, payment);
@@ -909,6 +1048,8 @@ async function sendAttempt(payment: CreditPayment, context: SendContext): Promis
 			);
 		}
 	}
+	const gate = await sendGate(payment, context);
+	if (!gate.ok) return gate;
 	let transfer: { id: string; amount?: number };
 	try {
 		transfer = await createTransfer(
@@ -970,6 +1111,69 @@ async function sendAttempt(payment: CreditPayment, context: SendContext): Promis
 	);
 }
 
+/**
+ * The last step before Stripe, under the item, attempt and account locks. Fencing token: the request must still hold
+ * the lease token on a `sending` attempt, so a request that was taken over never sends. A RESUMED attempt is checked
+ * again (order still eligible, amount still owed now). Stamps `last_sent_at`, which nothing clears.
+ */
+async function sendGate(payment: CreditPayment, context: SendContext): Promise<HoldResult> {
+	return await db.transaction(async (tx): Promise<HoldResult> => {
+		const [item] = await tx
+			.select()
+			.from(table.affiliateCreditItem)
+			.where(eq(table.affiliateCreditItem.id, payment.creditId))
+			.for('update');
+		const [fresh] = await tx
+			.select()
+			.from(table.affiliateCreditPayment)
+			.where(eq(table.affiliateCreditPayment.id, payment.id))
+			.for('update');
+		if (
+			!item ||
+			fresh?.status !== 'sending' ||
+			!context.leaseToken ||
+			fresh.leaseToken !== context.leaseToken
+		) {
+			return refuse(
+				'Another request took over this payment, so this one sent nothing. Reload to see the credit.'
+			);
+		}
+		if (context.resumed) {
+			await lockAffiliateAccount(tx, item.affiliateId);
+			const order = (await creditEligibleOrders(tx, item.affiliateId, item.currency)).find(
+				(row) => row.orderId === fresh.orderId && row.chargeId === fresh.sourceCharge
+			);
+			const owedNow = Math.min(owedOn(item), await owedNowMinor(tx, item));
+			const problem = !order
+				? 'order_not_eligible'
+				: fresh.amountMinor > owedNow
+					? `over_owed;owed=${owedNow}`
+					: null;
+			if (problem) {
+				const failure = `${RESUME_CHECK_FAILED};${problem}`;
+				await tx
+					.update(table.affiliateCreditPayment)
+					.set({ status: 'failed', failureReason: failure, closedAt: context.now, startedAt: null })
+					.where(eq(table.affiliateCreditPayment.id, payment.id));
+				await tx
+					.update(table.affiliateCreditItem)
+					.set({ holdNote: failure })
+					.where(eq(table.affiliateCreditItem.id, item.id));
+				return refuse(
+					!order
+						? 'Nothing was sent: the order this payment was claimed against can no longer fund it. The attempt is closed; start a new payment.'
+						: `Nothing was sent: the affiliate is owed ${formatMinor(owedNow)} now, less than the ${formatMinor(fresh.amountMinor)} this payment claimed. The attempt is closed; start a new payment.`
+				);
+			}
+		}
+		await tx
+			.update(table.affiliateCreditPayment)
+			.set({ lastSentAt: sql`now()` })
+			.where(eq(table.affiliateCreditPayment.id, payment.id));
+		return { ok: true as const };
+	});
+}
+
 /** RECORD: under the item lock, the transfer's actual amount is added to what was sent and the attempt closes. */
 async function recordAttempt(
 	payment: CreditPayment,
@@ -1000,7 +1204,23 @@ async function recordAttempt(
 			};
 		}
 		if (fresh.status !== 'sending') {
-			return refuse('This payment attempt was already closed. Reload to see the credit.');
+			// Backstop: Stripe holds money for an attempt already closed. Keep it visible and block the item.
+			await tx
+				.insert(table.affiliateUnrecordedTransfer)
+				.values({
+					id: crypto.randomUUID(),
+					stripeTransferId: transferId,
+					affiliateId: item.affiliateId,
+					currency: item.currency,
+					amountMinor: sentMinor,
+					destination: payment.destination,
+					creditId: item.id,
+					reason: CREDIT_AFTER_CLOSE_HOLD
+				})
+				.onConflictDoNothing();
+			return refuse(
+				`Stripe holds a transfer of ${formatMinor(sentMinor)} for a payment attempt that was already closed. It is held under Needs a decision.`
+			);
 		}
 		await lockAffiliateAccount(tx, item.affiliateId);
 		const owedMinor = owedOn(item);
@@ -1094,6 +1314,8 @@ export async function cancelCreditAttempt(input: {
 			'Stripe cannot be read, so the attempt was not cancelled. Turn affiliate payouts on.'
 		);
 	}
+	const wait = await cancelWaitSeconds(db, payment.id);
+	if (wait > 0) return refuse(cancelWaitMessage(wait));
 	let found: FoundTransfer | undefined;
 	try {
 		found = await findAttemptTransfer(input.client, payment);
@@ -1106,7 +1328,8 @@ export async function cancelCreditAttempt(input: {
 			floatMinor: 0,
 			actorId: input.actorId,
 			now,
-			resumed: true
+			resumed: true,
+			leaseToken: null
 		});
 		if (!recorded.ok) return recorded;
 		return refuse(
@@ -1127,6 +1350,9 @@ export async function cancelCreditAttempt(input: {
 		if (!item || fresh?.status !== 'sending') {
 			return refuse('This attempt was already closed. Reload to see the credit.');
 		}
+		// A send stamped since the lookup re-opens the window.
+		const waitNow = await cancelWaitSeconds(tx, payment.id);
+		if (waitNow > 0) return refuse(cancelWaitMessage(waitNow));
 		await tx
 			.update(table.affiliateCreditPayment)
 			.set({
@@ -1143,6 +1369,22 @@ export async function cancelCreditAttempt(input: {
 			.where(eq(table.affiliateCreditItem.id, item.id));
 		return { ok: true as const };
 	});
+}
+
+/** Seconds until the cancel window after the attempt's last Stripe send has passed (0 when it has, or none was sent). */
+async function cancelWaitSeconds(executor: any, paymentId: string): Promise<number> {
+	const [row] = await executor
+		.select({
+			wait: sql<number>`GREATEST(COALESCE(CEIL(EXTRACT(EPOCH FROM (${table.affiliateCreditPayment.lastSentAt} + make_interval(mins => ${CANCEL_WAIT_MINUTES}) - now()))), 0), 0)::int`
+		})
+		.from(table.affiliateCreditPayment)
+		.where(eq(table.affiliateCreditPayment.id, paymentId));
+	return Number(row?.wait ?? 0);
+}
+
+function cancelWaitMessage(seconds: number): string {
+	const minutes = Math.ceil(seconds / 60);
+	return `Not cancelled: this attempt was last sent to Stripe less than ${CANCEL_WAIT_MINUTES} minutes ago, and a slow send could still land. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
 }
 
 /** "Write off credit": the affiliate is no longer owed what remains. Refused while a payment is in flight. */
@@ -1163,7 +1405,7 @@ export async function writeOffCredit(input: {
 			.where(eq(table.affiliateCreditItem.id, input.creditId))
 			.for('update');
 		if (!item || item.status !== 'held') return refuse('This credit is not held.');
-		if (await loadInFlight(tx, item.id)) {
+		if ((await loadInFlight(tx, item.id)) || (await hasOpenTransferHold(tx, item.id))) {
 			return refuse(
 				'A payment of this credit is in flight. It must finish (or be cancelled) before the credit can be written off.'
 			);
@@ -1223,4 +1465,281 @@ export async function creditAttemptsInFlight(creditIds: string[]): Promise<
 		});
 	}
 	return result;
+}
+
+type UnrecordedTransfer = typeof table.affiliateUnrecordedTransfer.$inferSelect;
+
+/** Lock an open unrecorded-transfer hold, checking the amount the admin was shown. */
+async function lockOpenTransferHold(
+	tx: any,
+	holdId: string,
+	expectedAmountMinor: number
+): Promise<HoldResult<{ hold: UnrecordedTransfer }>> {
+	const [hold] = await tx
+		.select()
+		.from(table.affiliateUnrecordedTransfer)
+		.where(eq(table.affiliateUnrecordedTransfer.id, holdId))
+		.for('update');
+	if (!hold || hold.status !== 'open') return refuse('This transfer was already decided. Reload.');
+	if (hold.amountMinor !== expectedAmountMinor) {
+		return refuse('The transfer changed since this page loaded. Reload and decide again.');
+	}
+	return { ok: true as const, hold };
+}
+
+/**
+ * "Count this transfer as paid": the transfer's actual amount is recorded. On a credit item it is added to what was
+ * sent, up to what the item still owes; any excess (and the whole amount of a stray batch transfer) is recorded as
+ * debt the affiliate owes back (`debt_minor`, read by affiliateBalanceMinor and netted from later batches).
+ */
+export async function countUnrecordedTransferAsPaid(input: {
+	holdId: string;
+	expectedAmountMinor: number;
+	actorId: string;
+	now?: Date;
+}): Promise<HoldResult<{ appliedMinor: number; debtMinor: number }>> {
+	const now = input.now ?? new Date();
+	return await db.transaction(async (tx) => {
+		const locked = await lockOpenTransferHold(tx, input.holdId, input.expectedAmountMinor);
+		if (!locked.ok) return locked;
+		const { hold } = locked;
+		let appliedMinor = 0;
+		if (hold.creditId) {
+			const [item] = await tx
+				.select()
+				.from(table.affiliateCreditItem)
+				.where(eq(table.affiliateCreditItem.id, hold.creditId))
+				.for('update');
+			if (item) {
+				appliedMinor = Math.min(hold.amountMinor, owedOn(item));
+				const remainingMinor = owedOn(item) - appliedMinor;
+				await tx
+					.update(table.affiliateCreditItem)
+					.set({
+						settledMinor: item.settledMinor + appliedMinor,
+						holdNote: null,
+						...(item.status === 'held' && remainingMinor === 0
+							? { status: 'paid', closedBy: input.actorId, closedReason: 'paid', closedAt: now }
+							: {})
+					})
+					.where(eq(table.affiliateCreditItem.id, item.id));
+			}
+		}
+		await lockAffiliateAccount(tx, hold.affiliateId);
+		const debtMinor = hold.amountMinor - appliedMinor;
+		await tx
+			.insert(table.payoutTransfer)
+			.values({
+				id: crypto.randomUUID(),
+				kind: 'affiliate',
+				batchId: hold.batchId,
+				stripeAccountId: hold.destination,
+				amountMinor: hold.amountMinor,
+				currency: hold.currency,
+				status: 'succeeded',
+				failureReason: `counted_as_paid;debt=${debtMinor};by=${input.actorId}`,
+				idempotencyKey: `affiliate-unrecorded:${hold.stripeTransferId}`,
+				stripeTransferId: hold.stripeTransferId,
+				approvedBy: input.actorId,
+				approvedAt: now,
+				createdAt: now,
+				updatedAt: now
+			})
+			.onConflictDoNothing();
+		await tx
+			.update(table.affiliateUnrecordedTransfer)
+			.set({
+				status: 'counted_paid',
+				debtMinor,
+				resolvedBy: input.actorId,
+				resolvedReason: 'counted_as_paid',
+				resolvedAt: now
+			})
+			.where(eq(table.affiliateUnrecordedTransfer.id, hold.id));
+		return { ok: true as const, appliedMinor, debtMinor };
+	});
+}
+
+/** "Reversed at Stripe": the admin reversed the transfer in the dashboard; nothing is counted. Needs a reason. */
+export async function markUnrecordedTransferReversed(input: {
+	holdId: string;
+	expectedAmountMinor: number;
+	reason: string;
+	actorId: string;
+	now?: Date;
+}): Promise<HoldResult> {
+	const reason = input.reason.trim().replace(/\s+/g, ' ').slice(0, 200);
+	if (reason.length < 3) return refuse('Say how the transfer was reversed in Stripe.');
+	const now = input.now ?? new Date();
+	return await db.transaction(async (tx) => {
+		const locked = await lockOpenTransferHold(tx, input.holdId, input.expectedAmountMinor);
+		if (!locked.ok) return locked;
+		await tx
+			.update(table.affiliateUnrecordedTransfer)
+			.set({
+				status: 'reversed',
+				resolvedBy: input.actorId,
+				resolvedReason: reason,
+				resolvedAt: now
+			})
+			.where(eq(table.affiliateUnrecordedTransfer.id, locked.hold.id));
+		if (locked.hold.creditId) {
+			await tx
+				.update(table.affiliateCreditItem)
+				.set({ holdNote: null })
+				.where(eq(table.affiliateCreditItem.id, locked.hold.creditId));
+		}
+		return { ok: true as const };
+	});
+}
+
+/**
+ * "Check for unrecorded transfers" (admin action only, never a timer): at every destination of an affiliate that has
+ * credit items or batches, transfers carrying `credit_id` or `batch_id` that no payout_transfer row records become
+ * review holds. Transfers still being resolved by their own path (an attempt in flight, a batch still `sending`) are
+ * left to it. Idempotent: one hold per Stripe transfer.
+ */
+export async function findUnrecordedTransfers(
+	client: AffiliateTransferClient
+): Promise<HoldResult<{ raised: number; checked: number }>> {
+	const items: { id: string; affiliateId: number; currency: string }[] = await db
+		.select({
+			id: table.affiliateCreditItem.id,
+			affiliateId: table.affiliateCreditItem.affiliateId,
+			currency: table.affiliateCreditItem.currency
+		})
+		.from(table.affiliateCreditItem);
+	const batches: {
+		id: string;
+		status: string;
+		currency: string;
+		affiliateId: number;
+		sentTo: string | null;
+	}[] = await db
+		.select({
+			id: table.affiliatePayoutBatch.id,
+			status: table.affiliatePayoutBatch.status,
+			currency: table.affiliatePayoutBatch.currency,
+			affiliateId: table.affiliatePayout.affiliateId,
+			sentTo: table.affiliatePayoutBatch.sendStripeAccountId
+		})
+		.from(table.affiliatePayoutBatch)
+		.innerJoin(
+			table.affiliatePayout,
+			sql`${table.affiliatePayout.payoutReference} = 'batch:' || ${table.affiliatePayoutBatch.id}`
+		);
+	const attempts: { creditId: string; attempt: number; status: string; destination: string }[] =
+		await db
+			.select({
+				creditId: table.affiliateCreditPayment.creditId,
+				attempt: table.affiliateCreditPayment.attempt,
+				status: table.affiliateCreditPayment.status,
+				destination: table.affiliateCreditPayment.destination
+			})
+			.from(table.affiliateCreditPayment);
+	const affiliateIds = new Set([
+		...items.map((item) => item.affiliateId),
+		...batches.map((batch) => batch.affiliateId)
+	]);
+	const owners = new Map<string, number>();
+	if (affiliateIds.size > 0) {
+		const accounts: { affiliateId: number | null; stripeAccountId: string | null }[] = await db
+			.select({
+				affiliateId: table.payoutAccount.affiliateId,
+				stripeAccountId: table.payoutAccount.stripeAccountId
+			})
+			.from(table.payoutAccount)
+			.where(inArray(table.payoutAccount.affiliateId, [...affiliateIds]));
+		for (const account of accounts) {
+			if (account.stripeAccountId && account.affiliateId !== null) {
+				owners.set(account.stripeAccountId, account.affiliateId);
+			}
+		}
+	}
+	for (const batch of batches) if (batch.sentTo) owners.set(batch.sentTo, batch.affiliateId);
+	const itemById = new Map(items.map((item) => [item.id, item]));
+	for (const attempt of attempts) {
+		const item = itemById.get(attempt.creditId);
+		if (item) owners.set(attempt.destination, item.affiliateId);
+	}
+	const recorded = new Set(
+		(
+			await db
+				.select({ id: table.payoutTransfer.stripeTransferId })
+				.from(table.payoutTransfer)
+				.where(sql`${table.payoutTransfer.stripeTransferId} IS NOT NULL`)
+		).map((row: { id: string | null }) => row.id)
+	);
+	const batchById = new Map(batches.map((batch) => [batch.id, batch]));
+	let raised = 0;
+	let checked = 0;
+	try {
+		for (const [destination, affiliateId] of owners) {
+			let startingAfter: string | undefined;
+			for (;;) {
+				const page = await client.transfers.list({
+					destination,
+					limit: 100,
+					...(startingAfter ? { starting_after: startingAfter } : {})
+				});
+				for (const transfer of page.data) {
+					const creditId = transfer.metadata?.credit_id;
+					const batchId = transfer.metadata?.batch_id;
+					if (!creditId && !batchId) continue;
+					checked += 1;
+					if (recorded.has(transfer.id)) continue;
+					// Still in flight on its own path: that path adopts it.
+					if (creditId) {
+						const attempt = attempts.find(
+							(row) =>
+								row.creditId === creditId &&
+								String(row.attempt) === transfer.metadata?.credit_attempt
+						);
+						if (attempt?.status === 'sending') continue;
+					} else if (batchId && batchById.get(batchId)?.status === 'sending') {
+						continue;
+					}
+					const currency =
+						(creditId ? itemById.get(creditId)?.currency : undefined) ??
+						(batchId ? batchById.get(batchId)?.currency : undefined);
+					if (!currency) continue;
+					const rows = await db
+						.insert(table.affiliateUnrecordedTransfer)
+						.values({
+							id: crypto.randomUUID(),
+							stripeTransferId: transfer.id,
+							affiliateId,
+							currency,
+							amountMinor: transfer.amount,
+							destination,
+							creditId: creditId && itemById.has(creditId) ? creditId : null,
+							batchId: creditId ? null : (batchId ?? null),
+							reason: UNRECORDED_TRANSFER_HOLD
+						})
+						.onConflictDoNothing()
+						.returning({ id: table.affiliateUnrecordedTransfer.id });
+					raised += rows.length;
+				}
+				if (!page.has_more || page.data.length === 0) break;
+				startingAfter = page.data[page.data.length - 1].id;
+			}
+		}
+	} catch (error) {
+		console.error(
+			'[Affiliate credit] Unrecorded-transfer check failed',
+			redactSecrets(String((error as Error)?.message ?? error))
+		);
+		return refuse(
+			`Stripe could not be read, so the check stopped. ${raised} transfer${raised === 1 ? '' : 's'} raised before it stopped; run it again.`
+		);
+	}
+	return { ok: true as const, raised, checked };
+}
+
+/** For the console: every open unrecorded-transfer hold. */
+export async function openUnrecordedTransfers(): Promise<UnrecordedTransfer[]> {
+	return await db
+		.select()
+		.from(table.affiliateUnrecordedTransfer)
+		.where(eq(table.affiliateUnrecordedTransfer.status, 'open'));
 }
