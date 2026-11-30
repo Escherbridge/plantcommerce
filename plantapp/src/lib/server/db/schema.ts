@@ -1237,12 +1237,20 @@ export const payoutTransfer = pgTable(
 		/** The admin who approved the seller-transfer run that created this row (drizzle/0022). */
 		approvedBy: text('approved_by'),
 		approvedAt: timestamp('approved_at', { withTimezone: true, mode: 'date' }),
+		/** `outside_stripe`: money an admin settled by hand (drizzle/0023); never a Stripe transfer. */
+		channel: text('channel', { enum: ['stripe', 'outside_stripe'] })
+			.notNull()
+			.default('stripe'),
 		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
 	},
 	(table) => ({
 		idempotencyIdx: uniqueIndex('payout_transfer_idempotency_idx').on(table.idempotencyKey),
-		earningIdx: index('payout_transfer_earning_idx').on(table.earningId)
+		earningIdx: index('payout_transfer_earning_idx').on(table.earningId),
+		channelCheck: check(
+			'payout_transfer_channel_check',
+			sql`${table.channel} IN ('stripe', 'outside_stripe')`
+		)
 	})
 );
 
@@ -1280,28 +1288,101 @@ export const affiliatePayoutBatch = pgTable(
 );
 
 /**
- * Credit owed to an affiliate that a held batch could not carry (drizzle/0023). Held until an admin pays it against
- * one of the affiliate's own funded orders or writes it off. `settledMinor` (paid or written off) counts as credit
- * applied in the affiliate balance; what is still owed is `amountMinor - settledMinor`.
+ * Credit owed to an affiliate that a held batch could not carry (drizzle/0023). `settledMinor` is money SENT to the
+ * affiliate; `writtenOffMinor` is credit waived. Owed = amount - settled - written off. See AGENTS.md "Held money".
  */
-export const affiliateCreditItem = pgTable('affiliate_credit_item', {
-	id: text('id').primaryKey(),
-	affiliateId: integer('affiliate_id').notNull(),
-	currency: varchar('currency', { length: 3 }).notNull(),
-	amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
-	settledMinor: bigint('settled_minor', { mode: 'number' }).notNull().default(0),
-	status: text('status', { enum: ['held', 'paid', 'written_off'] })
-		.notNull()
-		.default('held'),
-	sourceBatchId: text('source_batch_id'),
-	/** Structured last refusal from Stripe (see logRedaction.encodeTransferFailure); null when none. */
-	holdNote: text('hold_note'),
-	createdBy: text('created_by'),
-	createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-	closedBy: text('closed_by'),
-	closedReason: text('closed_reason'),
-	closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' })
-});
+export const affiliateCreditItem = pgTable(
+	'affiliate_credit_item',
+	{
+		id: text('id').primaryKey(),
+		affiliateId: integer('affiliate_id').notNull(),
+		currency: varchar('currency', { length: 3 }).notNull(),
+		amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+		settledMinor: bigint('settled_minor', { mode: 'number' }).notNull().default(0),
+		writtenOffMinor: bigint('written_off_minor', { mode: 'number' }).notNull().default(0),
+		status: text('status', { enum: ['held', 'paid', 'written_off'] })
+			.notNull()
+			.default('held'),
+		sourceBatchId: text('source_batch_id'),
+		/** Structured last refusal or review reason (see logRedaction.encodeTransferFailure); null when none. */
+		holdNote: text('hold_note'),
+		createdBy: text('created_by'),
+		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+		closedBy: text('closed_by'),
+		closedReason: text('closed_reason'),
+		closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' })
+	},
+	(table) => ({
+		affiliateIdx: index('affiliate_credit_item_affiliate_idx').on(
+			table.affiliateId,
+			table.currency
+		),
+		sourceBatchIdx: uniqueIndex('affiliate_credit_item_source_batch_idx')
+			.on(table.sourceBatchId)
+			.where(sql`${table.sourceBatchId} IS NOT NULL`),
+		statusCheck: check(
+			'affiliate_credit_item_status_check',
+			sql`${table.status} IN ('held', 'paid', 'written_off')`
+		),
+		amountCheck: check('affiliate_credit_item_amount_check', sql`${table.amountMinor} > 0`),
+		settledCheck: check(
+			'affiliate_credit_item_settled_check',
+			sql`${table.settledMinor} BETWEEN 0 AND ${table.amountMinor}`
+		),
+		writtenOffCheck: check(
+			'affiliate_credit_item_written_off_check',
+			sql`${table.writtenOffMinor} >= 0 AND ${table.settledMinor} + ${table.writtenOffMinor} <= ${table.amountMinor}`
+		)
+	})
+);
+
+/**
+ * One payment attempt against a credit item (drizzle/0023), claimed before Stripe is called. The Stripe key is
+ * `affiliate-credit:<creditId>:<attempt>`; what is sent comes from this row, never from a later request.
+ */
+export const affiliateCreditPayment = pgTable(
+	'affiliate_credit_payment',
+	{
+		id: text('id').primaryKey(),
+		creditId: text('credit_id').notNull(),
+		attempt: integer('attempt').notNull(),
+		status: text('status', { enum: ['sending', 'succeeded', 'failed', 'cancelled'] })
+			.notNull()
+			.default('sending'),
+		amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+		currency: varchar('currency', { length: 3 }).notNull(),
+		orderId: integer('order_id').notNull(),
+		sourceCharge: text('source_charge').notNull(),
+		/** The connected account this attempt sends to, fixed at claim. */
+		destination: text('destination').notNull(),
+		createdBy: text('created_by').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+		/** Lease: a `sending` attempt started less than two minutes ago belongs to a live request. */
+		startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }),
+		reviewReason: text('review_reason'),
+		failureReason: text('failure_reason'),
+		stripeTransferId: text('stripe_transfer_id'),
+		/** The transfer's actual amount, from Stripe. */
+		sentMinor: bigint('sent_minor', { mode: 'number' }),
+		closedBy: text('closed_by'),
+		closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' })
+	},
+	(table) => ({
+		attemptIdx: uniqueIndex('affiliate_credit_payment_attempt_idx').on(
+			table.creditId,
+			table.attempt
+		),
+		inFlightIdx: uniqueIndex('affiliate_credit_payment_in_flight_idx')
+			.on(table.creditId)
+			.where(sql`${table.status} = 'sending'`),
+		statusCheck: check(
+			'affiliate_credit_payment_status_check',
+			sql`${table.status} IN ('sending', 'succeeded', 'failed', 'cancelled')`
+		),
+		amountCheck: check('affiliate_credit_payment_amount_check', sql`${table.amountMinor} > 0`),
+		attemptCheck: check('affiliate_credit_payment_attempt_check', sql`${table.attempt} > 0`)
+	})
+);
 
 /** What each commission contributed to a batch at send time. Debt after payment is measured against this, never against timestamps. */
 export const affiliatePayoutBatchLine = pgTable(
