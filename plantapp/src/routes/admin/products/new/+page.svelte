@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { trpc } from '$lib/trpc/client';
 	import { toasts } from '$lib/stores/toast';
@@ -9,6 +10,22 @@
 	let { data }: { data: PageData } = $props();
 
 	let formError = $state<string | null>(null);
+	let activeSellers = $state<Array<{ id: number; displayName: string; email: string }>>([]);
+	let selectedSellerId = $state('');
+	let sellersLoading = $state(true);
+
+	onMount(async () => {
+		try {
+			const rows = await trpc.admin.listSellers.query();
+			activeSellers = rows
+				.filter((s) => s.status === 'active')
+				.map((s) => ({ id: s.id, displayName: s.displayName, email: s.email }));
+		} catch (err) {
+			console.error('Error loading sellers:', err);
+		} finally {
+			sellersLoading = false;
+		}
+	});
 
 	// ── Field configuration (BaseForm/BaseField primitives) ──
 	const fields: FormFieldConfig[] = [
@@ -225,6 +242,22 @@
 			if (formData.isActive === false && created?.id) {
 				await trpc.products.updateProduct.mutate({ id: created.id, isActive: false });
 			}
+			if (selectedSellerId && created?.id) {
+				try {
+					await trpc.admin.linkProductSeller.mutate({
+						productId: created.id,
+						sellerId: Number(selectedSellerId)
+					});
+				} catch (linkErr) {
+					const msg =
+						linkErr instanceof Error
+							? linkErr.message
+							: 'Product created as Aevani (House), but seller linking failed';
+					toasts.addToast({ message: msg, variant: 'error', duration: 5000 });
+					await goto(`/admin/products/${created.id}`);
+					return;
+				}
+			}
 			toasts.addToast({ message: 'Product created', variant: 'success', duration: 3000 });
 			await goto('/admin/products');
 		} catch (err) {
@@ -248,6 +281,26 @@
 	{#if formError}
 		<div class="product-form-error" role="alert">{formError}</div>
 	{/if}
+
+	<div class="platform-card seller-assignment-card">
+		<label class="seller-assignment-label" for="new-product-seller-select">Seller Assignment</label>
+		<select
+			id="new-product-seller-select"
+			class="seller-assignment-select"
+			bind:value={selectedSellerId}
+			disabled={sellersLoading}
+		>
+			<option value="">Aevani (House)</option>
+			{#each activeSellers as seller (seller.id)}
+				<option value={String(seller.id)}>
+					{seller.displayName} ({seller.email})
+				</option>
+			{/each}
+		</select>
+		<p class="seller-assignment-help">
+			Optional. Leave as Aevani (House) for house-owned products.
+		</p>
+	</div>
 
 	<div class="product-form-hint">
 		<p class="product-form-hint__title">Structured fields use JSON</p>
@@ -311,5 +364,36 @@
 		font-family: var(--font-mono, monospace);
 		font-weight: 600;
 		color: oklch(var(--p));
+	}
+
+	.seller-assignment-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.seller-assignment-label {
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: oklch(var(--bc));
+	}
+
+	.seller-assignment-select {
+		max-width: 420px;
+		padding: 0.625rem 2rem 0.625rem 1rem;
+		border: 1.5px solid var(--input-border);
+		border-radius: var(--input-radius, 10px);
+		background: oklch(var(--b1));
+		color: oklch(var(--bc));
+		font-size: 0.875rem;
+		cursor: pointer;
+		appearance: auto;
+	}
+
+	.seller-assignment-help {
+		margin: 0;
+		font-size: 0.75rem;
+		color: oklch(var(--bc) / 0.6);
 	}
 </style>

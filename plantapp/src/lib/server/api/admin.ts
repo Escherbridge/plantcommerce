@@ -6,9 +6,11 @@ import { OrderService, type OrderStatus } from '../services/order';
 import { UserService } from '../services/user';
 import { ContentService, type AdminContentFilter } from '../services/content';
 import AffiliateService, { AffiliateNotFoundError } from '../services/affiliate';
+import { SellerService } from '../services/seller';
+import { AuditLogService } from '../services/auditLog';
 import { db } from '../db';
-import { product, order, user as userTable, affiliate } from '../db/schema';
-import { sql, eq } from 'drizzle-orm';
+import { product, order, user as userTable, affiliate, seller } from '../db/schema';
+import { sql, eq, and, asc } from 'drizzle-orm';
 import { inviteRoles, userRoles } from '$lib/auth/userRole';
 import { createManagerInvite } from '../services/managerInvite';
 
@@ -387,6 +389,151 @@ export const adminRouter = router({
 				url: result.invite.url,
 				status: result.invite.displayStatus
 			};
+		}),
+
+	/**
+	 * List all sellers joined with their user account details.
+	 */
+	listSellers: adminProcedure.query(async () => {
+		try {
+			return await db
+				.select({
+					id: seller.id,
+					userId: seller.userId,
+					username: userTable.username,
+					email: userTable.email,
+					displayName: seller.displayName,
+					status: seller.status,
+					createdAt: seller.createdAt
+				})
+				.from(seller)
+				.innerJoin(userTable, eq(seller.userId, userTable.id))
+				.orderBy(asc(seller.createdAt), asc(seller.id));
+		} catch (error) {
+			if (error instanceof TRPCError) throw error;
+			console.error('Error listing sellers:', error);
+			throw new TRPCError({
+				code: 'INTERNAL_SERVER_ERROR',
+				message: 'Failed to list sellers'
+			});
+		}
+	}),
+
+	/**
+	 * Provision a seller account for an existing user.
+	 * Single-role invariant: promotes 'customer' -> 'seller', keeps existing 'seller',
+	 * and refuses to overwrite any other role ('admin', 'affiliate', 'instructor').
+	 */
+	provisionSeller: adminProcedure
+		.input(
+			z.object({
+				userId: z.string().min(1),
+				displayName: z.string().min(1).max(80).optional()
+			})
+		)
+		.mutation(async ({ ctx, input }) => {
+			let previousRole: string = '';
+			const provisioned = await db.transaction(async (tx) => {
+				const [targetUser] = await tx
+					.select({ id: userTable.id, role: userTable.role })
+					.from(userTable)
+					.where(eq(userTable.id, input.userId))
+					.limit(1);
+
+				if (!targetUser) {
+					throw new TRPCError({
+						code: 'NOT_FOUND',
+						message: 'User not found'
+					});
+				}
+				previousRole = targetUser.role;
+
+				if (targetUser.role === 'customer') {
+					const [promoted] = await tx
+						.update(userTable)
+						.set({ role: 'seller', updatedAt: new Date() })
+						.where(and(eq(userTable.id, input.userId), eq(userTable.role, 'customer')))
+						.returning({ id: userTable.id });
+
+					if (!promoted) {
+						throw new TRPCError({
+							code: 'CONFLICT',
+							message: 'User role changed concurrently; cannot promote to seller'
+						});
+					}
+				} else if (targetUser.role !== 'seller') {
+					throw new TRPCError({
+						code: 'CONFLICT',
+						message: `Cannot provision seller: user already has role '${targetUser.role}'`
+					});
+				}
+
+				try {
+					return await SellerService.createForSellerUser(tx, {
+						userId: input.userId,
+						displayName: input.displayName
+					});
+				} catch (error) {
+					if (error instanceof TRPCError) throw error;
+					throw new TRPCError({
+						code: 'BAD_REQUEST',
+						message: error instanceof Error ? error.message : 'Failed to provision seller'
+					});
+				}
+			});
+
+			await AuditLogService.log(ctx.user.id, 'seller.provisioned', {
+				targetUserId: input.userId,
+				sellerId: provisioned.id,
+				displayName: provisioned.displayName,
+				previousRole
+			});
+			return provisioned;
+		}),
+
+	/**
+	 * Link a product to an active seller, or pass null to keep it with Aevani (House).
+	 */
+	linkProductSeller: adminProcedure
+		.input(
+			z.object({
+				productId: z.number().int().positive(),
+				sellerId: z.number().int().positive().nullable()
+			})
+		)
+		.mutation(async ({ ctx, input }) => {
+			const linked = await db.transaction(async (tx) => {
+				const [existingProduct] = await tx
+					.select({ id: product.id })
+					.from(product)
+					.where(eq(product.id, input.productId))
+					.limit(1);
+
+				if (!existingProduct) {
+					throw new TRPCError({
+						code: 'NOT_FOUND',
+						message: 'Product not found'
+					});
+				}
+
+				try {
+					await SellerService.linkProduct(tx, input.productId, input.sellerId);
+				} catch (error) {
+					if (error instanceof TRPCError) throw error;
+					throw new TRPCError({
+						code: 'BAD_REQUEST',
+						message: error instanceof Error ? error.message : 'Failed to link product to seller'
+					});
+				}
+
+				return { productId: input.productId, sellerId: input.sellerId };
+			});
+
+			await AuditLogService.log(ctx.user.id, 'product.seller_linked', {
+				productId: input.productId,
+				sellerId: input.sellerId
+			});
+			return linked;
 		})
 });
 

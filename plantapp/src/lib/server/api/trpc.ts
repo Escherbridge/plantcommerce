@@ -50,6 +50,7 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
 			}
 		});
 	} catch (error) {
+		if (error instanceof TRPCError) throw error;
 		await handleError(error, {
 			userId: ctx.user?.id,
 			url: ctx.event.url.pathname,
@@ -85,6 +86,7 @@ export const adminProcedure = t.procedure.use(async ({ ctx, next }) => {
 			}
 		});
 	} catch (error) {
+		if (error instanceof TRPCError) throw error;
 		await handleError(error, {
 			userId: ctx.user?.id,
 			url: ctx.event.url.pathname,
@@ -120,6 +122,7 @@ export const affiliateProcedure = t.procedure.use(async ({ ctx, next }) => {
 			}
 		});
 	} catch (error) {
+		if (error instanceof TRPCError) throw error;
 		await handleError(error, {
 			userId: ctx.user?.id,
 			url: ctx.event.url.pathname,
@@ -155,6 +158,7 @@ export const customerProcedure = t.procedure.use(async ({ ctx, next }) => {
 			}
 		});
 	} catch (error) {
+		if (error instanceof TRPCError) throw error;
 		await handleError(error, {
 			userId: ctx.user?.id,
 			url: ctx.event.url.pathname,

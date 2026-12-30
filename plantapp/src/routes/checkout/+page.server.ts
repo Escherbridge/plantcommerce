@@ -1,6 +1,8 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { parseCheckoutRequestBody } from '$lib/commerce/checkoutRequest';
 import { getCommerceAdapter } from '$lib/server/commerce/adapter';
+import { CheckoutUnavailableError } from '$lib/server/commerce/checkoutAvailability';
 
 export const load: PageServerLoad = async (event) => {
 	const adapter = await getCommerceAdapter(event);
@@ -15,14 +17,20 @@ export const actions: Actions = {
 	submit: async (event) => {
 		const data = await event.request.formData();
 		const idempotencyKey = data.get('idempotencyKey');
-		if (typeof idempotencyKey !== 'string') throw error(400, 'Invalid checkout review');
+		const parsed = parseCheckoutRequestBody(JSON.stringify({ idempotencyKey }));
+		if (!parsed.ok) throw error(400, parsed.message);
 		const adapter = await getCommerceAdapter(event);
-		const submission = await adapter.submitCheckout(event, idempotencyKey);
-		throw redirect(
-			303,
-			submission.kind === 'redirect'
-				? submission.url
-				: `/checkout/success?order=${encodeURIComponent(submission.reference)}`
-		);
+		try {
+			const submission = await adapter.submitCheckout(event, parsed.idempotencyKey);
+			throw redirect(
+				303,
+				submission.kind === 'redirect'
+					? submission.url
+					: `/checkout/success?order=${encodeURIComponent(submission.reference)}`
+			);
+		} catch (cause) {
+			if (cause instanceof CheckoutUnavailableError) throw error(503, cause.message);
+			throw cause;
+		}
 	}
 };

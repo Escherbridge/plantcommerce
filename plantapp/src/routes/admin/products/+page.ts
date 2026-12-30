@@ -15,6 +15,7 @@ export const load: PageLoad = async (event) => {
 			price: product.price,
 			stockQuantity: product.stockQuantity,
 			isActive: product.isActive,
+			sellerId: product.sellerId ?? null,
 			category
 		}));
 		return { products };
