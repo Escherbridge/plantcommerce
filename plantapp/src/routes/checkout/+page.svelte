@@ -1,8 +1,36 @@
 <script lang="ts">
 	import { formatMoney } from '$lib/commerce/contracts';
+	import { buildCheckoutRequest, CHECKOUT_ENDPOINT } from '$lib/commerce/checkoutRequest';
 	import { MockCommerceNotice } from '$lib/components/commerce';
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
+	let submitState = $state<'idle' | 'loading' | 'unavailable' | 'error'>('idle');
+	let submitMessage = $state('');
+
+	async function submitOrder() {
+		if (!data.review.canSubmit || submitState === 'loading') return;
+		submitState = 'loading';
+		submitMessage = '';
+		try {
+			const res = await fetch(
+				CHECKOUT_ENDPOINT,
+				buildCheckoutRequest(data.review.idempotencyKey)
+			);
+			const body = await res.json().catch(() => null);
+			if (res.ok && body?.url) {
+				window.location.href = body.url;
+				return;
+			}
+			submitState = res.status === 503 ? 'unavailable' : 'error';
+			submitMessage =
+				typeof body?.message === 'string'
+					? body.message
+					: 'Checkout is temporarily unavailable. Please try again.';
+		} catch {
+			submitState = 'error';
+			submitMessage = 'Checkout is temporarily unavailable. Please try again shortly.';
+		}
+	}
 </script>
 
 <svelte:head>
@@ -89,16 +117,25 @@
 					<dd class="font-mono">{formatMoney(data.review.total)}</dd>
 				</div>
 			</dl>
-			<form method="POST" action="?/submit" class="mt-6">
-				<input type="hidden" name="idempotencyKey" value={data.review.idempotencyKey} />
-				<button class="btn w-full btn-primary" type="submit" disabled={!data.review.canSubmit}>
-					{data.context.isMock
-						? 'Simulate test order'
-						: data.review.canSubmit
-							? 'Continue to secure payment'
-							: 'Secure checkout unavailable'}
+			<div class="mt-6">
+				<button
+					class="btn w-full btn-primary"
+					type="button"
+					onclick={submitOrder}
+					disabled={!data.review.canSubmit || submitState === 'loading'}
+				>
+					{submitState === 'loading'
+						? 'Redirecting to payment...'
+						: data.context.isMock
+							? 'Simulate test order'
+							: data.review.canSubmit
+								? 'Continue to secure payment'
+								: 'Secure checkout unavailable'}
 				</button>
-			</form>
+			</div>
+			{#if submitMessage}
+				<p class="mt-3 text-center text-sm text-error" role="alert">{submitMessage}</p>
+			{/if}
 			{#if data.review.unavailableReason}
 				<p class="mt-3 text-center text-sm text-base-content/70" role="status">
 					{data.review.unavailableReason}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { trpc } from '$lib/trpc/client';
 	import { toasts } from '$lib/stores/toast';
@@ -10,6 +11,78 @@
 
 	const product = $derived(data.product);
 	let formError = $state<string | null>(null);
+
+	type SellerOption = {
+		id: number;
+		userId: string;
+		username: string;
+		email: string;
+		displayName: string;
+		status: 'pending' | 'active' | 'suspended';
+		createdAt: Date | string;
+	};
+
+	let sellers = $state<SellerOption[]>([]);
+	let sellersLoading = $state(true);
+	let sellerError = $state<string | null>(null);
+	let savingSeller = $state(false);
+	let syncedProductId = $state<number | null>(null);
+	let currentSellerId = $state<number | null>(null);
+	let selectedSellerId = $state('');
+
+	$effect(() => {
+		const id = product.id;
+		const sId = product.sellerId ?? null;
+		if (syncedProductId !== id) {
+			syncedProductId = id;
+			currentSellerId = sId;
+			selectedSellerId = sId != null ? String(sId) : '';
+		}
+	});
+
+	const activeSellers = $derived(sellers.filter((s) => s.status === 'active'));
+	const assignedSeller = $derived(
+		currentSellerId != null ? (sellers.find((s) => s.id === currentSellerId) ?? null) : null
+	);
+	const sellerDirty = $derived(
+		selectedSellerId !== (currentSellerId != null ? String(currentSellerId) : '')
+	);
+
+	onMount(async () => {
+		try {
+			sellers = await trpc.admin.listSellers.query();
+		} catch (err) {
+			sellerError = err instanceof Error ? err.message : 'Failed to load sellers';
+		} finally {
+			sellersLoading = false;
+		}
+	});
+
+	async function handleSaveSeller() {
+		if (savingSeller) return;
+		sellerError = null;
+		savingSeller = true;
+		const nextSellerId = selectedSellerId ? Number(selectedSellerId) : null;
+		try {
+			const res = await trpc.admin.linkProductSeller.mutate({
+				productId: product.id,
+				sellerId: nextSellerId
+			});
+			currentSellerId = res.sellerId;
+			selectedSellerId = res.sellerId != null ? String(res.sellerId) : '';
+			toasts.addToast({
+				message:
+					res.sellerId === null ? 'Product assigned to Aevani (House)' : 'Product seller updated',
+				variant: 'success',
+				duration: 3000
+			});
+		} catch (err) {
+			sellerError = err instanceof Error ? err.message : 'Failed to update product seller';
+			toasts.addToast({ message: sellerError, variant: 'error', duration: 4000 });
+		} finally {
+			savingSeller = false;
+		}
+	}
 
 	// ── Field configuration (BaseForm/BaseField primitives) ──
 	const fields = $derived<FormFieldConfig[]>([
@@ -250,6 +323,72 @@
 		<div class="product-form-error" role="alert">{formError}</div>
 	{/if}
 
+	<div class="platform-card seller-assignment-card">
+		<div class="seller-assignment-header">
+			<div>
+				<h2 class="seller-assignment-title">Seller Assignment</h2>
+				<p class="seller-assignment-subtitle">
+					Currently assigned to:
+					{#if currentSellerId === null}
+						<span class="platform-badge platform-badge--ghost">Aevani (House)</span>
+					{:else if assignedSeller}
+						<span class="platform-badge platform-badge--success">
+							{assignedSeller.displayName}
+						</span>
+						{#if assignedSeller.status !== 'active'}
+							<span class="platform-badge platform-badge--warning">{assignedSeller.status}</span>
+						{/if}
+					{:else}
+						<span class="platform-badge platform-badge--ghost">Seller #{currentSellerId}</span>
+					{/if}
+				</p>
+			</div>
+		</div>
+
+		{#if sellerError}
+			<div class="product-form-error seller-assignment-error" role="alert">{sellerError}</div>
+		{/if}
+
+		<div class="seller-assignment-controls">
+			<label class="seller-assignment-label" for="product-seller-select">Assigned Seller</label>
+			<div class="seller-assignment-row">
+				<select
+					id="product-seller-select"
+					class="seller-assignment-select"
+					bind:value={selectedSellerId}
+					disabled={sellersLoading || savingSeller}
+				>
+					<option value="">Aevani (House)</option>
+					{#each activeSellers as seller (seller.id)}
+						<option value={String(seller.id)}>
+							{seller.displayName} ({seller.email})
+						</option>
+					{/each}
+					{#if assignedSeller && assignedSeller.status !== 'active'}
+						<option value={String(assignedSeller.id)} disabled>
+							{assignedSeller.displayName} ({assignedSeller.status})
+						</option>
+					{/if}
+				</select>
+				<button
+					type="button"
+					class="platform-action-btn seller-assignment-btn"
+					onclick={handleSaveSeller}
+					disabled={sellersLoading || savingSeller || !sellerDirty}
+				>
+					{savingSeller ? 'Saving...' : 'Save Seller'}
+				</button>
+			</div>
+			{#if sellersLoading}
+				<p class="seller-assignment-help">Loading active sellers...</p>
+			{:else if activeSellers.length === 0}
+				<p class="seller-assignment-help">
+					No active sellers found. Product remains assigned to Aevani (House).
+				</p>
+			{/if}
+		</div>
+	</div>
+
 	<div class="product-form-hint">
 		<p class="product-form-hint__title">Structured fields use JSON</p>
 		<ul>
@@ -314,5 +453,81 @@
 		font-family: var(--font-mono, monospace);
 		font-weight: 600;
 		color: oklch(var(--p));
+	}
+
+	.seller-assignment-card {
+		margin-bottom: 1.25rem;
+	}
+
+	.seller-assignment-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.seller-assignment-title {
+		font-size: 1rem;
+		font-weight: 600;
+		margin: 0 0 0.25rem;
+		color: oklch(var(--bc));
+	}
+
+	.seller-assignment-subtitle {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin: 0;
+		font-size: 0.875rem;
+		color: oklch(var(--bc) / 0.75);
+	}
+
+	.seller-assignment-error {
+		margin-bottom: 0.75rem;
+	}
+
+	.seller-assignment-controls {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+	}
+
+	.seller-assignment-label {
+		font-size: 0.8125rem;
+		font-weight: 500;
+		color: oklch(var(--bc) / 0.8);
+	}
+
+	.seller-assignment-row {
+		display: flex;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.seller-assignment-select {
+		flex: 1;
+		min-width: 240px;
+		padding: 0.625rem 2rem 0.625rem 1rem;
+		border: 1.5px solid var(--input-border);
+		border-radius: var(--input-radius, 10px);
+		background: oklch(var(--b1));
+		color: oklch(var(--bc));
+		font-size: 0.875rem;
+		cursor: pointer;
+		appearance: auto;
+	}
+
+	.seller-assignment-btn {
+		width: auto;
+		white-space: nowrap;
+	}
+
+	.seller-assignment-help {
+		margin: 0;
+		font-size: 0.75rem;
+		color: oklch(var(--bc) / 0.6);
 	}
 </style>

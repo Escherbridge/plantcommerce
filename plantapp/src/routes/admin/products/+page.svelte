@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { trpc } from '$lib/trpc/client';
 	import { toasts } from '$lib/stores/toast';
 	import type { PageData } from './$types';
@@ -9,6 +10,60 @@
 	let searchQuery = $state('');
 	let selectedCategory = $state('all');
 	let processingId = $state<number | null>(null);
+	let sellersById = $state<Record<number, { displayName: string; status: string }>>({});
+	let productSellerIds = $state<Record<number, number | null>>({});
+	let sellerMetaLoaded = $state(false);
+
+	onMount(async () => {
+		const initialProductSellers: Record<number, number | null> = {};
+		const hasSellerIds =
+			data.products.length === 0 ||
+			data.products.every((p: { sellerId?: number | null }) => 'sellerId' in p);
+
+		if (hasSellerIds) {
+			for (const p of data.products) {
+				initialProductSellers[p.id] = p.sellerId ?? null;
+			}
+			productSellerIds = initialProductSellers;
+		}
+
+		try {
+			if (hasSellerIds) {
+				const sellerRows = await trpc.admin.listSellers.query();
+				const nextSellers: Record<number, { displayName: string; status: string }> = {};
+				for (const s of sellerRows) {
+					nextSellers[s.id] = { displayName: s.displayName, status: s.status };
+				}
+				sellersById = nextSellers;
+			} else {
+				const [sellerRows, productRows] = await Promise.all([
+					trpc.admin.listSellers.query(),
+					trpc.admin.getAllProducts.query({ limit: 100, offset: 0 })
+				]);
+				const nextSellers: Record<number, { displayName: string; status: string }> = {};
+				for (const s of sellerRows) {
+					nextSellers[s.id] = { displayName: s.displayName, status: s.status };
+				}
+				const nextProductSellers: Record<number, number | null> = {};
+				for (const row of productRows) {
+					nextProductSellers[row.product.id] = row.product.sellerId ?? null;
+				}
+				sellersById = nextSellers;
+				productSellerIds = nextProductSellers;
+			}
+		} catch (error) {
+			console.error('Error loading seller assignments:', error);
+		} finally {
+			sellerMetaLoaded = true;
+		}
+	});
+
+	function sellerLabel(productId: number): string {
+		if (!sellerMetaLoaded) return '—';
+		const sellerId = productSellerIds[productId] ?? null;
+		if (sellerId === null) return 'Aevani (House)';
+		return sellersById[sellerId]?.displayName ?? `Seller #${sellerId}`;
+	}
 
 	async function toggleActive(product: { id: number; isActive: boolean }) {
 		if (processingId !== null) return;
@@ -22,6 +77,11 @@
 				duration: 3000
 			});
 			const rows = await trpc.admin.getAllProducts.query({ limit: 50, offset: 0 });
+			const nextProductSellers: Record<number, number | null> = { ...productSellerIds };
+			for (const row of rows) {
+				nextProductSellers[row.product.id] = row.product.sellerId ?? null;
+			}
+			productSellerIds = nextProductSellers;
 			data.products = rows.map(({ product: p, category }) => ({
 				id: p.id,
 				name: p.name,
@@ -29,6 +89,7 @@
 				price: p.price,
 				stockQuantity: p.stockQuantity,
 				isActive: p.isActive,
+				sellerId: p.sellerId ?? null,
 				category
 			}));
 		} catch (error: any) {
@@ -110,6 +171,7 @@
 					<tr>
 						<th>Image</th>
 						<th>Name</th>
+						<th>Seller</th>
 						<th>SKU</th>
 						<th>Price</th>
 						<th>Stock</th>
@@ -126,6 +188,15 @@
 								</div>
 							</td>
 							<td class="font-semibold">{product.name}</td>
+							<td>
+								<span
+									class="platform-badge {productSellerIds[product.id] != null
+										? 'platform-badge--success'
+										: 'platform-badge--ghost'}"
+								>
+									{sellerLabel(product.id)}
+								</span>
+							</td>
 							<td class="font-mono" style="font-size: 0.75rem">{product.sku}</td>
 							<td>${product.price}</td>
 							<td>

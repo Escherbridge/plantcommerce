@@ -13,11 +13,12 @@ import {
 	type CommerceGuide,
 	type CommerceProduct
 } from '$lib/commerce/contracts';
+import { newCheckoutAttemptKey } from '$lib/commerce/checkoutRequest';
 import type { CommerceAdapter } from './adapter';
 import {
-	CHECKOUT_AVAILABLE,
 	CHECKOUT_UNAVAILABLE_MESSAGE,
-	CheckoutUnavailableError
+	CheckoutUnavailableError,
+	isCheckoutAvailable
 } from './checkoutAvailability';
 
 type DatabaseIdentity = { userId?: string; sessionId?: string };
@@ -291,10 +292,10 @@ export const databaseCommerceAdapter: CommerceAdapter = {
 		if (!cart.items.length) throw new Error('Add an item before reviewing checkout');
 		const comingSoon = (rawCart?.items ?? []).some((item) => !productIsPurchasable(item.product));
 		const { calculateCheckoutTotals } = await import('$lib/server/services/checkoutDraft');
-		const canSubmit = CHECKOUT_AVAILABLE && !comingSoon;
+		const canSubmit = isCheckoutAvailable() && !comingSoon;
 		const totals = calculateCheckoutTotals(cart.subtotal.amountMinor);
 		return {
-			idempotencyKey: 'database-checkout',
+			idempotencyKey: newCheckoutAttemptKey(),
 			canSubmit,
 			unavailableReason: comingSoon
 				? 'These products are coming soon and are not available for purchase.'
@@ -319,8 +320,12 @@ export const databaseCommerceAdapter: CommerceAdapter = {
 					: 'Unavailable until payments are available'
 		};
 	},
-	async submitCheckout() {
-		throw new CheckoutUnavailableError();
+	async submitCheckout(event, idempotencyKey) {
+		if (!isCheckoutAvailable()) {
+			throw new CheckoutUnavailableError();
+		}
+		const { startAzoaCheckout } = await import('$lib/server/azoa/checkout');
+		return startAzoaCheckout(event, idempotencyKey);
 	},
 	async getOrder() {
 		// Database order access remains in the hardened success loader and OrderService.

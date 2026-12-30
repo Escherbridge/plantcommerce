@@ -36,9 +36,12 @@ export const productsRouter = router({
 		return product ? sanitizePlaceholderProduct(product) : null;
 	}),
 
-	getProductById: adminProcedure
-		.input(z.object({ id: z.number() }))
-		.query(({ input }) => ProductService.getProductById(input.id)),
+	getProductById: adminProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+		const found = await ProductService.getProductById(input.id);
+		if (!found) return null;
+		const sellerId = (found as { sellerId?: number | null }).sellerId ?? null;
+		return { ...found, sellerId };
+	}),
 
 	createProduct: adminProcedure
 		.input(

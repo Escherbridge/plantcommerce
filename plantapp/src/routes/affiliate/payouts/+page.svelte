@@ -1,5 +1,9 @@
 <script lang="ts">
 	import '$lib/components/platform/platform.css';
+	import PayoutSetup from '$lib/components/payouts/PayoutSetup.svelte';
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form?: ActionData } = $props();
 </script>
 
 <svelte:head>
@@ -11,11 +15,5 @@
 	<div class="platform-header">
 		<h1 class="platform-header__title">Affiliate Payouts</h1>
 	</div>
-	<div class="platform-card">
-		<div class="platform-empty">
-			<p class="platform-empty__text">
-				Referral payments are not set up, and this page does not quote one.
-			</p>
-		</div>
-	</div>
+	<PayoutSetup {...(form?.payoutSetup ?? data.payoutSetup)} />
 </div>

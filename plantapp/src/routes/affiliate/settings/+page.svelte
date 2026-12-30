@@ -1,6 +1,9 @@
 <script lang="ts">
 	import '$lib/components/platform/platform.css';
 	import PayoutSetup from '$lib/components/payouts/PayoutSetup.svelte';
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form?: ActionData } = $props();
 </script>
 
 <svelte:head>
@@ -22,5 +25,5 @@
 			<a href="/affiliate/earnings" class="platform-action-btn">View earnings</a>
 		</div>
 	</div>
-	<PayoutSetup />
+	<PayoutSetup {...(form?.payoutSetup ?? data.payoutSetup)} />
 </div>
