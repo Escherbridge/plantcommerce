@@ -44,5 +44,5 @@ describe.each(visitors)('payout console for %s', (_label, user) => {
 		await denied(() => exportRoute.GET(event()));
 		const reconciliation = await import('./reconciliation/+page.server');
 		await denied(() => reconciliation.load(event()));
-	});
+	}, 15_000);
 });

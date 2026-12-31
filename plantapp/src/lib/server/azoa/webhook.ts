@@ -1,7 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
+import { logEvent } from '$lib/server/logger';
+import { sendOperatorAlert } from '$lib/server/services/alerts';
 import { AffiliateCommissionService } from '$lib/server/services/affiliateCommission';
 import { decimalToMinorUnits, minorUnitsToDecimal } from '$lib/server/services/checkoutDraft';
 import { clawbackEarning } from '$lib/server/services/refundCore';
@@ -21,6 +23,9 @@ export interface AzoaWebhookOutcome {
 		| 'draft_not_found'
 		| 'refunded'
 		| 'already_refunded'
+		| 'dispute_opened'
+		| 'dispute_closed'
+		| 'dispute_lost'
 		| 'order_not_found'
 		| 'payee_acknowledged'
 		| 'ignored';
@@ -396,6 +401,241 @@ async function handleOrderRefunded(
 	});
 }
 
+type NormalizedDisputeStatus = 'open' | 'closed' | 'lost';
+
+function normalizeDisputeStatus(
+	eventType: string,
+	rawStatus: string | null
+): NormalizedDisputeStatus | null {
+	const normalized = rawStatus?.toLowerCase() ?? '';
+	if (
+		normalized === 'warning_needs_response' ||
+		normalized === 'warning_under_review' ||
+		normalized === 'needs_response' ||
+		normalized === 'under_review' ||
+		normalized === 'open'
+	) {
+		return 'open';
+	}
+	if (normalized === 'won' || normalized === 'warning_closed' || normalized === 'released') {
+		return 'closed';
+	}
+	if (normalized === 'lost') {
+		return 'lost';
+	}
+	if (eventType === 'commerce.dispute.created' && !normalized) {
+		return 'open';
+	}
+	return null;
+}
+
+async function handleDispute(event: AzoaWebhookEvent, now: Date): Promise<AzoaWebhookOutcome> {
+	const rawStatus = readStringField(event.data, 'status');
+	const disputeStatus = normalizeDisputeStatus(event.type, rawStatus);
+	if (!disputeStatus) {
+		logEvent('warn', 'azoa_dispute_unknown_status', {
+			eventId: event.id,
+			eventType: event.type,
+			status: rawStatus
+		});
+		return { handled: false, outcome: 'ignored' };
+	}
+
+	const disputeId =
+		readStringField(event.data, 'disputeId') ??
+		readStringField(event.data, 'stripeDisputeId') ??
+		readStringField(event.data, 'id') ??
+		event.id;
+	const transferGroupKey =
+		readStringField(event.data, 'orderRequestKey') ?? readStringField(event.data, 'requestKey');
+	const checkoutSessionId = readStringField(event.data, 'checkoutSessionId');
+	const paymentIntentId = readStringField(event.data, 'paymentIntentId');
+
+	const lookupConditions: SQL[] = [];
+	if (transferGroupKey) {
+		lookupConditions.push(eq(table.order.transferGroup, transferGroupKey));
+	}
+	if (checkoutSessionId) {
+		lookupConditions.push(eq(table.order.stripeSessionId, checkoutSessionId));
+	}
+	if (paymentIntentId) {
+		lookupConditions.push(eq(table.order.stripePaymentIntentId, paymentIntentId));
+	}
+
+	if (lookupConditions.length === 0) {
+		logEvent('warn', 'azoa_dispute_order_not_found', {
+			eventId: event.id,
+			eventType: event.type,
+			disputeId,
+			status: rawStatus ?? disputeStatus
+		});
+		return { handled: false, outcome: 'order_not_found' };
+	}
+
+	const result: AzoaWebhookOutcome = await db.transaction(async (tx) => {
+		let found:
+			| { id: number; status: typeof table.order.$inferSelect.status; totalAmount: string }
+			| undefined;
+		for (const condition of lookupConditions) {
+			const [row] = await tx
+				.select({
+					id: table.order.id,
+					status: table.order.status,
+					totalAmount: table.order.totalAmount
+				})
+				.from(table.order)
+				.where(condition)
+				.limit(1)
+				.for('update');
+			if (row) {
+				found = row;
+				break;
+			}
+		}
+
+		if (!found) {
+			return { handled: false, outcome: 'order_not_found' };
+		}
+
+		if (disputeStatus === 'open') {
+			await tx
+				.insert(table.orderBalanceHold)
+				.values({
+					id: `dispute:${disputeId}`,
+					orderId: found.id,
+					kind: 'dispute',
+					status: 'open',
+					stripeObjectId: disputeId,
+					createdAt: now,
+					closedAt: null
+				})
+				.onConflictDoNothing();
+			await tx
+				.update(table.orderBalanceHold)
+				.set({ status: 'open', closedAt: null })
+				.where(
+					and(
+						eq(table.orderBalanceHold.stripeObjectId, disputeId),
+						eq(table.orderBalanceHold.orderId, found.id)
+					)
+				);
+			return { handled: true, outcome: 'dispute_opened', orderId: found.id };
+		}
+
+		await tx
+			.update(table.orderBalanceHold)
+			.set({ status: 'closed', closedAt: now })
+			.where(
+				and(
+					eq(table.orderBalanceHold.stripeObjectId, disputeId),
+					eq(table.orderBalanceHold.orderId, found.id)
+				)
+			);
+
+		if (disputeStatus === 'closed') {
+			return { handled: true, outcome: 'dispute_closed', orderId: found.id };
+		}
+
+		const sourceKey = `azoa:dispute:${disputeId}`;
+		const orderTotalMinor = found.totalAmount ? decimalToMinorUnits(found.totalAmount) : 0;
+		const earnings = await tx
+			.select()
+			.from(table.sellerEarning)
+			.where(eq(table.sellerEarning.orderId, found.id));
+
+		for (const earning of earnings) {
+			await clawbackEarning(tx, earning, {
+				refundedMinor: earning.netMinor,
+				totalMinor: earning.netMinor,
+				orderTotalMinor,
+				sourceKey,
+				objectId: disputeId,
+				cumulative: true,
+				reasonCode: 'chargeback',
+				feeMinor: 0,
+				sellerPaysFee: false,
+				now
+			});
+		}
+
+		if (AffiliateCommissionService.isEnabled()) {
+			await AffiliateCommissionService.reverseCommissionsForOrder(
+				tx,
+				found.id,
+				'chargeback',
+				sourceKey,
+				now
+			);
+		}
+
+		if (found.status !== 'refunded') {
+			await tx
+				.update(table.order)
+				.set({ status: 'refunded', updatedAt: now })
+				.where(eq(table.order.id, found.id));
+		}
+
+		return { handled: true, outcome: 'dispute_lost', orderId: found.id };
+	});
+
+	if (result.outcome === 'dispute_opened') {
+		logEvent('warn', 'azoa_dispute_opened', {
+			eventId: event.id,
+			eventType: event.type,
+			disputeId,
+			orderId: result.orderId,
+			status: rawStatus ?? 'open'
+		});
+		await sendOperatorAlert({
+			key: `azoa-dispute:open:${disputeId}`,
+			severity: 'warn',
+			title: 'AZOA dispute opened',
+			details: {
+				eventId: event.id,
+				disputeId,
+				orderId: result.orderId,
+				status: rawStatus ?? 'open'
+			}
+		});
+	} else if (result.outcome === 'dispute_closed') {
+		logEvent('info', 'azoa_dispute_closed', {
+			eventId: event.id,
+			eventType: event.type,
+			disputeId,
+			orderId: result.orderId,
+			status: rawStatus
+		});
+	} else if (result.outcome === 'dispute_lost') {
+		logEvent('error', 'azoa_dispute_lost', {
+			eventId: event.id,
+			eventType: event.type,
+			disputeId,
+			orderId: result.orderId,
+			status: rawStatus
+		});
+		await sendOperatorAlert({
+			key: `azoa-dispute:lost:${disputeId}`,
+			severity: 'critical',
+			title: 'AZOA dispute lost',
+			details: {
+				eventId: event.id,
+				disputeId,
+				orderId: result.orderId,
+				status: rawStatus
+			}
+		});
+	} else if (result.outcome === 'order_not_found') {
+		logEvent('warn', 'azoa_dispute_order_not_found', {
+			eventId: event.id,
+			eventType: event.type,
+			disputeId,
+			status: rawStatus ?? disputeStatus
+		});
+	}
+
+	return result;
+}
+
 export async function processAzoaWebhookEvent(
 	event: AzoaWebhookEvent,
 	options: { now?: Date } = {}
@@ -406,6 +646,10 @@ export async function processAzoaWebhookEvent(
 			return await handleOrderPaid(event, now);
 		case 'commerce.order.refunded':
 			return await handleOrderRefunded(event, now);
+		case 'commerce.dispute.created':
+		case 'commerce.dispute.updated':
+		case 'commerce.dispute.closed':
+			return await handleDispute(event, now);
 		case 'commerce.payee.updated': {
 			console.info('AZOA payee status updated', {
 				eventId: event.id,

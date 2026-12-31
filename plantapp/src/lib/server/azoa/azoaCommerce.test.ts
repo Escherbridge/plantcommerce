@@ -13,6 +13,8 @@ const mockRecordPaidCommission = vi.hoisted(() => vi.fn(async () => null));
 const mockReverseCommissionsForOrder = vi.hoisted(() => vi.fn(async () => 1));
 const mockAffiliateLedgerEnabled = vi.hoisted(() => vi.fn(() => false));
 const mockClawbackEarning = vi.hoisted(() => vi.fn(async () => {}));
+const mockSendOperatorAlert = vi.hoisted(() => vi.fn(async () => true));
+const mockLogEvent = vi.hoisted(() => vi.fn());
 const mockGetAffiliateByUserId = vi.hoisted(() =>
 	vi.fn(async () => null as Record<string, unknown> | null)
 );
@@ -143,6 +145,12 @@ vi.mock('$lib/server/services/sellerEarningLedger', () => ({
 }));
 vi.mock('$lib/server/services/refundCore', () => ({
 	clawbackEarning: mockClawbackEarning
+}));
+vi.mock('$lib/server/services/alerts', () => ({
+	sendOperatorAlert: mockSendOperatorAlert
+}));
+vi.mock('$lib/server/logger', () => ({
+	logEvent: mockLogEvent
 }));
 vi.mock('$lib/server/services/affiliateCommission', () => ({
 	AffiliateCommissionService: {
@@ -849,6 +857,201 @@ describe('processAzoaWebhookEvent', () => {
 		expect(mockTxState.updated).toHaveLength(0);
 		expect(mockClawbackEarning).not.toHaveBeenCalled();
 		expect(mockReverseCommissionsForOrder).not.toHaveBeenCalled();
+	});
+
+	it('opens an orderBalanceHold and alerts on commerce.dispute.created', async () => {
+		const now = new Date('2026-12-31T12:00:00Z');
+		mockTxState.existingOrder = { id: 61, status: 'confirmed', totalAmount: '75.00' };
+
+		const outcome = await processAzoaWebhookEvent(
+			{
+				id: 'evt_dp_open_1',
+				type: 'commerce.dispute.created',
+				data: {
+					disputeId: 'dp_123',
+					orderRequestKey: 'cd_ref_61',
+					status: 'needs_response'
+				}
+			},
+			{ now }
+		);
+
+		expect(outcome).toEqual({ handled: true, outcome: 'dispute_opened', orderId: 61 });
+		expect(mockTxState.inserted).toContainEqual({
+			table: schema.orderBalanceHold,
+			values: {
+				id: 'dispute:dp_123',
+				orderId: 61,
+				kind: 'dispute',
+				status: 'open',
+				stripeObjectId: 'dp_123',
+				createdAt: now,
+				closedAt: null
+			}
+		});
+		expect(mockTxState.updated).toContainEqual({
+			table: schema.orderBalanceHold,
+			values: { status: 'open', closedAt: null }
+		});
+		expect(mockLogEvent).toHaveBeenCalledWith(
+			'warn',
+			'azoa_dispute_opened',
+			expect.objectContaining({
+				eventId: 'evt_dp_open_1',
+				disputeId: 'dp_123',
+				orderId: 61,
+				status: 'needs_response'
+			})
+		);
+		expect(mockSendOperatorAlert).toHaveBeenCalledWith({
+			key: 'azoa-dispute:open:dp_123',
+			severity: 'warn',
+			title: 'AZOA dispute opened',
+			details: {
+				eventId: 'evt_dp_open_1',
+				disputeId: 'dp_123',
+				orderId: 61,
+				status: 'needs_response'
+			}
+		});
+	});
+
+	it('closes hold without clawback when commerce.dispute.closed is won', async () => {
+		const now = new Date('2026-12-31T13:00:00Z');
+		mockAffiliateLedgerEnabled.mockReturnValue(true);
+		mockTxState.existingOrder = { id: 62, status: 'confirmed', totalAmount: '75.00' };
+		mockTxState.sellerEarnings = [
+			{ id: 'earn_62', orderId: 62, sellerId: 9, netMinor: 6000, currency: 'usd' }
+		];
+
+		const outcome = await processAzoaWebhookEvent(
+			{
+				id: 'evt_dp_won_1',
+				type: 'commerce.dispute.closed',
+				data: {
+					disputeId: 'dp_won',
+					checkoutSessionId: 'cs_62',
+					status: 'won'
+				}
+			},
+			{ now }
+		);
+
+		expect(outcome).toEqual({ handled: true, outcome: 'dispute_closed', orderId: 62 });
+		expect(mockTxState.updated).toEqual([
+			{ table: schema.orderBalanceHold, values: { status: 'closed', closedAt: now } }
+		]);
+		expect(mockClawbackEarning).not.toHaveBeenCalled();
+		expect(mockReverseCommissionsForOrder).not.toHaveBeenCalled();
+		expect(mockSendOperatorAlert).not.toHaveBeenCalled();
+		expect(mockLogEvent).toHaveBeenCalledWith(
+			'info',
+			'azoa_dispute_closed',
+			expect.objectContaining({
+				eventId: 'evt_dp_won_1',
+				disputeId: 'dp_won',
+				orderId: 62,
+				status: 'won'
+			})
+		);
+	});
+
+	it('closes hold, claws back earnings, reverses affiliate commissions, marks order refunded, and alerts critically on lost dispute', async () => {
+		const now = new Date('2026-12-31T14:00:00Z');
+		mockAffiliateLedgerEnabled.mockReturnValue(true);
+		mockTxState.existingOrder = { id: 63, status: 'delivered', totalAmount: '89.00' };
+		mockTxState.sellerEarnings = [
+			{ id: 'earn_63', orderId: 63, sellerId: 9, netMinor: 7100, currency: 'usd' }
+		];
+
+		const outcome = await processAzoaWebhookEvent(
+			{
+				id: 'evt_dp_lost_1',
+				type: 'commerce.dispute.closed',
+				data: {
+					disputeId: 'dp_lost',
+					paymentIntentId: 'pi_63',
+					status: 'lost'
+				}
+			},
+			{ now }
+		);
+
+		expect(outcome).toEqual({ handled: true, outcome: 'dispute_lost', orderId: 63 });
+		expect(mockTxState.updated).toContainEqual({
+			table: schema.orderBalanceHold,
+			values: { status: 'closed', closedAt: now }
+		});
+		expect(mockTxState.updated).toContainEqual({
+			table: schema.order,
+			values: { status: 'refunded', updatedAt: now }
+		});
+		expect(mockClawbackEarning).toHaveBeenCalledWith(
+			expect.anything(),
+			mockTxState.sellerEarnings[0],
+			expect.objectContaining({
+				refundedMinor: 7100,
+				totalMinor: 7100,
+				orderTotalMinor: 8900,
+				sourceKey: 'azoa:dispute:dp_lost',
+				objectId: 'dp_lost',
+				cumulative: true,
+				reasonCode: 'chargeback',
+				feeMinor: 0,
+				sellerPaysFee: false,
+				now
+			})
+		);
+		expect(mockReverseCommissionsForOrder).toHaveBeenCalledWith(
+			expect.anything(),
+			63,
+			'chargeback',
+			'azoa:dispute:dp_lost',
+			now
+		);
+		expect(mockLogEvent).toHaveBeenCalledWith(
+			'error',
+			'azoa_dispute_lost',
+			expect.objectContaining({
+				eventId: 'evt_dp_lost_1',
+				disputeId: 'dp_lost',
+				orderId: 63,
+				status: 'lost'
+			})
+		);
+		expect(mockSendOperatorAlert).toHaveBeenCalledWith({
+			key: 'azoa-dispute:lost:dp_lost',
+			severity: 'critical',
+			title: 'AZOA dispute lost',
+			details: {
+				eventId: 'evt_dp_lost_1',
+				disputeId: 'dp_lost',
+				orderId: 63,
+				status: 'lost'
+			}
+		});
+	});
+
+	it('returns order_not_found when dispute references a missing or unknown order', async () => {
+		mockTxState.existingOrder = null;
+
+		const missingIdentifiers = await processAzoaWebhookEvent({
+			id: 'evt_dp_missing_1',
+			type: 'commerce.dispute.created',
+			data: { disputeId: 'dp_no_order', status: 'warning_needs_response' }
+		});
+		expect(missingIdentifiers).toEqual({ handled: false, outcome: 'order_not_found' });
+
+		const unknownOrder = await processAzoaWebhookEvent({
+			id: 'evt_dp_missing_2',
+			type: 'commerce.dispute.updated',
+			data: { disputeId: 'dp_unknown', paymentIntentId: 'pi_missing', status: 'under_review' }
+		});
+		expect(unknownOrder).toEqual({ handled: false, outcome: 'order_not_found' });
+		expect(mockTxState.inserted).toHaveLength(0);
+		expect(mockTxState.updated).toHaveLength(0);
+		expect(mockClawbackEarning).not.toHaveBeenCalled();
+		expect(mockSendOperatorAlert).not.toHaveBeenCalled();
 	});
 });
 

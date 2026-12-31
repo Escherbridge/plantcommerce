@@ -1,6 +1,8 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('$lib/server/db', () => ({ db: {}, sqlClient: null }));
+
 const attribution = vi.hoisted(() => ({ enabled: false }));
 vi.mock('$lib/server/affiliateAttribution', () => ({
 	isAffiliateAttributionEnabled: () => attribution.enabled
