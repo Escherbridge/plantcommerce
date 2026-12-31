@@ -306,8 +306,8 @@
 					Grow or build supplies for backyard & market growers?
 				</h2>
 				<p class="mx-auto mb-6 max-w-2xl text-base text-primary-content/85">
-					Aevani's planned fee is a flat 8% of the item price, with card processing included and no
-					listing, monthly, or ad fees. Checkout is not open yet.
+					Aevani's fee is a flat 8% of the item price, with card processing included and no listing,
+					monthly, or ad fees.{data.checkoutAvailable ? '' : ' Checkout is not open yet.'}
 				</p>
 				<div class="flex flex-wrap justify-center gap-4">
 					<a href="/sell" class="font-display btn tracking-wider uppercase btn-lg btn-secondary"

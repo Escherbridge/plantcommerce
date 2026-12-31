@@ -29,6 +29,7 @@
 	const currentYear = new Date().getFullYear();
 	const currentUrl = $derived($page.url.pathname);
 	const pageStatus = $derived($page.status);
+	const affiliateProgramOpen = $derived(Boolean($page.data.affiliateProgramOpen));
 	const absoluteUrl = $derived(publicSiteUrl(currentUrl));
 	const routeMeta = $derived(publicRouteMetadata(currentUrl));
 	const documentTitle = $derived($documentTitleOverride ?? routeMeta.title);
@@ -192,7 +193,7 @@
 		}
 	];
 
-	const footerLinks = {
+	const footerLinks = $derived({
 		shop: [
 			{ label: 'All products', href: '/products' },
 			{ label: 'Hydroponics', href: '/products/hydroponics' },
@@ -208,7 +209,10 @@
 		company: [
 			{ label: 'Sell on Aevani', href: '/sell' },
 			{ label: 'About', href: '/about' },
-			{ label: 'Affiliate program (not open)', href: '/affiliate' },
+			{
+				label: affiliateProgramOpen ? 'Affiliate program' : 'Affiliate program (not open)',
+				href: '/affiliate'
+			},
 			{ label: 'Contact', href: '/contact' },
 			{ label: 'Press', href: '/press' }
 		],
@@ -218,7 +222,7 @@
 			{ label: 'Returns', href: '/returns' },
 			{ label: 'Warranty', href: '/warranty' }
 		]
-	};
+	});
 
 	const drawerHrefs = mobileNavigation.flatMap((item) =>
 		item.children?.length ? item.children.map((child) => child.href) : [item.href]

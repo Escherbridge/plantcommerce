@@ -1,7 +1,11 @@
 <script lang="ts">
+	import { page } from '$app/stores';
 	import { SystemCard } from '$lib/components/cards';
 	import { SectionHeader, GlassCard, Button } from '$lib/components/ui';
 	import { assetManifest } from '$lib/data/assetManifest';
+
+	const checkoutAvailable = $derived(Boolean($page.data.checkoutAvailable));
+	const affiliateProgramOpen = $derived(Boolean($page.data.affiliateProgramOpen));
 
 	// Growing systems — four ways to grow, each linking to its catalogue slug.
 	const systems = [
@@ -73,7 +77,7 @@
 			<p class="hero__lead">
 				Practical field guides for hydroponics, backyard beds, aquaponics, and agroforestry—paired
 				with a fair marketplace where independent seed sellers and toolmakers are asked to pay a
-				flat 8% commission on item price. Checkout is not open yet.
+				flat 8% commission on item price.{checkoutAvailable ? '' : ' Checkout is not open yet.'}
 			</p>
 
 			<div class="hero__ctas">
@@ -179,8 +183,11 @@
 				<h2 class="affiliate-card__title">Open your storefront at a flat 8% commission.</h2>
 				<p class="affiliate-card__body">
 					The fee is 8% of the item price, with card processing included and no listing fees,
-					monthly fees, or mandatory ad surcharges. Checkout and seller payouts are not open yet. A
-					PlantGeo creator referral path will open later once terms are finalized.
+					monthly fees, or mandatory ad surcharges.{checkoutAvailable
+						? ''
+						: ' Checkout and seller payouts are not open yet.'}{affiliateProgramOpen
+						? ''
+						: ' A PlantGeo creator referral path will open later once terms are finalized.'}
 				</p>
 				<div class="affiliate-card__actions">
 					<Button href="/sell" variant="primary" size="lg">Sell on Aevani</Button>

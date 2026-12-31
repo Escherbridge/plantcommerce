@@ -125,12 +125,21 @@
 				<div>
 					<h3 class="affiliate-cta__title">Affiliate program</h3>
 					<p class="affiliate-cta__text">
-						The referral program is not open, and applications are not being accepted. Direct
-						sellers can apply now.
+						{#if data.affiliateProgramOpen}
+							Apply for an affiliate account to create tracked links for catalogue items after
+							approval.
+						{:else}
+							The referral program is not open, and applications are not being accepted. Direct
+							sellers can apply now.
+						{/if}
 					</p>
 				</div>
 			</div>
-			<a href="/affiliate" class="cta-btn cta-btn--secondary">Program status</a>
+			{#if data.affiliateProgramOpen}
+				<a href="/affiliate/join" class="cta-btn cta-btn--secondary">Apply to join</a>
+			{:else}
+				<a href="/affiliate" class="cta-btn cta-btn--secondary">Program status</a>
+			{/if}
 		</div>
 	{/if}
 </div>

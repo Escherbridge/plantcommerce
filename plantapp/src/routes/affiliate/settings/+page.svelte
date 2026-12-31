@@ -19,8 +19,12 @@
 	<div class="platform-card">
 		<div class="platform-empty">
 			<p class="platform-empty__text">
-				The referral program is not open. Direct sellers can apply now. Other account questions can
-				go to support.
+				{#if data.affiliateProgramOpen}
+					Manage your affiliate account preferences and payout setup below.
+				{:else}
+					The referral program is not open. Direct sellers can apply now. Other account questions
+					can go to support.
+				{/if}
 			</p>
 			<a href="/affiliate/earnings" class="platform-action-btn">View earnings</a>
 		</div>

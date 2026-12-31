@@ -14,8 +14,9 @@
 
 	let { drawerOpen = false, onOpenDrawer = () => {} }: Props = $props();
 
-	// Get user from page data
+	// Get user and feature flags from page data
 	const user = $derived($page.data.user);
+	const affiliateProgramOpen = $derived(Boolean($page.data.affiliateProgramOpen));
 
 	// Logout function
 	let isLoggingOut = $state(false);
@@ -89,7 +90,10 @@
 		];
 		const role = user?.role;
 		if (role === 'affiliate' || role === 'admin') {
-			base.push({ label: 'Affiliate program (not open)', href: '/affiliate' });
+			base.push({
+				label: affiliateProgramOpen ? 'Affiliate program' : 'Affiliate program (not open)',
+				href: '/affiliate'
+			});
 		}
 		if (role === 'admin') {
 			base.push({ label: 'Admin Panel', href: '/admin' });

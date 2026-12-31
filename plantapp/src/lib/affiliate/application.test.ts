@@ -100,13 +100,15 @@ describe('affiliate share links', () => {
 	});
 });
 
-describe('public affiliate wording that stays closed', () => {
+describe('public affiliate wording', () => {
 	const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
-	it('leaves the footer label and llms.txt line unchanged', () => {
+	it('switches the footer label with affiliateProgramOpen and keeps llms.txt accurate', () => {
 		const layout = readFileSync(join(root, 'routes/+layout.svelte'), 'utf8');
 		const llms = readFileSync(join(root, 'lib/content/llms.ts'), 'utf8');
-		expect(layout).toContain("{ label: 'Affiliate program (not open)', href: '/affiliate' }");
+		expect(layout).toContain(
+			"label: affiliateProgramOpen ? 'Affiliate program' : 'Affiliate program (not open)'"
+		);
 		expect(llms).toContain('There are no affiliate programs.');
 	});
 

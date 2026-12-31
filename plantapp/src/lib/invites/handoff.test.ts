@@ -71,6 +71,7 @@ describe('invite token handoff', () => {
 					session: null,
 					commerceMode: 'database',
 					checkoutAvailable: false,
+					affiliateProgramOpen: false,
 					token: 'D'.repeat(43),
 					redirectTo: inviteUrl
 				},

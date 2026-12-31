@@ -223,7 +223,7 @@ const routeMetadata: Record<string, { title: string; description: string }> = {
 	},
 	'/affiliate': {
 		title: 'Affiliate referrals — Aevani',
-		description: 'The referral program is not open. Applications are not being accepted.'
+		description: 'Information about the Aevani affiliate referral program and application status.'
 	},
 	'/affiliate/join': {
 		title: 'Affiliate application — Aevani',
@@ -232,7 +232,7 @@ const routeMetadata: Record<string, { title: string; description: string }> = {
 	},
 	'/affiliate/terms': {
 		title: 'Affiliate referrals — Aevani',
-		description: 'The referral program is not open. Applications are not being accepted.'
+		description: 'Terms and disclosure requirements for the Aevani affiliate referral program.'
 	}
 };
 

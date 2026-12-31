@@ -104,7 +104,8 @@ describe('seller application page', () => {
 					user: null,
 					session: null,
 					commerceMode: 'database',
-					checkoutAvailable: false
+					checkoutAvailable: false,
+					affiliateProgramOpen: false
 				},
 				form: result.data
 			}
@@ -176,7 +177,8 @@ describe('seller application page', () => {
 					user: null,
 					session: null,
 					commerceMode: 'database',
-					checkoutAvailable: false
+					checkoutAvailable: false,
+					affiliateProgramOpen: false
 				},
 				form: null
 			}
@@ -242,7 +244,8 @@ describe('seller application page', () => {
 					user: null,
 					session: null,
 					commerceMode: 'database',
-					checkoutAvailable: false
+					checkoutAvailable: false,
+					affiliateProgramOpen: false
 				},
 				form: null
 			}
