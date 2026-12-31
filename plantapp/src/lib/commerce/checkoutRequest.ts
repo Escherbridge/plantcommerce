@@ -16,7 +16,9 @@ export function buildCheckoutRequest(idempotencyKey: string): RequestInit {
 	};
 }
 
-export type CheckoutRequestParse = { ok: true; idempotencyKey: string } | { ok: false; message: string };
+export type CheckoutRequestParse =
+	| { ok: true; idempotencyKey: string }
+	| { ok: false; message: string };
 
 /** Validate a raw request body; never throws. */
 export function parseCheckoutRequestBody(rawBody: string): CheckoutRequestParse {

@@ -15,6 +15,7 @@ vi.mock('$env/dynamic/public', () => ({
 
 import { EmailConfigurationError, EmailService } from './email';
 import { env } from '$env/dynamic/private';
+import { env as publicEnv } from '$env/dynamic/public';
 
 describe('EmailService', () => {
 	beforeEach(() => {
@@ -72,5 +73,38 @@ describe('EmailService', () => {
 		).rejects.toBeInstanceOf(EmailConfigurationError);
 
 		env.RESEND_API_KEY = originalKey;
+	});
+
+	it('passes an AbortSignal timeout to Resend fetch requests', async () => {
+		await EmailService.sendVerificationEmail('person@example.net', 'C'.repeat(43));
+		const request = vi.mocked(fetch).mock.calls.at(-1)?.[1] as RequestInit;
+		expect(request.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	it('sends operator alert emails without requiring PUBLIC_BASE_URL', async () => {
+		const originalBaseUrl = publicEnv.PUBLIC_BASE_URL;
+		publicEnv.PUBLIC_BASE_URL = '';
+
+		try {
+			await EmailService.sendOperatorAlertEmail(
+				'ops@aevani.example',
+				'[Aevani CRITICAL] Webhook failed',
+				'Line 1\n<unsafe>',
+				'aevani:alert:webhook:1'
+			);
+		} finally {
+			publicEnv.PUBLIC_BASE_URL = originalBaseUrl;
+		}
+
+		const request = vi.mocked(fetch).mock.calls.at(-1)?.[1] as RequestInit;
+		expect(request.signal).toBeInstanceOf(AbortSignal);
+		expect(request.headers).toEqual(
+			expect.objectContaining({ 'Idempotency-Key': 'aevani:alert:webhook:1' })
+		);
+		const body = JSON.parse(String(request.body));
+		expect(body.to).toEqual(['ops@aevani.example']);
+		expect(body.subject).toBe('[Aevani CRITICAL] Webhook failed');
+		expect(body.text).toBe('Line 1\n<unsafe>');
+		expect(body.html).toContain('&lt;unsafe&gt;');
 	});
 });

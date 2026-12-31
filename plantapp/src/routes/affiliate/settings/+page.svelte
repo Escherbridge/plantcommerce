@@ -11,9 +11,9 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<div class="platform-content">
+<section class="platform-content" aria-labelledby="affiliate-settings-title">
 	<div class="platform-header">
-		<h1 class="platform-header__title">Affiliate Settings</h1>
+		<h1 id="affiliate-settings-title" class="platform-header__title">Affiliate Settings</h1>
 		<p class="platform-header__subtitle">Manage your affiliate account preferences.</p>
 	</div>
 	<div class="platform-card">
@@ -25,5 +25,5 @@
 			<a href="/affiliate/earnings" class="platform-action-btn">View earnings</a>
 		</div>
 	</div>
-	<PayoutSetup {...(form?.payoutSetup ?? data.payoutSetup)} />
-</div>
+	<PayoutSetup {...form?.payoutSetup ?? data.payoutSetup} />
+</section>

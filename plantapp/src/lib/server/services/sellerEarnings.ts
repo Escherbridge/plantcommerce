@@ -61,7 +61,9 @@ export function apportionMinor(amountMinor: number, weights: number[]): number[]
 	let leftover = BigInt(amountMinor) - parts.reduce((sum, part) => sum + part, 0n);
 	const order = quotas
 		.map((quota, index) => ({ index, remainder: quota.remainder }))
-		.sort((a, b) => (a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1));
+		.sort((a, b) =>
+			a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1
+		);
 	for (const entry of order) {
 		if (leftover <= 0n) break;
 		parts[entry.index] += 1n;

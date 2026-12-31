@@ -73,7 +73,9 @@ function canonicalSeedProductPath(productSlug: string): string {
 	const system =
 		demoCategories.find((category) =>
 			(category.children ?? []).some((child) => child.slug === product?.categorySlug)
-		)?.slug ?? product?.categorySlug ?? 'all';
+		)?.slug ??
+		product?.categorySlug ??
+		'all';
 	return canonicalProductPath(system, productSlug);
 }
 

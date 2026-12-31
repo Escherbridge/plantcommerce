@@ -110,12 +110,33 @@ export class EmailService {
 				subject: message.subject,
 				text: message.text,
 				html: message.html
-			})
+			}),
+			signal: AbortSignal.timeout(10_000)
 		});
 
 		if (!response.ok) {
 			throw new Error(`Account email provider rejected the request (${response.status})`);
 		}
+	}
+
+	/** Send an operator alert email using Resend without requiring PUBLIC_BASE_URL. */
+	static async sendOperatorAlertEmail(
+		to: string,
+		subject: string,
+		text: string,
+		idempotencyKey: string
+	): Promise<void> {
+		const html = text
+			.split('\n')
+			.map((line) => `<p>${htmlEscape(line) || '&nbsp;'}</p>`)
+			.join('');
+		await this.send({
+			to,
+			subject,
+			text,
+			html,
+			idempotencyKey
+		});
 	}
 
 	static async sendVerificationEmail(

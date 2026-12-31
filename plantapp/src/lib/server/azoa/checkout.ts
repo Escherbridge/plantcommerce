@@ -9,7 +9,14 @@ import { getOrCreateGuestCartSessionId } from '$lib/server/guestCart';
 import { GuestOrderAccessService } from '$lib/server/guestOrderAccess';
 import { CheckoutDraftService, type CheckoutBuyer } from '$lib/server/services/checkoutDraft';
 import { CheckoutPaymentService } from '$lib/server/services/checkoutPayment';
-import { AzoaApiError, AzoaCommerceClient, type AzoaOrderLineInput } from './client';
+import { logEvent } from '$lib/server/logger';
+import { sendOperatorAlert } from '$lib/server/services/alerts';
+import {
+	AzoaApiError,
+	AzoaCommerceClient,
+	type AzoaOrderLineInput,
+	type CreateOrderCheckoutResult
+} from './client';
 import { readAzoaCommerceConfig } from './config';
 
 function newAttemptId(): string {
@@ -154,7 +161,10 @@ export async function startAzoaCheckout(
 		try {
 			await CheckoutPaymentService.supersedeStaleCheckout(cartBefore.id);
 		} catch (error) {
-			console.error('Unable to supersede stale checkout before starting AZOA checkout:', error);
+			logEvent('warn', 'azoa_checkout_supersede_failed', {
+				cartId: cartBefore.id,
+				error: error instanceof Error ? error.message : String(error)
+			});
 		}
 	}
 
@@ -182,9 +192,7 @@ export async function startAzoaCheckout(
 		);
 	}
 
-	const sellerIds = items
-		.map((item) => item.sellerId)
-		.filter((id): id is number => id !== null);
+	const sellerIds = items.map((item) => item.sellerId).filter((id): id is number => id !== null);
 	const [sellerSubjects, affiliatePayeeSubject] = await Promise.all([
 		resolveSellerSubjects(sellerIds),
 		resolveAffiliatePayeeSubject(draft)
@@ -216,7 +224,7 @@ export async function startAzoaCheckout(
 	const cancelUrl = new URL('/checkout', origin).toString();
 
 	const client = new AzoaCommerceClient(config);
-	let result;
+	let result: CreateOrderCheckoutResult;
 	try {
 		result = await client.createOrderCheckout({
 			requestKey: draft.reference,
@@ -239,7 +247,8 @@ export async function startAzoaCheckout(
 		const code = err instanceof AzoaApiError ? err.code : 'azoa_checkout_error';
 		const message = sanitizeErrorMessage(err, config.apiKey);
 		const isTransientStatus =
-			err instanceof AzoaApiError && (err.status === 408 || err.status === 409 || err.status === 429);
+			err instanceof AzoaApiError &&
+			(err.status === 408 || err.status === 409 || err.status === 429);
 		const hasExistingSession =
 			attempt.status === 'checkout_created' || Boolean(attempt.stripeSessionId);
 		const isDefinitiveClientError =
@@ -248,6 +257,30 @@ export async function startAzoaCheckout(
 			err.status < 500 &&
 			!isTransientStatus &&
 			!hasExistingSession;
+		const status = err instanceof AzoaApiError ? err.status : null;
+		const quarantined = !isDefinitiveClientError && !hasExistingSession;
+
+		logEvent('error', 'azoa_checkout_transport_error', {
+			draftId: draft.id,
+			draftReference: draft.reference,
+			attemptId: attempt.id,
+			code,
+			status,
+			message,
+			quarantined
+		});
+		await sendOperatorAlert({
+			key: `azoa-checkout:transport:${code}`,
+			severity: isDefinitiveClientError ? 'warn' : 'critical',
+			title: 'AZOA checkout transport failure',
+			details: {
+				draftId: draft.id,
+				attemptId: attempt.id,
+				code,
+				status,
+				quarantined
+			}
+		});
 
 		if (isDefinitiveClientError) {
 			await db

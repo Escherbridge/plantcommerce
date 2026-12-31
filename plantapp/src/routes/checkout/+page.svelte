@@ -12,12 +12,12 @@
 		submitState = 'loading';
 		submitMessage = '';
 		try {
-			const res = await fetch(
-				CHECKOUT_ENDPOINT,
-				buildCheckoutRequest(data.review.idempotencyKey)
-			);
-			const body = await res.json().catch(() => null);
-			if (res.ok && body?.url) {
+			const res = await fetch(CHECKOUT_ENDPOINT, buildCheckoutRequest(data.review.idempotencyKey));
+			const body = (await res.json().catch(() => null)) as {
+				url?: unknown;
+				message?: unknown;
+			} | null;
+			if (res.ok && typeof body?.url === 'string' && body.url.length > 0) {
 				window.location.href = body.url;
 				return;
 			}
@@ -123,6 +123,7 @@
 					type="button"
 					onclick={submitOrder}
 					disabled={!data.review.canSubmit || submitState === 'loading'}
+					aria-busy={submitState === 'loading'}
 				>
 					{submitState === 'loading'
 						? 'Redirecting to payment...'

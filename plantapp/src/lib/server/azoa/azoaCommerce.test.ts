@@ -4,19 +4,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '$lib/server/db/schema';
 import PayoutSetup from '$lib/components/payouts/PayoutSetup.svelte';
 
-const mockEnv = vi.hoisted(() => ({} as Record<string, string | undefined>));
-const mockPublicEnv = vi.hoisted(() => ({ PUBLIC_BASE_URL: 'https://aevani.test' } as Record<string, string | undefined>));
+const mockEnv = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+const mockPublicEnv = vi.hoisted(
+	() => ({ PUBLIC_BASE_URL: 'https://aevani.test' }) as Record<string, string | undefined>
+);
 const mockRecordSellerEarnings = vi.hoisted(() => vi.fn(async () => 1));
 const mockRecordPaidCommission = vi.hoisted(() => vi.fn(async () => null));
 const mockReverseCommissionsForOrder = vi.hoisted(() => vi.fn(async () => 1));
 const mockAffiliateLedgerEnabled = vi.hoisted(() => vi.fn(() => false));
 const mockClawbackEarning = vi.hoisted(() => vi.fn(async () => {}));
-const mockGetAffiliateByUserId = vi.hoisted(() => vi.fn(async () => null as Record<string, unknown> | null));
+const mockGetAffiliateByUserId = vi.hoisted(() =>
+	vi.fn(async () => null as Record<string, unknown> | null)
+);
 const mockSupersedeStaleCheckout = vi.hoisted(() => vi.fn(async () => ({ blocked: false })));
 const mockCreateFromCart = vi.hoisted(() => vi.fn());
 const mockGetWithItems = vi.hoisted(() => vi.fn());
 const mockReleaseReservations = vi.hoisted(() => vi.fn(async () => true));
-const mockIssueForDraft = vi.hoisted(() => vi.fn(async () => ({ token: 'guest_tok_1', expiresAt: new Date('2026-12-31T00:00:00Z') })));
+const mockIssueForDraft = vi.hoisted(() =>
+	vi.fn(async () => ({ token: 'guest_tok_1', expiresAt: new Date('2026-12-31T00:00:00Z') }))
+);
 const mockSetGuestCookie = vi.hoisted(() => vi.fn());
 
 const mockTxState = vi.hoisted(() => ({
@@ -178,16 +184,15 @@ vi.mock('$lib/server/guestOrderAccess', () => ({
 	}
 }));
 
-import {
-	isAzoaCommerceEnabled,
-	readAzoaCommerceConfig,
-	readAzoaWebhookSecret
-} from './config';
+import { isAzoaCommerceEnabled, readAzoaCommerceConfig, readAzoaWebhookSecret } from './config';
 import { AzoaApiError, AzoaCommerceClient, buildHostedPayoutSetupUrl } from './client';
 import { startAzoaCheckout } from './checkout';
 import { processAzoaWebhookEvent, verifyAzoaSignature } from './webhook';
 import { POST as webhookPost } from '../../../routes/api/webhooks/azoa/+server';
-import { load as sellerPayoutsLoad, actions as sellerPayoutsActions } from '../../../routes/seller/payouts/+page.server';
+import {
+	load as sellerPayoutsLoad,
+	actions as sellerPayoutsActions
+} from '../../../routes/seller/payouts/+page.server';
 import { load as affiliatePayoutsLoad } from '../../../routes/affiliate/payouts/+page.server';
 import { load as affiliateSettingsLoad } from '../../../routes/affiliate/settings/+page.server';
 
@@ -336,22 +341,23 @@ describe('AzoaCommerceClient', () => {
 	};
 
 	it('calls POST /orders with X-Api-Key, unwraps AZOAResult envelope, and sends exact contract fields', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: false,
-					message: 'ok',
-					code: null,
-					result: {
-						orderId: 'ord_1',
-						claimId: 'clm_1',
-						checkoutSessionId: 'cs_1',
-						checkoutUrl: 'https://checkout.example.org/cs_1',
-						status: 'pending'
-					}
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: false,
+						message: 'ok',
+						code: null,
+						result: {
+							orderId: 'ord_1',
+							claimId: 'clm_1',
+							checkoutSessionId: 'cs_1',
+							checkoutUrl: 'https://checkout.example.org/cs_1',
+							status: 'pending'
+						}
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		const result = await client.createOrderCheckout({
@@ -420,20 +426,21 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('omits affiliatePayeeSubject when commission is 0 and allows null checkoutUrl on idempotent replay', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: false,
-					result: {
-						orderId: 'ord_replay',
-						claimId: 'clm_replay',
-						checkoutSessionId: 'cs_replay',
-						checkoutUrl: null,
-						status: 'pending'
-					}
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: false,
+						result: {
+							orderId: 'ord_replay',
+							claimId: 'clm_replay',
+							checkoutSessionId: 'cs_replay',
+							checkoutUrl: null,
+							status: 'pending'
+						}
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		const result = await client.createOrderCheckout({
@@ -456,25 +463,26 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('maps getOrder from CommerceOrderDetailResponse envelope and normalizes currency to lowercase', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: false,
-					result: {
-						order: {
-							id: 'ord_detail_1',
-							requestKey: 'cd_ref_99',
-							status: 'paid',
-							currency: 'USD',
-							totalMinor: 5900
-						},
-						claim: {
-							stripeCheckoutSessionId: 'cs_live_123'
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: false,
+						result: {
+							order: {
+								id: 'ord_detail_1',
+								requestKey: 'cd_ref_99',
+								status: 'paid',
+								currency: 'USD',
+								totalMinor: 5900
+							},
+							claim: {
+								stripeCheckoutSessionId: 'cs_live_123'
+							}
 						}
-					}
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		const order = await client.getOrder('ord_detail_1');
@@ -489,15 +497,16 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('throws AzoaApiError when envelope has isError: true', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: true,
-					code: 'invalid_payee',
-					message: 'Bad key azoa_super_secret_key'
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: true,
+						code: 'invalid_payee',
+						message: 'Bad key azoa_super_secret_key'
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		try {
@@ -511,27 +520,28 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('strips Stripe URLs/account ids while keeping claimToken on invitePayee', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: false,
-					result: {
-						payeeId: 'payee_1',
-						subProductId: 'aevani',
-						environment: 'test',
-						subject: 'seller_1',
-						kind: 'seller',
-						status: 'invited',
-						readyToReceive: false,
-						readinessReason: 'Identity check pending',
-						claimToken: 'ctok_abc123',
-						accountLinkUrl: 'https://connect.stripe.com/setup/secret-link',
-						onboardingUrl: 'https://connect.stripe.com/setup/other',
-						stripeAccountId: 'acct_123456'
-					}
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: false,
+						result: {
+							payeeId: 'payee_1',
+							subProductId: 'aevani',
+							environment: 'test',
+							subject: 'seller_1',
+							kind: 'seller',
+							status: 'invited',
+							readyToReceive: false,
+							readinessReason: 'Identity check pending',
+							claimToken: 'ctok_abc123',
+							accountLinkUrl: 'https://connect.stripe.com/setup/secret-link',
+							onboardingUrl: 'https://connect.stripe.com/setup/other',
+							stripeAccountId: 'acct_123456'
+						}
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		const invited = await client.invitePayee({
@@ -564,41 +574,51 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('getPayeeBySubject returns null on 404 and unwraps payee on 200', async () => {
-		const fetch404 = vi.fn<typeof fetch>(async () =>
-			new Response(JSON.stringify({ code: 'not_found', message: 'Payee not found' }), {
-				status: 404,
-				headers: { 'content-type': 'application/json' }
-			})
+		const fetch404 = vi.fn<typeof fetch>(
+			async () =>
+				new Response(JSON.stringify({ code: 'not_found', message: 'Payee not found' }), {
+					status: 404,
+					headers: { 'content-type': 'application/json' }
+				})
 		);
 		const client404 = new AzoaCommerceClient(config, fetch404);
 		expect(
-			await client404.getPayeeBySubject({ subject: 'seller_missing', kind: 'seller', environment: 'test' })
+			await client404.getPayeeBySubject({
+				subject: 'seller_missing',
+				kind: 'seller',
+				environment: 'test'
+			})
 		).toBeNull();
 		expect(fetch404.mock.calls[0][0]).toBe(
 			'https://azoa.example.org/api/commerce/sub-products/aevani/payees/by-subject?subject=seller_missing&kind=seller&environment=test'
 		);
 
-		const fetch200 = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					isError: false,
-					result: {
-						payeeId: 'payee_2',
-						subProductId: 'aevani',
-						environment: 'test',
-						subject: 'seller_2',
-						kind: 'seller',
-						status: 'active',
-						readyToReceive: false,
-						readinessReason: 'Payouts paused'
-					}
-				}),
-				{ status: 200, headers: { 'content-type': 'application/json' } }
-			)
+		const fetch200 = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isError: false,
+						result: {
+							payeeId: 'payee_2',
+							subProductId: 'aevani',
+							environment: 'test',
+							subject: 'seller_2',
+							kind: 'seller',
+							status: 'active',
+							readyToReceive: false,
+							readinessReason: 'Payouts paused'
+						}
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client200 = new AzoaCommerceClient(config, fetch200);
 		expect(
-			await client200.getPayeeBySubject({ subject: 'seller_2', kind: 'seller', environment: 'test' })
+			await client200.getPayeeBySubject({
+				subject: 'seller_2',
+				kind: 'seller',
+				environment: 'test'
+			})
 		).toEqual({
 			payeeId: 'payee_2',
 			subProductId: 'aevani',
@@ -612,14 +632,15 @@ describe('AzoaCommerceClient', () => {
 	});
 
 	it('throws typed AzoaApiError and redacts leaked API key from HTTP error message', async () => {
-		const fetchMock = vi.fn<typeof fetch>(async () =>
-			new Response(
-				JSON.stringify({
-					code: 'unauthorized',
-					message: 'Invalid token azoa_super_secret_key'
-				}),
-				{ status: 401, headers: { 'content-type': 'application/json' } }
-			)
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						code: 'unauthorized',
+						message: 'Invalid token azoa_super_secret_key'
+					}),
+					{ status: 401, headers: { 'content-type': 'application/json' } }
+				)
 		);
 		const client = new AzoaCommerceClient(config, fetchMock);
 		await expect(client.getOrder('ord_1')).rejects.toMatchObject({
@@ -645,7 +666,13 @@ describe('verifyAzoaSignature (be32(tsLen) || ts || rawBody)', () => {
 
 	it('accepts valid sha256= prefixed and raw hex signatures within skew window', () => {
 		expect(
-			verifyAzoaSignature(bodyBytes, sign(bodyBytes, nowIso, secret, 'sha256='), nowIso, secret, nowMs)
+			verifyAzoaSignature(
+				bodyBytes,
+				sign(bodyBytes, nowIso, secret, 'sha256='),
+				nowIso,
+				secret,
+				nowMs
+			)
 		).toBe(true);
 		expect(
 			verifyAzoaSignature(bodyBytes, sign(bodyBytes, nowIso, secret, ''), nowIso, secret, nowMs)
@@ -657,8 +684,12 @@ describe('verifyAzoaSignature (be32(tsLen) || ts || rawBody)', () => {
 		const staleIso = new Date(nowMs - 6 * 60 * 1000).toISOString();
 		const staleSig = sign(bodyBytes, staleIso, secret);
 
-		expect(verifyAzoaSignature(Buffer.from(body + ' ', 'utf8'), sig, nowIso, secret, nowMs)).toBe(false);
-		expect(verifyAzoaSignature(bodyBytes, sig, new Date(nowMs + 1000).toISOString(), secret, nowMs)).toBe(false);
+		expect(verifyAzoaSignature(Buffer.from(body + ' ', 'utf8'), sig, nowIso, secret, nowMs)).toBe(
+			false
+		);
+		expect(
+			verifyAzoaSignature(bodyBytes, sig, new Date(nowMs + 1000).toISOString(), secret, nowMs)
+		).toBe(false);
 		expect(verifyAzoaSignature(bodyBytes, staleSig, staleIso, secret, nowMs)).toBe(false);
 		expect(verifyAzoaSignature(bodyBytes, sig, 'not-a-date', secret, nowMs)).toBe(false);
 		expect(verifyAzoaSignature(bodyBytes, sig, null, secret, nowMs)).toBe(false);
@@ -781,8 +812,7 @@ describe('processAzoaWebhookEvent', () => {
 		expect(
 			mockTxState.updated.some(
 				(u) =>
-					u.table === schema.order &&
-					(u.values as Record<string, unknown>).status === 'refunded'
+					u.table === schema.order && (u.values as Record<string, unknown>).status === 'refunded'
 			)
 		).toBe(true);
 		expect(mockClawbackEarning).toHaveBeenCalledTimes(1);

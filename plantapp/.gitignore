@@ -23,7 +23,11 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 *storybook.log
+*.log
 storybook-static
 /test-results
 /playwright-report
+**/*.trace.zip
+*.tsbuildinfo
+**/.claude/settings.local.json
 /e2e/screenshots

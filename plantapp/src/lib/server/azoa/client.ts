@@ -107,11 +107,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 function requireString(record: Record<string, unknown>, key: string): string {
 	const value = record[key];
 	if (typeof value !== 'string' || !value.trim()) {
-		throw new AzoaApiError(
-			`AZOA commerce API response missing ${key}`,
-			502,
-			'invalid_response'
-		);
+		throw new AzoaApiError(`AZOA commerce API response missing ${key}`, 502, 'invalid_response');
 	}
 	return value;
 }
@@ -265,9 +261,7 @@ export class AzoaCommerceClient {
 					typeof record.code === 'string' && record.code.trim() ? record.code : 'azoa_error';
 				const fallback = 'AZOA commerce API request failed';
 				const rawMessage =
-					typeof record.message === 'string' && record.message.trim()
-						? record.message
-						: fallback;
+					typeof record.message === 'string' && record.message.trim() ? record.message : fallback;
 				throw new AzoaApiError(this.redactMessage(rawMessage, fallback), response.status, code);
 			}
 			return record.result;

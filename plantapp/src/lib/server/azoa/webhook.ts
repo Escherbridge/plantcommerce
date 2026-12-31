@@ -30,6 +30,8 @@ export interface AzoaWebhookOutcome {
 const HEX_SHA256_RE = /^[0-9a-f]{64}$/i;
 const DEFAULT_MAX_SKEW_MS = 5 * 60 * 1000;
 
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /**
  * Verify X-Azoa-Signature and X-Azoa-Timestamp matching AZOA Core/Webhooks/WebhookHmacSigner.cs:
  * preimage = be32(tsBytes.length) || tsBytes || rawBodyBytes
@@ -80,12 +82,15 @@ function readStringField(data: Record<string, unknown> | undefined, key: string)
 }
 
 function orderNumberFromReference(reference: string): string {
-	const clean = reference.replace(/^cd_/, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+	const clean = reference
+		.replace(/^cd_/, '')
+		.replace(/[^a-zA-Z0-9]/g, '')
+		.toUpperCase();
 	return `AEV-${clean.slice(0, 16) || crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
 async function consumeDraftReservations(
-	tx: any,
+	tx: DbTransaction,
 	draftId: string,
 	now: Date
 ): Promise<void> {
@@ -133,10 +138,7 @@ async function consumeDraftReservations(
 	}
 }
 
-async function handleOrderPaid(
-	event: AzoaWebhookEvent,
-	now: Date
-): Promise<AzoaWebhookOutcome> {
+async function handleOrderPaid(event: AzoaWebhookEvent, now: Date): Promise<AzoaWebhookOutcome> {
 	const requestKey = readStringField(event.data, 'requestKey');
 	if (!requestKey) {
 		throw new Error('commerce.order.paid event is missing data.requestKey');
@@ -324,6 +326,15 @@ async function handleOrderRefunded(
 		return { handled: false, outcome: 'order_not_found' };
 	}
 
+	const lookupCondition = requestKey
+		? eq(table.order.transferGroup, requestKey)
+		: checkoutSessionId
+			? eq(table.order.stripeSessionId, checkoutSessionId)
+			: null;
+	if (!lookupCondition) {
+		return { handled: false, outcome: 'order_not_found' };
+	}
+
 	const sourceKey = `azoa:${event.id}`;
 
 	return await db.transaction(async (tx) => {
@@ -334,11 +345,7 @@ async function handleOrderRefunded(
 				totalAmount: table.order.totalAmount
 			})
 			.from(table.order)
-			.where(
-				requestKey
-					? eq(table.order.transferGroup, requestKey)
-					: eq(table.order.stripeSessionId, checkoutSessionId!)
-			)
+			.where(lookupCondition)
 			.limit(1)
 			.for('update');
 

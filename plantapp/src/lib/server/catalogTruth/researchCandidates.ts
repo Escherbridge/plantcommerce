@@ -32,6 +32,7 @@ export const researchOnlyCatalogCandidates = [
 			localEvidence(
 				'chat-heirloom-tomato-lead',
 				'Local white-label research mentions a tomato seed/plant concept without verification.',
+				// Archived at documentation/archive/initial-research-chat.md
 				'chat (2).md',
 				174
 			)
@@ -52,6 +53,7 @@ export const researchOnlyCatalogCandidates = [
 			localEvidence(
 				'chat-dwc-white-label-lead',
 				'Local research identifies a DWC bucket as a possible white-label lead only.',
+				// Archived at documentation/archive/initial-research-chat.md
 				'chat (2).md',
 				195
 			)
@@ -72,6 +74,7 @@ export const researchOnlyCatalogCandidates = [
 			localEvidence(
 				'chat-affiliate-flagship-strategy',
 				'Local strategy proposes affiliate-first treatment for high-ticket systems, pending program verification.',
+				// Archived at documentation/archive/initial-research-chat.md
 				'chat (2).md',
 				281
 			)

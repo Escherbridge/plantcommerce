@@ -46,32 +46,36 @@
 </script>
 
 {#if !available}
-	<div class="platform-card">
-		<p class="platform-empty__text" data-testid="payout-status">Payout setup is not available yet.</p>
-	</div>
+	<section class="platform-card" aria-label="Payout setup status">
+		<p class="platform-empty__text" role="status" data-testid="payout-status">
+			Payout setup is not available yet.
+		</p>
+	</section>
 {:else}
-	<div class="platform-card">
+	<section class="platform-card" aria-labelledby="payout-account-heading">
 		<div class="platform-card__header">
-			<h2 class="platform-card__title">Payout account</h2>
+			<h2 id="payout-account-heading" class="platform-card__title">Payout account</h2>
 			{#if status || readyToReceive}
-				<span class={badgeClass} data-testid="payout-badge">{badgeLabel}</span>
+				<span class={badgeClass} role="status" data-testid="payout-badge">{badgeLabel}</span>
 			{/if}
 		</div>
 
 		{#if errorMessage}
-			<p class="platform-empty__text" data-testid="payout-error">{errorMessage}</p>
+			<p class="platform-empty__text" role="alert" data-testid="payout-error">{errorMessage}</p>
 		{:else if readinessReason}
-			<p class="platform-empty__text" data-testid="payout-readiness-reason">{readinessReason}</p>
+			<p class="platform-empty__text" role="status" data-testid="payout-readiness-reason">
+				{readinessReason}
+			</p>
 		{:else if isReady}
-			<p class="platform-empty__text" data-testid="payout-status">
+			<p class="platform-empty__text" role="status" data-testid="payout-status">
 				Your payout account is ready to receive payouts.
 			</p>
 		{:else if isNotStarted}
-			<p class="platform-empty__text" data-testid="payout-status">
+			<p class="platform-empty__text" role="status" data-testid="payout-status">
 				Start payout setup to receive payouts.
 			</p>
 		{:else}
-			<p class="platform-empty__text" data-testid="payout-status">
+			<p class="platform-empty__text" role="status" data-testid="payout-status">
 				Complete verification in AZOA to receive payouts.
 			</p>
 		{/if}
@@ -86,6 +90,7 @@
 					data-testid="payout-setup-link"
 				>
 					{isReady ? 'Manage payout setup' : 'Continue payout setup'}
+					<span class="sr-only"> (opens in a new tab)</span>
 				</a>
 			</div>
 		{:else if !errorMessage && (isNotStarted || !isReady)}
@@ -95,5 +100,5 @@
 				</button>
 			</form>
 		{/if}
-	</div>
+	</section>
 {/if}

@@ -11,9 +11,9 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<div class="platform-content">
+<section class="platform-content" aria-labelledby="affiliate-payouts-title">
 	<div class="platform-header">
-		<h1 class="platform-header__title">Affiliate Payouts</h1>
+		<h1 id="affiliate-payouts-title" class="platform-header__title">Affiliate Payouts</h1>
 	</div>
-	<PayoutSetup {...(form?.payoutSetup ?? data.payoutSetup)} />
-</div>
+	<PayoutSetup {...form?.payoutSetup ?? data.payoutSetup} />
+</section>
